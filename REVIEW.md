@@ -42,3 +42,4 @@ Design and interaction notes for this milestone. Browser checks cover responsive
 | Financial time machine | Separated hypothetical purchases from posted transactions and exposed forecast assumptions. |
 | Wish list | Showed the remaining balance before converting a wish into a goal. |
 | Penny Wrapped | Added an amount-free sharing option for privacy. |
+| Financial weather | Separated the simulated twin from cash reserves and showed a confirmation before protecting funds. |

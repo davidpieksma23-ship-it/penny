@@ -74,6 +74,12 @@ export function Studio() {
           : "Each check-in day adds a flower to your garden, up to eight."}
       </T>
       <Row
+        icon={Sun}
+        title="Financial weather"
+        sub="Payday ritual, Save instead and recovery"
+        press={() => go("Coach")}
+      />
+      <Row
         icon={CalendarDays}
         title="Daily briefing"
         press={() => go("Briefing")}

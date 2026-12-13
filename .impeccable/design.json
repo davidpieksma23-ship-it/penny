@@ -1,0 +1,201 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-13T09:02:48.946462+00:00",
+  "title": "Design System: Paytin",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "displayName": "Ink",
+        "canonical": "#161917",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15% 0.0012 156.7)",
+          "oklch(26% 0.0021 156.7)",
+          "oklch(38% 0.0030 156.7)",
+          "oklch(50% 0.0039 156.7)",
+          "oklch(62% 0.0048 156.7)",
+          "oklch(74% 0.0054 156.7)",
+          "oklch(86% 0.0060 156.7)",
+          "oklch(95% 0.0021 156.7)"
+        ]
+      },
+      "lime": {
+        "displayName": "Lime",
+        "canonical": "#c6ee60",
+        "role": "primary",
+        "tonalRamp": [
+          "oklch(15% 0.0347 123.2)",
+          "oklch(26% 0.0607 123.2)",
+          "oklch(38% 0.0867 123.2)",
+          "oklch(50% 0.1127 123.2)",
+          "oklch(62% 0.1387 123.2)",
+          "oklch(74% 0.1560 123.2)",
+          "oklch(86% 0.1734 123.2)",
+          "oklch(95% 0.0607 123.2)"
+        ]
+      },
+      "mint": {
+        "displayName": "Mint",
+        "canonical": "#effbdd",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15% 0.0083 125.0)",
+          "oklch(26% 0.0145 125.0)",
+          "oklch(38% 0.0207 125.0)",
+          "oklch(50% 0.0269 125.0)",
+          "oklch(62% 0.0330 125.0)",
+          "oklch(74% 0.0372 125.0)",
+          "oklch(86% 0.0413 125.0)",
+          "oklch(95% 0.0145 125.0)"
+        ]
+      },
+      "white": {
+        "displayName": "White",
+        "canonical": "#ffffff",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15% 0.0000 45.0)",
+          "oklch(26% 0.0000 45.0)",
+          "oklch(38% 0.0000 45.0)",
+          "oklch(50% 0.0000 45.0)",
+          "oklch(62% 0.0000 45.0)",
+          "oklch(74% 0.0000 45.0)",
+          "oklch(86% 0.0000 45.0)",
+          "oklch(95% 0.0000 45.0)"
+        ]
+      },
+      "gray": {
+        "displayName": "Gray",
+        "canonical": "#565e54",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15% 0.0037 139.4)",
+          "oklch(26% 0.0065 139.4)",
+          "oklch(38% 0.0094 139.4)",
+          "oklch(50% 0.0122 139.4)",
+          "oklch(62% 0.0150 139.4)",
+          "oklch(74% 0.0168 139.4)",
+          "oklch(86% 0.0187 139.4)",
+          "oklch(95% 0.0065 139.4)"
+        ]
+      },
+      "line": {
+        "displayName": "Line",
+        "canonical": "#e7ede2",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15% 0.0032 130.4)",
+          "oklch(26% 0.0056 130.4)",
+          "oklch(38% 0.0080 130.4)",
+          "oklch(50% 0.0104 130.4)",
+          "oklch(62% 0.0128 130.4)",
+          "oklch(74% 0.0144 130.4)",
+          "oklch(86% 0.0160 130.4)",
+          "oklch(95% 0.0056 130.4)"
+        ]
+      },
+      "red": {
+        "displayName": "Red",
+        "canonical": "#a82d21",
+        "role": "error",
+        "tonalRamp": [
+          "oklch(15% 0.0323 29.7)",
+          "oklch(26% 0.0565 29.7)",
+          "oklch(38% 0.0807 29.7)",
+          "oklch(50% 0.1049 29.7)",
+          "oklch(62% 0.1291 29.7)",
+          "oklch(74% 0.1453 29.7)",
+          "oklch(86% 0.1614 29.7)",
+          "oklch(95% 0.0565 29.7)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "balance": {
+        "displayName": "Balance",
+        "purpose": "Remaining amount"
+      },
+      "action": {
+        "displayName": "Action",
+        "purpose": "Button labels"
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Supporting text"
+      }
+    },
+    "breakpoints": [
+      {
+        "name": "wide",
+        "value": "840px"
+      }
+    ],
+    "motion": [
+      {
+        "name": "press",
+        "value": "120ms",
+        "purpose": "Button feedback"
+      }
+    ],
+    "shadows": []
+  },
+  "components": [
+    {
+      "name": "Action",
+      "kind": "button",
+      "description": "Save a budget.",
+      "refersTo": "action",
+      "html": "<button class=\"ds-action\">Save budget</button>",
+      "css": ".ds-action{background:#c6ee60;color:#161917;border:0;border-radius:40px;padding:0 16px;min-height:46px;font:700 16px \"Space Grotesk\",sans-serif;letter-spacing:-.032em;transition:opacity 120ms, transform 120ms}.ds-action:hover{opacity:.95}.ds-action:focus-visible{outline:2px solid #161917;outline-offset:3px}.ds-action:active{opacity:.8}@media(prefers-reduced-motion:no-preference){.ds-action:active{transform:scale(.97)}}"
+    },
+    {
+      "name": "Round",
+      "kind": "button",
+      "description": "Move forward one month.",
+      "refersTo": "round",
+      "html": "<button class=\"ds-round\" aria-label=\"Next month\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><path d=\"M9 6l6 6-6 6\" stroke=\"#161917\" stroke-width=\"2\" fill=\"none\"/></svg></button>",
+      "css": ".ds-round{width:48px;height:48px;background:white;border:0;border-radius:50%;display:grid;place-items:center;transition:opacity 120ms, transform 120ms}.ds-round:hover{opacity:.95}.ds-round:focus-visible{outline:2px solid #161917;outline-offset:3px}.ds-round:active{opacity:.8}@media(prefers-reduced-motion:no-preference){.ds-round:active{transform:scale(.97)}}"
+    },
+    {
+      "name": "Field",
+      "kind": "input",
+      "description": "Enter an amount.",
+      "refersTo": "field",
+      "html": "<input class=\"ds-field\" aria-label=\"Amount\" inputmode=\"decimal\" value=\"25.00\">",
+      "css": ".ds-field{font:500 16px Manrope,sans-serif;padding:14px;border:0;border-radius:14px;background:white;color:#161917;min-height:50px;box-sizing:border-box;transition:opacity 120ms, transform 120ms}.ds-field:hover{opacity:.95}.ds-field:focus-visible{outline:2px solid #161917;outline-offset:3px}.ds-field:active{opacity:.8}"
+    },
+    {
+      "name": "Balance",
+      "kind": "card",
+      "description": "Show the remaining amount.",
+      "refersTo": "balance",
+      "html": "<div class=\"ds-balance\">Left to spend<strong>$500</strong><div></div>$500 spent \u00b7 $1,000 budget</div>",
+      "css": ".ds-balance{background:#161917;color:white;padding:22px;border-radius:24px;display:grid;gap:16px;font:500 15px Manrope,sans-serif}.ds-balance strong{font:700 40px \"Space Grotesk\",sans-serif;letter-spacing:-.032em}.ds-balance div{height:9px;border-radius:10px;background:linear-gradient(to right,#c6ee60 50%,#565e54 50%)}"
+    },
+    {
+      "name": "Meter",
+      "kind": "custom",
+      "description": "Compare spending with budget.",
+      "refersTo": "meter",
+      "html": "<div class=\"ds-meter\" role=\"meter\" aria-label=\"Budget spent\" aria-valuenow=\"50\" aria-valuemin=\"0\" aria-valuemax=\"100\"></div>",
+      "css": ".ds-meter{height:9px;border-radius:10px;background:linear-gradient(to right,#161917 50%,#e7ede2 50%)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The open wallet",
+    "overview": "Paytin answers one question first. How much can I still spend this month? The illustrated wallet introduces the app on lime. Inside, the largest number shows the remaining balance or the amount over budget.",
+    "keyCharacteristics": [
+      "Bold ink illustration",
+      "High contrast for money",
+      "Rounded controls"
+    ],
+    "rules": [],
+    "dos": [
+      "Do pair each icon button with an accessible name.",
+      "Do preserve the spent and budget figures beneath the meter."
+    ],
+    "donts": [
+      "Don't rely on color alone to communicate an overrun."
+    ]
+  }
+}

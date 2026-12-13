@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "Paytin",
+    "slug": "paytin",
+    "version": "1.0.0",
+    "userInterfaceStyle": "light",
+    "plugins": ["expo-font"],
+    "web": { "bundler": "metro" },
+    "android": { "package": "com.paytin.budget" },
+    "ios": { "bundleIdentifier": "com.paytin.budget" }
+  }
+}

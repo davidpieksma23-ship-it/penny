@@ -44,3 +44,4 @@ Design and interaction notes for this milestone. Browser checks cover responsive
 | Penny Wrapped | Added an amount-free sharing option for privacy. |
 | Financial weather | Separated the simulated twin from cash reserves and showed a confirmation before protecting funds. |
 | Envelopes and calendar | Distinguished scheduled pay from actual transactions. Split entries explain independent editing before saving. |
+| Money memories and scenes | Added a clear backup disclosure and unlock hints. Tap reactions respect reduced motion. |

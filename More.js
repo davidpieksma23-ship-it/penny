@@ -253,7 +253,14 @@ export function Goal() {
           : "Target date · " + monthName(g.deadline, true)}
       </T>
       {left <= 0 && db.showPenny !== false && (
-        <Penny mood="happy" size={155} still={db.still} />
+        <Penny
+          personality={db.personality}
+          celebrate
+          look={db.look}
+          mood="happy"
+          size={155}
+          still={db.still}
+        />
       )}
       <Summary amount={saved(g)} target={g.target} />
       <View style={s.row}>

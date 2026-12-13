@@ -61,6 +61,8 @@ const bounce = {
 };
 const star = "M0 -13 Q1 -2 10 0 Q1 2 0 13 Q-1 2 -10 0 Q-1 -2 0 -13";
 export function Penny({
+  personality = "Warm",
+  celebrate = false,
   size = 148,
   mood = "idle",
   onPress,
@@ -72,7 +74,7 @@ export function Penny({
   const paint = (n) => "url(#" + id + n + ")";
   const focused = useIsFocused(),
     reduced = useReducedMotion();
-  const [play, set] = useState(false),
+  const [play, set] = useState(celebrate),
     [rest, sleep] = useState(false);
   useEffect(() => {
     sleep(false);
@@ -86,6 +88,18 @@ export function Penny({
     }
   }, [play]);
   const motion = focused && !reduced && !still;
+  const reaction =
+    personality === "Playful"
+      ? bounce
+      : personality === "Direct"
+        ? {
+            "0%, 100%": { transform: [{ scaleY: 1 }] },
+            "45%": { transform: [{ scaleY: 0.9 }] },
+          }
+        : {
+            "0%, 100%": { transform: [{ rotate: "0deg" }, { scale: 1 }] },
+            "50%": { transform: [{ rotate: "6deg" }, { scale: 1.06 }] },
+          };
   const happy = play || mood === "happy",
     thinking = mood === "thinking",
     worry = mood === "concerned",
@@ -97,7 +111,10 @@ export function Penny({
       accessibilityRole="button"
       accessibilityLabel={onPress ? "Talk to Penny" : "Say hello to Penny"}
       onLongPress={onLongPress}
-      onPress={onPress || (() => set(true))}
+      onPress={() => {
+        set(true);
+        onPress?.();
+      }}
       style={{ width: size, height: size, alignSelf: "center" }}
     >
       <Svg width={size} height={size} viewBox="0 0 260 260">
@@ -124,12 +141,43 @@ export function Penny({
           />
         ))}
       </Svg>
+      {play && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            layers,
+            motion && {
+              animationName: {
+                from: { opacity: 1, transform: [{ scale: 0.48 }] },
+                to: { opacity: 0, transform: [{ scale: 1.18 }] },
+              },
+              animationDuration: 900,
+              animationFillMode: "forwards",
+            },
+          ]}
+        >
+          <Svg width={size} height={size} viewBox="0 0 260 260">
+            {Array.from({ length: 14 }, (_, i) => (
+              <Path
+                key={i}
+                d={star}
+                fill={["#FFB763", "#AF91E7", "#FF8A9F"][i % 3]}
+                transform={
+                  "rotate(" +
+                  (i * 360) / 14 +
+                  " 130 130) translate(130 20) scale(.74)"
+                }
+              />
+            ))}
+          </Svg>
+        </Animated.View>
+      )}
       <Animated.View
         style={[
           layers,
           motion &&
             !resting && {
-              animationName: play ? bounce : breath,
+              animationName: play ? reaction : breath,
               animationDuration: play ? 460 : 2100,
               animationTimingFunction: "ease-in-out",
               animationIterationCount: play ? 2 : "infinite",
@@ -345,6 +393,8 @@ export function Penny({
 }
 
 export function Habitat({ db, dark, hour, children }) {
+  const forest = db.habitat === "Firefly woods",
+    blossom = db.habitat === "Cherry grove";
   const beach = db.habitat === "Coast",
     mountains = db.habitat === "Alpine",
     night = dark || hour >= 20 || hour < 6;
@@ -413,6 +463,35 @@ export function Habitat({ db, dark, hour, children }) {
             fill={beach ? "#fff0ce" : night ? "#36395f" : "#aed6be"}
             d="M0 142Q159 115 360 146V160H0Z"
           />
+          {(forest || blossom) &&
+            [12, 58, 302, 347].map((x, i) => (
+              <G
+                key={x}
+                transform={"translate(" + x + " " + (i % 2 ? 15 : 0) + ")"}
+              >
+                <Path d="M-4 135L0 51L6 135Z" fill="#594967" />
+                {blossom ? (
+                  <>
+                    <Circle cy="58" r="39" fill="#F2AABF" />
+                    <Circle cx="12" cy="48" r="27" fill="#FFD5DB" />
+                  </>
+                ) : (
+                  <Path
+                    d="M0 16L-32 80H-19L-42 109H42L19 80H32Z"
+                    fill={night ? "#28445C" : "#43867A"}
+                  />
+                )}
+                {[0, 1, 2, 3, 4, 5].map((j) => (
+                  <Circle
+                    key={j}
+                    cx={Math.cos(j * 7) * 25}
+                    cy={56 + j * 10}
+                    r={2 + (j % 2)}
+                    fill={forest ? "#FFED98" : "#FFF0F5"}
+                  />
+                ))}
+              </G>
+            ))}
           {Array.from({ length: count }, (_, i) => (
             <G
               key={i}

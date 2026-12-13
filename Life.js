@@ -62,12 +62,21 @@ export function Studio() {
     <Shell setup title="Penny’s world">
       <Habitat db={db} dark={dark} hour={hour}>
         <Penny
+          personality={db.personality}
           size={154}
           mood={mood === 2 ? "encouraging" : "happy"}
           look={db.look}
           still={db.still}
         />
       </Habitat>
+      <T>
+        {db.buddy || "Penny"} ·{" "}
+        {db.personality === "Playful"
+          ? "Tap me for a little leap!"
+          : db.personality === "Direct"
+            ? "Tap for a nod."
+            : "Tap me to say hello."}
+      </T>
       <T c={gray} size={14}>
         {journal.length
           ? journal.length + " check-in days · Your garden is growing."
@@ -84,6 +93,7 @@ export function Studio() {
         title="Daily briefing"
         press={() => go("Briefing")}
       />
+      <Row icon={Heart} title="Money memories" press={() => go("Memories")} />
       <Row icon={Sun} title="Customise Penny" press={() => go("Closet")} />
       <Row
         icon={Clock}
@@ -139,6 +149,7 @@ export function Studio() {
         title="Save check-in"
         press={() => {
           save({
+            woods: true,
             journal: [
               { date: today, mood: moods[mood], note },
               ...journal.filter((j) => j.date !== today),
@@ -168,14 +179,29 @@ export function Closet() {
   return (
     <Shell setup title="Customise Penny">
       <Habitat db={db} dark={dark} hour={hour}>
-        <Penny size={165} look={db.look} still={db.still} />
+        <Penny
+          personality={db.personality}
+          size={165}
+          look={db.look}
+          still={db.still}
+        />
       </Habitat>
       <Select
         label="Landscape"
         value={db.habitat || "Garden"}
-        items={["Garden", "Coast", "Alpine"]}
+        items={[
+          "Garden",
+          "Coast",
+          "Alpine",
+          ...(db.woods || db.journal?.length ? ["Firefly woods"] : []),
+          ...(db.grove || db.memories?.length ? ["Cherry grove"] : []),
+        ]}
         set={(habitat) => save({ habitat })}
       />
+      <T c={gray}>
+        A check-in unlocks Firefly woods. Keeping a money memory unlocks Cherry
+        grove.
+      </T>
       <Select
         label="Accessory"
         value={db.look || "Classic"}

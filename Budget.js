@@ -230,6 +230,7 @@ export function Home() {
       <View style={{ alignItems: "center", gap: 3 }}>
         {db.showPenny !== false && (
           <Penny
+            personality={db.personality}
             look={db.look}
             onLongPress={() => navigate("Studio")}
             size={152}
@@ -502,6 +503,7 @@ export function Budget() {
         </H>
         {db.showPenny !== false && (
           <Penny
+            personality={db.personality}
             size={94}
             mood={L.remaining < 0 ? "concerned" : "calm"}
             still={db.still}
@@ -844,6 +846,7 @@ export function Entry() {
     >
       {db.showPenny !== false && (
         <Penny
+          personality={db.personality}
           look={db.look}
           size={92}
           mood={amount ? "curious" : "idle"}
@@ -1052,6 +1055,10 @@ export function Details() {
           />
         ))}
       </View>
+      <Link
+        title="Keep a money memory"
+        press={() => go("Memories", { entry: t.id })}
+      />
       <Action
         title={auto ? "Edit monthly income" : "Edit " + kind}
         icon={Pencil}

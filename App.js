@@ -1,3 +1,4 @@
+import { Memories } from "./Memories";
 import { Envelopes } from "./Envelopes";
 import { Coach } from "./Coach";
 import { Briefing, Studio, Closet, Timeline, Wishes, Wrapped } from "./Life";
@@ -65,6 +66,7 @@ const pages = {
   Briefing,
   Studio,
   Coach,
+  Memories,
   Envelopes,
   Closet,
   Timeline,

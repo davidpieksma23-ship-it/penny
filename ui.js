@@ -1,68 +1,132 @@
-import React, { useState } from "react";
+import { fmt, valid } from "./data";
+import React, { useState, useContext, createContext } from "react";
 import {
-  Pressable,
   View,
   Text,
-  StyleSheet,
   Image,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  Modal,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
   useWindowDimensions,
+  Keyboard,
 } from "react-native";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import Animated, {
-  useReducedMotion,
-  useAnimatedScrollHandler,
   useSharedValue,
+  useAnimatedScrollHandler,
   useAnimatedStyle,
+  useReducedMotion,
 } from "react-native-reanimated";
-import { ArrowUpRight, ArrowRight, BadgeDollarSign } from "lucide-react-native";
-import Svg, { Path } from "react-native-svg";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-export const ink = "#161917",
-  lime = "#c6ee60",
-  mint = "#effbdd",
+import {
+  Leaf,
+  ChevronRight,
+  ArrowLeft,
+  X,
+  Bell,
+  House,
+  ChartPie,
+  Plus,
+  Target,
+  ChartNoAxesColumn,
+  ShoppingCart,
+  Bus,
+  ReceiptText,
+  Gamepad2,
+  PiggyBank,
+  Wallet,
+  Zap,
+  Wifi,
+  Droplet,
+  Laptop,
+  Plane,
+  Folder,
+  Eye,
+  EyeOff,
+} from "lucide-react-native";
+import { short, asDate, stamp, days, monthName, shift, pad } from "./data";
+export const Context = createContext(null),
+  useApp = () => useContext(Context);
+export const ink = "#17191a",
+  mint = "#f1fce7",
+  lime = "#c5ea5b",
   white = "#ffffff",
-  gray = "#565e54",
-  line = "#e7ede2",
-  red = "#a82d21";
+  gray = "#51554e",
+  line = "#e7e9e6",
+  red = "#a62b27",
+  green = "#296430",
+  pale = "#e8f8bc",
+  cover = "#d4f264";
 export const s = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 10 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12 },
   split: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
   },
-  panel: { padding: 18, borderRadius: 24, backgroundColor: white, gap: 12 },
+  center: { justifyContent: "center", alignItems: "center" },
+  fill: { flex: 1 },
+  stack: { gap: 10 },
+  wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  panel: { padding: 16, borderRadius: 21, backgroundColor: white, gap: 12 },
+  dark: { backgroundColor: ink, padding: 21, borderRadius: 24, gap: 10 },
+  tile: {
+    minHeight: 62,
+    borderRadius: 18,
+    backgroundColor: white,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    gap: 12,
+  },
   round: {
-    height: 48,
-    width: 48,
-    borderRadius: 32,
+    width: 46,
+    height: 46,
+    borderRadius: 25,
     backgroundColor: white,
     alignItems: "center",
     justifyContent: "center",
   },
   pill: {
-    minHeight: 46,
-    paddingHorizontal: 16,
-    borderRadius: 40,
+    minHeight: 54,
+    borderRadius: 50,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    gap: 10,
     backgroundColor: lime,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    flexDirection: "row",
-    gap: 8,
   },
-  field: {
-    borderRadius: 14,
-    backgroundColor: white,
-    padding: 14,
-    fontFamily: "Body",
-    fontSize: 16,
+  input: {
+    flex: 1,
+    minWidth: 0,
     color: ink,
-    minHeight: 50,
+    fontFamily: "Title",
+    fontSize: 21,
+    padding: 0,
+    ...(Platform.OS === "web" ? { outlineStyle: "none" } : {}),
   },
-  center: { alignItems: "center", justifyContent: "center" },
-  fill: { flex: 1 },
+  box: {
+    borderRadius: 14,
+    width: 44,
+    height: 44,
+    backgroundColor: mint,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  main: { width: "100%", maxWidth: 550, alignSelf: "center", flex: 1 },
+  rule: { height: 1, backgroundColor: line },
 });
-export function T({ size = 15, c = ink, b = false, style, ...props }) {
+export function T({ size = 16, c = ink, b = false, style, ...props }) {
   return (
     <Text
       style={[
@@ -70,7 +134,7 @@ export function T({ size = 15, c = ink, b = false, style, ...props }) {
           fontFamily: b ? "Title" : "Body",
           fontSize: size,
           color: c,
-          letterSpacing: b ? -size * 0.032 : 0,
+          letterSpacing: b ? -size * 0.018 : 0,
         },
         style,
       ]}
@@ -78,27 +142,41 @@ export function T({ size = 15, c = ink, b = false, style, ...props }) {
     />
   );
 }
-export function Btn({ children, onPress, style, label, selected }) {
+export const H = ({ children, size = 31, ...props }) => (
+  <T accessibilityRole="header" b size={size} {...props}>
+    {children}
+  </T>
+);
+export function Btn({
+  children,
+  onPress,
+  label,
+  selected,
+  style,
+  outer,
+  disabled = false,
+}) {
   const [down, set] = useState(false),
     reduce = useReducedMotion();
   return (
     <Pressable
-      accessibilityRole="button"
+      style={outer}
+      disabled={disabled || !onPress}
+      accessibilityRole={onPress ? "button" : undefined}
       accessibilityLabel={label}
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, disabled }}
       onPress={onPress}
       onPressIn={() => set(true)}
       onPressOut={() => set(false)}
-      hitSlop={3}
-      pressRetentionOffset={16}
+      hitSlop={2}
     >
       <Animated.View
         style={[
           style,
           {
-            opacity: down ? 0.8 : 1,
+            opacity: disabled ? 0.5 : down ? 0.8 : 1,
             transform: [{ scale: down && !reduce ? 0.97 : 1 }],
-            transitionProperty: ["transform", "opacity"],
+            transitionProperty: ["opacity", "transform"],
             transitionDuration: 120,
           },
         ]}
@@ -108,172 +186,627 @@ export function Btn({ children, onPress, style, label, selected }) {
     </Pressable>
   );
 }
-export function Welcome({ start, demo }) {
-  const { width, height } = useWindowDimensions(),
-    safe = useSafeAreaInsets(),
-    wide = width >= 840,
-    w = Math.min(width, 1300),
-    pad = wide ? 48 : 24;
-  const font = Math.min(
-    wide ? 80 : 54,
-    w * (wide ? 0.06 : 0.12),
-    height * (wide ? 0.105 : 0.061),
-  );
-  const y = useSharedValue(0),
-    reduce = useReducedMotion(),
-    scroll = useAnimatedScrollHandler((e) => {
-      y.value = e.contentOffset.y;
-    });
-  const motion = useAnimatedStyle(() => ({
-    transform: [{ translateY: reduce ? 0 : Math.min(y.value * 0.15, 50) }],
-  }));
-  const title = {
-    fontSize: font,
-    lineHeight: font * 1.08,
-    letterSpacing: -font * 0.04,
-  };
+export function Action({
+  title,
+  press,
+  icon: Icon,
+  dark,
+  light,
+  disabled,
+  style,
+}) {
   return (
-    <Animated.ScrollView
-      onScroll={scroll}
-      scrollEventThrottle={16}
-      style={{ backgroundColor: lime }}
-      contentContainerStyle={{ flexGrow: 1 }}
+    <Btn
+      label={title}
+      disabled={disabled}
+      onPress={press}
+      style={[
+        s.pill,
+        dark && { backgroundColor: ink },
+        light && { backgroundColor: white, borderWidth: 1, borderColor: ink },
+        style,
+      ]}
+    >
+      {Icon && <Icon color={dark ? white : ink} size={22} />}
+      <T b size={20} c={dark ? white : ink}>
+        {title}
+      </T>
+    </Btn>
+  );
+}
+export function Link({ title, press, icon: Icon }) {
+  return (
+    <Btn onPress={press} style={[s.row, { minHeight: 44, gap: 5 }]}>
+      {Icon && <Icon color={ink} size={20} />}
+      <T b size={17}>
+        {title}
+      </T>
+    </Btn>
+  );
+}
+export function Circle({ label, icon: Icon, press }) {
+  return (
+    <Btn onPress={press} label={label} style={s.round}>
+      <Icon color={ink} size={23} />
+    </Btn>
+  );
+}
+export function Logo({ size = 24 }) {
+  return (
+    <View style={[s.row, { gap: 6 }]}>
+      <Leaf color={ink} size={size + 2} strokeWidth={2.4} />
+      <T b size={size}>
+        Penny
+      </T>
+    </View>
+  );
+}
+const illustrations = {
+  welcome: require("./assets/welcome.png"),
+  income: require("./assets/income.png"),
+  ready: require("./assets/ready.png"),
+  home: require("./assets/home.png"),
+  plan: require("./assets/plan.png"),
+  move: require("./assets/move.png"),
+  entry: require("./assets/entry.png"),
+  bill: require("./assets/bill.png"),
+  goals: require("./assets/goals.png"),
+  laptop: require("./assets/laptop.png"),
+  save: require("./assets/save.png"),
+  insights: require("./assets/insights.png"),
+  report: require("./assets/report.png"),
+  alerts: require("./assets/alerts.png"),
+  avatar: require("./assets/avatar.png"),
+  bag: require("./assets/bag.png"),
+  receipt: require("./assets/receipt.png"),
+};
+export function Art({ id, h = 148, style }) {
+  return (
+    <Image
+      accessible={false}
+      source={illustrations[id]}
+      resizeMode="contain"
+      style={[{ height: h, width: "100%", alignSelf: "center" }, style]}
+    />
+  );
+}
+export function Avatar({ size = 46 }) {
+  const { demo, db } = useApp();
+  return demo ? (
+    <Art id="avatar" h={size} style={{ width: size, borderRadius: size }} />
+  ) : (
+    <View
+      style={[
+        s.center,
+        {
+          width: size,
+          height: size,
+          borderRadius: size,
+          backgroundColor: lime,
+        },
+      ]}
+    >
+      <T b size={size * 0.45}>
+        {db.name.slice(0, 1).toUpperCase()}
+      </T>
+    </View>
+  );
+}
+export function catIcon(i, count = 6) {
+  return i < 0
+    ? Wallet
+    : i === count - 1
+      ? PiggyBank
+      : [House, ShoppingCart, Bus, ReceiptText, Gamepad2][i] || Folder;
+}
+export const goalIcon = (g) =>
+  g.name.toLowerCase().includes("trip")
+    ? Plane
+    : g.name.toLowerCase().includes("laptop")
+      ? Laptop
+      : PiggyBank;
+export const billIcon = (b) =>
+  ({ Internet: Wifi, Electricity: Zap, Water: Droplet })[b.name] || ReceiptText;
+export function Row({
+  title,
+  value,
+  sub,
+  icon: Icon,
+  press,
+  box = false,
+  arrow = !!press,
+  style,
+  children,
+  accent,
+  small,
+}) {
+  return (
+    <Btn
+      label={press ? [title, value, sub].filter(Boolean).join(", ") : undefined}
+      onPress={press}
+      style={[s.tile, small && { paddingHorizontal: 0, minHeight: 50 }, style]}
+    >
+      {Icon && (
+        <View style={box ? s.box : undefined}>
+          <Icon color={ink} size={24} strokeWidth={1.8} />
+        </View>
+      )}
+      <View style={s.fill}>
+        <T b size={18}>
+          {title}
+        </T>
+        {sub && (
+          <T c={gray} size={14}>
+            {sub}
+          </T>
+        )}
+        {children}
+      </View>
+      {value != null && (
+        <T
+          b
+          c={accent || ink}
+          size={18}
+          style={{ maxWidth: "55%", textAlign: "right" }}
+        >
+          {value}
+        </T>
+      )}
+      {arrow && <ChevronRight size={19} color={ink} />}
+    </Btn>
+  );
+}
+export function Field({
+  label,
+  icon: Icon,
+  value,
+  set,
+  press,
+  number,
+  currency,
+  secure,
+  placeholder,
+  style,
+  keyboardType,
+  autoCapitalize,
+  ...props
+}) {
+  const { db } = useApp();
+  const [reveal, show] = useState(false),
+    [focus, mark] = useState(false);
+  const body = (
+    <>
+      <Icon size={24} color={ink} strokeWidth={1.8} />
+      <View style={s.fill}>
+        <T c={gray} size={14}>
+          {label}
+        </T>
+        {press ? (
+          <T b size={20}>
+            {value}
+          </T>
+        ) : (
+          <TextInput
+            accessibilityLabel={label}
+            style={[s.input, { flex: 0, minHeight: 28 }]}
+            secureTextEntry={secure && !reveal}
+            autoComplete={secure ? "off" : undefined}
+            value={
+              number && !focus && valid(value, true)
+                ? fmt(value, currency || db.currency)
+                : String(value)
+            }
+            placeholderTextColor={gray}
+            placeholder={placeholder}
+            onChangeText={set}
+            keyboardType={number ? "decimal-pad" : keyboardType}
+            autoCapitalize={secure ? "none" : autoCapitalize}
+            onFocus={() => mark(true)}
+            onBlur={() => mark(false)}
+            maxLength={number ? 12 : 80}
+            {...props}
+          />
+        )}
+      </View>
+      {press ? (
+        <ChevronRight color={ink} size={20} />
+      ) : secure ? (
+        <Circle
+          icon={reveal ? EyeOff : Eye}
+          label={reveal ? "Hide password" : "Show password"}
+          press={() => show(!reveal)}
+        />
+      ) : null}
+    </>
+  );
+  return press ? (
+    <Btn label={label + ", " + value} onPress={press} style={[s.tile, style]}>
+      {body}
+    </Btn>
+  ) : (
+    <View
+      style={[
+        s.tile,
+        { borderWidth: 1, borderColor: focus ? ink : line },
+        style,
+      ]}
+    >
+      {body}
+    </View>
+  );
+}
+export function Section({ title, action, press }) {
+  return (
+    <View style={[s.split, { minHeight: 38 }]}>
+      <H size={21} style={{ flexShrink: 1 }}>
+        {title}
+      </H>
+      {press && (
+        <Btn onPress={press} style={[s.row, { minHeight: 42, gap: 2 }]}>
+          <T b>{action || "See all"}</T>
+          <ChevronRight size={17} color={ink} />
+        </Btn>
+      )}
+    </View>
+  );
+}
+export function Bar({ value, dark }) {
+  return (
+    <View
+      style={{
+        backgroundColor: dark ? "#777975" : line,
+        borderRadius: 12,
+        height: dark ? 15 : 12,
+        overflow: "hidden",
+      }}
     >
       <View
-        pointerEvents="none"
         style={{
-          position: "absolute",
-          bottom: 0,
-          width: "100%",
-          height: "46%",
-          opacity: 0.085,
+          height: "100%",
+          width: Math.max(0, Math.min(1, value || 0)) * 100 + "%",
+          borderRadius: 12,
+          backgroundColor: lime,
         }}
-      >
-        <Svg
-          width="100%"
-          height="100%"
-          viewBox="0 0 400 300"
-          preserveAspectRatio="none"
-        >
-          {Array.from({ length: 25 }, (_, i) => (
-            <Path
-              key={i}
-              stroke={ink}
-              strokeWidth=".6"
-              d={"M" + (i * 24 - 88) + " 0 L" + (i * 54 - 448) + " 300"}
-            />
-          ))}
-          {[1, 16, 34, 56, 84, 118, 163, 220, 295].map((n) => (
-            <Path
-              key={n}
-              stroke={ink}
-              strokeWidth=".6"
-              d={"M0 " + n + "H400"}
-            />
-          ))}
-        </Svg>
+      />
+    </View>
+  );
+}
+export function Progress({ n, total }) {
+  const p = total ? n / total : 0;
+  return (
+    <View style={s.row}>
+      <View style={s.fill}>
+        <Bar value={p} dark />
       </View>
-      <View
-        style={{
-          width: "100%",
-          maxWidth: 1300,
-          alignSelf: "center",
-          flexGrow: 1,
-          paddingHorizontal: pad,
-          paddingTop: safe.top + 20,
-          paddingBottom: safe.bottom + 24,
-        }}
-      >
-        <View style={s.row}>
-          <BadgeDollarSign size={32} strokeWidth={2.2} color={ink} />
-          <T b size={27}>
-            Paytin
+      <T c={white} b size={18}>
+        {Math.round(p * 100)}%
+      </T>
+    </View>
+  );
+}
+export function Chips({ items, index, change, dark = false }) {
+  return (
+    <View
+      style={[
+        s.row,
+        { gap: 6 },
+        dark && { backgroundColor: white, padding: 4, borderRadius: 40 },
+      ]}
+    >
+      {items.map((item, i) => (
+        <Btn
+          outer={s.fill}
+          key={item}
+          label={item}
+          selected={index === i}
+          onPress={() => change(i)}
+          style={[
+            s.center,
+            {
+              borderRadius: 32,
+              minHeight: 44,
+              paddingHorizontal: 4,
+              backgroundColor: index === i ? (dark ? ink : lime) : white,
+            },
+          ]}
+        >
+          <T b c={index === i && dark ? white : ink}>
+            {item}
           </T>
-        </View>
+        </Btn>
+      ))}
+    </View>
+  );
+}
+export function Sheet({ title, close, children }) {
+  const reduce = useReducedMotion(),
+    safe = useSafeAreaInsets();
+  return (
+    <Modal
+      transparent
+      animationType={reduce ? "none" : "fade"}
+      visible
+      onRequestClose={close}
+    >
+      <KeyboardAvoidingView
+        style={[
+          s.fill,
+          { backgroundColor: "#0006", justifyContent: "flex-end" },
+        ]}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
+        <Pressable
+          accessibilityLabel="Dismiss"
+          onPress={close}
+          style={StyleSheet.absoluteFill}
+        />
         <View
           style={{
-            flexGrow: 1,
-            flexDirection: wide ? "row" : "column",
-            alignItems: "center",
-            justifyContent: "space-evenly",
-            gap: 16,
+            alignSelf: "center",
+            width: "100%",
+            maxWidth: 550,
+            backgroundColor: mint,
+            borderTopLeftRadius: 28,
+            borderTopRightRadius: 28,
+            padding: 20,
+            paddingBottom: 20 + safe.bottom,
+            gap: 10,
+            maxHeight: "85%",
           }}
         >
-          <Animated.View
-            style={[
-              {
-                width: wide ? "48%" : "100%",
-                height: wide
-                  ? Math.min(590, height * 0.74)
-                  : Math.max(225, Math.min(width * 0.95, height * 0.43)),
-              },
-              motion,
-            ]}
+          <View style={s.split}>
+            <H size={25} style={{ flexShrink: 1 }}>
+              {title}
+            </H>
+            <Circle icon={X} label="Close" press={close} />
+          </View>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={s.stack}
           >
-            <Image
-              style={{ width: "100%", height: "100%" }}
-              resizeMode="contain"
-              source={require("./assets/welcome.png")}
-            />
-          </Animated.View>
-          <View style={{ width: wide ? "46%" : "100%", maxWidth: 570 }}>
-            <T b style={title}>
-              Budgeting
-            </T>
-            <View style={s.row}>
-              <T b style={title}>
-                made
-              </T>
-              <View
+            {children}
+          </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+export function Calendar({ m, marked = [], choose, selected, until = 31 }) {
+  const offset = asDate(m).getDay();
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+      {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((n) => (
+        <T
+          key={n}
+          size={13}
+          c={gray}
+          style={{ width: "14.28%", textAlign: "center", paddingBottom: 6 }}
+        >
+          {n}
+        </T>
+      ))}
+      {Array.from({ length: days(m) + offset }, (_, i) => {
+        const day = i - offset + 1;
+        return (
+          <View key={i} style={{ alignItems: "center", width: "14.28%" }}>
+            {day > 0 && (
+              <Btn
+                label={"Day " + day}
+                disabled={day > until}
+                onPress={choose ? () => choose(day) : undefined}
                 style={[
                   s.center,
                   {
-                    width: font * 2,
-                    height: font * 0.78,
-                    backgroundColor: ink,
-                    borderRadius: 60,
+                    width: 38,
+                    height: choose ? 44 : 34,
+                    borderRadius: 24,
+                    backgroundColor:
+                      selected === day
+                        ? ink
+                        : marked.includes(day)
+                          ? lime
+                          : white,
                   },
                 ]}
               >
-                <ArrowRight size={font * 0.7} color={lime} />
-              </View>
-            </View>
-            <T b style={title}>
-              simple.
-            </T>
-            <T
-              size={wide ? 20 : 16}
-              style={{
-                marginTop: 16,
-                maxWidth: 380,
-                lineHeight: wide ? 30 : 23,
-              }}
-            >
-              Plan your month, track spending and see what’s left.
-            </T>
-            <View style={[s.split, { marginTop: wide ? 48 : 28 }]}>
-              <Btn onPress={demo} style={{ paddingVertical: 14 }}>
-                <T b size={16}>
-                  Try demo
+                <T c={selected === day ? white : ink} b>
+                  {day}
                 </T>
               </Btn>
-              <Btn onPress={start} style={s.row}>
-                <T b size={18}>
-                  Get started
-                </T>
-                <View
-                  style={[
-                    s.round,
-                    { backgroundColor: ink, width: 60, height: 60 },
-                  ]}
-                >
-                  <ArrowUpRight color={white} size={30} />
-                </View>
-              </Btn>
-            </View>
+            )}
           </View>
-        </View>
+        );
+      })}
+    </View>
+  );
+}
+export function Jump({ title, art, children }) {
+  return (
+    <View style={[s.split, { alignItems: "center" }]}>
+      <View style={{ flex: 1, gap: 12 }}>
+        <H>{title}</H>
+        {children}
       </View>
-    </Animated.ScrollView>
+      <Art id={art} h={102} style={{ width: "38%" }} />
+    </View>
+  );
+}
+export function Notice({ text }) {
+  return text ? (
+    <T accessibilityRole="alert" c={red}>
+      {text}
+    </T>
+  ) : null;
+}
+const tabs = ["Home", "Budget", "Add", "Goals", "Insights"];
+export function Shell({
+  children,
+  title,
+  top = false,
+  tab,
+  setup = false,
+  footer,
+  back,
+  brand = false,
+  right,
+  noBack = false,
+}) {
+  const { go, reset, db, undo, restore, clearUndo, nav } = useApp(),
+    reduced = useReducedMotion();
+  const offset = useSharedValue(0),
+    handle = useAnimatedScrollHandler((e) => {
+      offset.set(e.contentOffset.y);
+    });
+  const effect = useAnimatedStyle(() => {
+    const t = reduced ? 0 : Math.min(1, Math.max(0, offset.get() / 70));
+    return {
+      transform: [{ translateY: -4 * t }, { scale: 1 - 0.055 * t }],
+      opacity: 1 - 0.18 * t,
+    };
+  });
+  const left = top ? (
+    <Btn label="Settings" onPress={() => go("Settings")} style={s.row}>
+      <Avatar />
+      <T b size={23}>
+        Penny
+      </T>
+    </Btn>
+  ) : noBack ? (
+    <View style={{ width: 46 }} />
+  ) : (
+    <Circle
+      icon={ArrowLeft}
+      label="Back"
+      press={back || (() => nav.goBack())}
+    />
+  );
+  return (
+    <SafeAreaView
+      style={[s.fill, { backgroundColor: mint }]}
+      edges={["left", "right", "top"]}
+    >
+      <KeyboardAvoidingView
+        style={s.main}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <Animated.View
+          style={[
+            s.split,
+            { paddingHorizontal: 18, paddingVertical: 9 },
+            effect,
+          ]}
+        >
+          {left}
+          {!top &&
+            (brand ? (
+              <Logo />
+            ) : (
+              <H size={23} style={{ flexShrink: 1, textAlign: "center" }}>
+                {title}
+              </H>
+            ))}
+          {top ? (
+            <Btn
+              label="Notifications"
+              style={s.round}
+              onPress={() => go("Notifications")}
+            >
+              <Bell size={23} color={ink} />
+              {!db.read && db.alerts.some(Boolean) && (
+                <View
+                  style={{
+                    position: "absolute",
+                    right: 8,
+                    top: 8,
+                    width: 10,
+                    height: 10,
+                    borderRadius: 6,
+                    backgroundColor: red,
+                  }}
+                />
+              )}
+            </Btn>
+          ) : (
+            right || <View style={{ width: 46 }} />
+          )}
+        </Animated.View>
+        <Animated.ScrollView
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+          onScroll={handle}
+          scrollEventThrottle={16}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{
+            paddingHorizontal: 18,
+            gap: 14,
+            paddingTop: 6,
+            paddingBottom: 22,
+            flexGrow: 1,
+          }}
+        >
+          {children}
+          {footer && (
+            <View style={{ marginTop: "auto", paddingTop: 8 }}>{footer}</View>
+          )}
+        </Animated.ScrollView>
+        {undo && !setup && (
+          <View
+            style={[s.split, { paddingHorizontal: 18, backgroundColor: pale }]}
+          >
+            <T>Entry deleted</T>
+            <Link title="Undo" press={restore} />
+            <Circle label="Dismiss undo" icon={X} press={clearUndo} />
+          </View>
+        )}
+        <SafeAreaView
+          edges={["bottom"]}
+          style={{ backgroundColor: setup ? mint : white }}
+        >
+          {!setup && (
+            <View
+              style={[
+                s.split,
+                { paddingVertical: 9, paddingHorizontal: 12, gap: 2 },
+              ]}
+            >
+              {[House, ChartPie, Plus, Target, ChartNoAxesColumn].map(
+                (Icon, i) => (
+                  <Btn
+                    label={tabs[i]}
+                    selected={tab === i}
+                    outer={s.fill}
+                    key={i}
+                    onPress={() => (i === 2 ? go("Entry") : reset(tabs[i]))}
+                    style={[
+                      s.center,
+                      {
+                        alignSelf: "center",
+                        gap: 3,
+                        minHeight: 56,
+                        borderRadius: i === 2 ? 30 : 16,
+                        width: i === 2 ? 52 : "100%",
+                        backgroundColor:
+                          i === 2 ? ink : tab === i ? lime : white,
+                      },
+                    ]}
+                  >
+                    <Icon
+                      color={i === 2 ? white : ink}
+                      size={i === 2 ? 30 : 23}
+                      strokeWidth={1.9}
+                    />
+                    {i !== 2 && (
+                      <T b size={13}>
+                        {tabs[i]}
+                      </T>
+                    )}
+                  </Btn>
+                ),
+              )}
+            </View>
+          )}
+        </SafeAreaView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }

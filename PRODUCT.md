@@ -1,5 +1,5 @@
-# Paytin
+# Penny
 ## Platform
-Expo mobile app for iOS and Android with a web preview.
+Expo for Android and iOS, with a web preview. Keep the Android identity com.paytin.budget and original signing key for upgrades.
 ## Purpose
-Stalon wants a front-end budget tracker following the supplied three-phone Paytin image. Open on the illustrated welcome view. Let users try sample activity or set their own limits, record expenses and income, and understand spending as they scroll. Prioritize readable amounts, personal data separation and quick entry.
+Show how much of the monthly spending plan remains after reserving savings, then show the effect of outstanding bills. Keep the December demo separate from entries stored on the device. The 20 concepts in Penny_Budgeting_App.pdf and its final review page guide the screens. Authentication is a front-end preview.

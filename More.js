@@ -1,0 +1,770 @@
+import React, { useState } from "react";
+import { View, Switch, Platform, TextInput } from "react-native";
+import { File, Paths } from "expo-file-system";
+import * as Sharing from "expo-sharing";
+import Svg, { Circle as Arc } from "react-native-svg";
+import {
+  PiggyBank,
+  PlusCircle,
+  Coins,
+  Target,
+  CalendarDays,
+  Laptop,
+  ChartNoAxesColumn,
+  Wallet,
+  Download,
+  Upload,
+  FileText,
+  ArrowDownToLine,
+  Bell,
+  ShieldCheck,
+  Folder,
+  User,
+  Mail,
+  ArrowRight,
+  ReceiptText,
+  Banknote,
+  Plus,
+  Repeat,
+} from "lucide-react-native";
+import {
+  T,
+  H,
+  Btn,
+  Field,
+  Action,
+  Link,
+  Art,
+  Shell,
+  Section,
+  Notice,
+  s,
+  useApp,
+  ink,
+  lime,
+  white,
+  mint,
+  gray,
+  red,
+  green,
+  pale,
+  catIcon,
+  billIcon,
+  Row,
+  Bar,
+  Progress,
+  Chips,
+  Calendar,
+  Sheet,
+  Circle,
+  line,
+  Avatar,
+  Jump,
+  goalIcon,
+} from "./ui";
+import {
+  valid,
+  monthName,
+  sum,
+  round,
+  short,
+  uid,
+  stamp,
+  shift,
+  saved,
+  asDate,
+} from "./data";
+import { Month, Chart, Spark } from "./Budget";
+import { currencies } from "./Setup";
+function Summary({ amount, target, title }) {
+  const { money } = useApp();
+  return (
+    <View style={s.dark}>
+      <View style={s.split}>
+        <View style={s.fill}>
+          {title && <T c={white}>{title}</T>}
+          <H size={39} c={white}>
+            {money(amount)}
+          </H>
+          <T size={19} c={white}>
+            of {money(target)}
+          </T>
+        </View>
+        {title ? <Spark /> : <Ring ratio={amount / target} />}
+      </View>
+      <Progress n={amount} total={target} />
+    </View>
+  );
+}
+function Ring({ ratio }) {
+  return (
+    <View style={[s.center, { width: 89, height: 89 }]}>
+      <Svg width={89} height={89} style={{ position: "absolute" }}>
+        <Arc
+          cx={44}
+          cy={44}
+          r={37}
+          stroke="#767676"
+          strokeWidth={11}
+          fill="none"
+        />
+        <Arc
+          cx={44}
+          cy={44}
+          r={37}
+          stroke={lime}
+          strokeWidth={11}
+          strokeDasharray={[232.48, 232.48]}
+          strokeDashoffset={232.48 * (1 - Math.min(ratio, 1))}
+          strokeLinecap="round"
+          rotation="-90"
+          origin="44,44"
+          fill="none"
+        />
+      </Svg>
+      <T c={white} b size={20}>
+        {Math.round(ratio * 100)}%
+      </T>
+    </View>
+  );
+}
+export function Goals() {
+  const { db, go, money } = useApp();
+  return (
+    <Shell top tab={3}>
+      <View>
+        <H>Savings goals</H>
+        <Art id="goals" h={145} />
+        <Summary
+          title="Total saved"
+          amount={sum(db.goals.map(saved))}
+          target={sum(db.goals.map((g) => g.target))}
+        />
+      </View>
+      {db.goals.map((g) => (
+        <Row
+          key={g.id}
+          icon={goalIcon(g)}
+          box
+          title={g.name}
+          sub={money(saved(g)) + " of " + money(g.target)}
+          value={Math.round((saved(g) / g.target) * 100) + "%"}
+          press={() => go("Goal", { id: g.id })}
+        >
+          <View style={{ marginTop: 8 }}>
+            <Bar value={saved(g) / g.target} />
+          </View>
+        </Row>
+      ))}
+      {!db.goals.length && (
+        <T>Set a target and decide how much to save each month.</T>
+      )}
+      <Action title="New goal" icon={PlusCircle} press={() => go("GoalForm")} />
+    </Shell>
+  );
+}
+export function GoalForm() {
+  const { db, save, now, nav, choose, money } = useApp(),
+    [name, setName] = useState(""),
+    [amount, setAmount] = useState(""),
+    [months, change] = useState(6),
+    [error, warn] = useState("");
+  const deadline = shift(now, months),
+    monthly = Math.ceil(((Number(amount) || 0) * 100) / months) / 100;
+  function submit() {
+    if (!name.trim() || !valid(amount))
+      return warn("Enter a name and a positive target.");
+    const goal = {
+      id: uid(),
+      name: name.trim(),
+      target: +amount,
+      monthly,
+      deadline,
+      deposits: [],
+      initial: 0,
+    };
+    save({ goals: [...db.goals, goal] });
+    nav.replace("Goal", { id: goal.id });
+  }
+  return (
+    <Shell brand setup footer={<Action title="Create goal" press={submit} />}>
+      <H>Create goal</H>
+      <T>Set a savings goal and plan how to reach it.</T>
+      <Art id="laptop" h={168} />
+      <Field
+        label="Goal name"
+        icon={Laptop}
+        value={name}
+        set={setName}
+        placeholder="Laptop"
+      />
+      <Field
+        label="Target amount"
+        number
+        icon={Target}
+        value={amount}
+        set={setAmount}
+        placeholder="1500"
+      />
+      <Field
+        label="Deadline"
+        icon={CalendarDays}
+        value={monthName(deadline, true)}
+        press={() =>
+          choose(
+            "Deadline",
+            Array.from({ length: 120 }, (_, i) =>
+              monthName(shift(now, i + 1), true),
+            ),
+            months - 1,
+            (i) => change(i + 1),
+          )
+        }
+      />
+      <Row
+        title="Monthly amount"
+        sub={months + " contributions"}
+        value={money(monthly)}
+        icon={Repeat}
+      />
+      <Notice text={error} />
+    </Shell>
+  );
+}
+export function Goal() {
+  const { db, p, go, money } = useApp(),
+    g = db.goals.find((g) => g.id === p.id),
+    left = round(g.target - saved(g)),
+    Icon = goalIcon(g),
+    [all, more] = useState(false);
+  return (
+    <Shell brand tab={3}>
+      <H>{g.name}</H>
+      <T c={gray}>
+        {g.id === "fund"
+          ? "Your safety net for unexpected expenses."
+          : "Target date · " + monthName(g.deadline, true)}
+      </T>
+      <Summary amount={saved(g)} target={g.target} />
+      <View style={s.row}>
+        <Icon size={45} color={ink} />
+        <View style={s.fill}>
+          <T b size={21}>
+            {left > 0 ? money(left) + " to go" : "Goal reached"}
+          </T>
+          <T c={gray}>
+            {g.id === "fund"
+              ? "Aim for 3–6 months of essential expenses."
+              : money(g.monthly) + " per month"}
+          </T>
+        </View>
+      </View>
+      <Section
+        title="Recent contributions"
+        action={all ? "Show less" : "See all"}
+        press={g.deposits.length > 3 ? () => more(!all) : null}
+      />
+      {g.deposits.slice(0, all ? undefined : 3).map((d, i) => (
+        <Row
+          key={i}
+          title={short(d.date)}
+          sub={d.date.slice(0, 4)}
+          icon={CalendarDays}
+          value={"+" + money(d.amount)}
+        />
+      ))}
+      {!g.deposits.length && <T>Make your first contribution below.</T>}
+      {left > 0 && (
+        <Action
+          icon={PlusCircle}
+          title="Add savings"
+          press={() => go("Deposit", { id: g.id })}
+        />
+      )}
+    </Shell>
+  );
+}
+export function Deposit() {
+  const { db, p, save, m, L, today, now, nav, money, choose, monthPicker } =
+      useApp(),
+    [id, pick] = useState(p.id),
+    [v, set] = useState(""),
+    [error, warn] = useState("");
+  const g = db.goals.find((x) => x.id === id),
+    n = valid(v) ? Number(v) : 0;
+  function submit() {
+    if (!n || n > L.available || n > round(g.target - saved(g)))
+      return warn(
+        "Enter a positive amount within your savings allocation and goal target.",
+      );
+    const deposit = { amount: n, date: m === now ? today : stamp(m, L.until) };
+    save({
+      goals: db.goals.map((x) =>
+        x.id !== id
+          ? x
+          : {
+              ...x,
+              deposits: [deposit, ...x.deposits].sort((a, b) =>
+                b.date.localeCompare(a.date),
+              ),
+            },
+      ),
+    });
+    if (id === p.id) nav.goBack();
+    else nav.replace("Goal", { id });
+  }
+  return (
+    <Shell
+      brand
+      setup
+      footer={<Action title="Save contribution" press={submit} />}
+    >
+      <H>Add savings</H>
+      <T>Contribute to your {g.name}.</T>
+      <Art id="save" h={136} />
+      <Field
+        label="Amount"
+        icon={Coins}
+        value={v}
+        set={set}
+        number
+        placeholder="200"
+      />
+      <Field
+        label="To goal"
+        icon={goalIcon(g)}
+        value={g.name}
+        press={() =>
+          choose(
+            "To goal",
+            db.goals.map((t) => t.name),
+            db.goals.indexOf(g),
+            (i) => pick(db.goals[i].id),
+          )
+        }
+      />
+      <Field
+        label="From allocation"
+        icon={CalendarDays}
+        value={monthName(m, true) + " savings"}
+        press={monthPicker}
+      />
+      <View style={[s.dark, s.row]}>
+        <View style={s.fill}>
+          <T c={white}>New total</T>
+          <H c={white}>{money(round(saved(g) + n))}</H>
+          <T c={white}>of {money(g.target)}</T>
+        </View>
+        <View style={s.fill}>
+          <H c={lime} size={28}>
+            {money(round(L.available - n))}
+          </H>
+          <T c={white}>left to allocate</T>
+        </View>
+      </View>
+      <Notice text={error} />
+    </Shell>
+  );
+}
+export function Insights() {
+  const { L, db, go, money } = useApp();
+  return (
+    <Shell top tab={4}>
+      <View>
+        <Jump title="Insights" art="insights">
+          <Month />
+        </Jump>
+        <View style={[s.dark, s.split]}>
+          <View style={s.fill}>
+            <T c={white}>Total spent</T>
+            <H c={white} size={40}>
+              {money(L.spent)}
+            </H>
+          </View>
+          <ChartNoAxesColumn color={lime} size={64} strokeWidth={3} />
+        </View>
+      </View>
+      <Chart rows={L.spentRows} />
+      <View>
+        <Section title="Top categories" press={() => go("Budget")} />
+        {L.used
+          .map((v, i) => ({ v, i }))
+          .filter((x) => x.v > 0)
+          .sort((a, b) => b.v - a.v)
+          .slice(0, 3)
+          .map(({ v, i }) => (
+            <Row
+              key={i}
+              title={db.names[i]}
+              value={money(v)}
+              icon={catIcon(i, db.names.length)}
+              box
+              press={() => go("Category", { i })}
+            />
+          ))}
+        {!L.spent && <T>No spending recorded.</T>}
+      </View>
+      <Action icon={FileText} title="View report" press={() => go("Report")} />
+    </Shell>
+  );
+}
+async function exportText(filename, content, type) {
+  if (Platform.OS === "web") {
+    const a = document.createElement("a"),
+      url = URL.createObjectURL(new Blob([content], { type }));
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return;
+  }
+  if (!(await Sharing.isAvailableAsync())) throw Error("Sharing unavailable");
+  const f = new File(Paths.cache, filename);
+  f.create({ overwrite: true });
+  f.write(content);
+  try {
+    await Sharing.shareAsync(f.uri, { mimeType: type });
+  } finally {
+    if (f.exists) f.delete();
+  }
+}
+export function Report() {
+  const { L, m, money, db } = useApp(),
+    [error, warn] = useState("");
+  const metrics = [
+    ["Income", L.income, Download],
+    ["Spending", L.spent, Upload],
+    ["Savings reserved", L.reserve, PiggyBank],
+    [
+      L.remaining < 0 ? "Over budget" : "Left to spend",
+      Math.abs(L.remaining),
+      Wallet,
+    ],
+  ];
+  async function download() {
+    const csv = [
+      ["Period", m],
+      ["Currency", db.currency],
+      ...metrics.map((v) => v.slice(0, 2)),
+      ["Bills outstanding", L.due],
+      ["After bills", round(L.remaining - L.due)],
+    ]
+      .map((x) => x.join(","))
+      .join("\n");
+    try {
+      await exportText("Penny-" + m + ".csv", csv, "text/csv");
+    } catch {
+      warn("Could not share this report. Try again.");
+    }
+  }
+  return (
+    <Shell top tab={4}>
+      <Jump title="Monthly report" art="report">
+        <Month />
+      </Jump>
+      <T c={gray}>
+        Through {short(stamp(m, L.until))} · {db.currency}
+      </T>
+      {[0, 2].map((k) => (
+        <View key={k} style={s.row}>
+          {metrics.slice(k, k + 2).map(([title, n, Icon], i) => (
+            <View
+              key={i}
+              style={[
+                s.panel,
+                s.fill,
+                { backgroundColor: i + k === 3 ? lime : white, minHeight: 140 },
+              ]}
+            >
+              <Icon color={ink} size={29} />
+              <T b size={18}>
+                {title}
+              </T>
+              <T b size={30} numberOfLines={1} adjustsFontSizeToFit>
+                {money(n)}
+              </T>
+            </View>
+          ))}
+        </View>
+      ))}
+      <View style={s.dark}>
+        <H c={white} size={21}>
+          Spending vs. income
+        </H>
+        {[L.spent, L.income].map((v, i) => (
+          <View key={i} style={s.row}>
+            <T c={white} size={14}>
+              {i ? "Income" : "Spending"}
+            </T>
+            <View style={s.fill}>
+              <View
+                style={{
+                  height: 14,
+                  width: (v / Math.max(L.income, L.spent, 1)) * 100 + "%",
+                  borderRadius: 4,
+                  backgroundColor: i ? white : lime,
+                }}
+              />
+            </View>
+            <T b c={white}>
+              {money(v)}
+            </T>
+          </View>
+        ))}
+      </View>
+      <Notice text={error} />
+      <Action icon={ArrowDownToLine} title="Export report" press={download} />
+    </Shell>
+  );
+}
+export function Notifications() {
+  const { db, L, go, m, money, save } = useApp(),
+    i = 1,
+    rate = L.limits[i] ? L.used[i] / L.limits[i] : 0;
+  React.useEffect(() => {
+    if (!db.read) save({ read: true });
+  }, []);
+  return (
+    <Shell title="Penny" brand>
+      <Jump title="Notifications" art="alerts" />
+      {db.alerts[0] && (
+        <Row
+          box
+          title={db.names[i] + " " + Math.round(rate * 100) + "% used"}
+          sub={money(L.used[i]) + " of " + money(L.limits[i])}
+          icon={catIcon(i)}
+          press={() => go("Category", { i })}
+        >
+          <View style={{ marginTop: 8 }}>
+            <Bar value={rate} />
+          </View>
+        </Row>
+      )}
+      {db.alerts[1] &&
+        L.pending.map((b) => (
+          <Row
+            key={b.id}
+            box
+            icon={billIcon(b)}
+            title={b.name + " due " + short(stamp(m, b.day))}
+            sub={
+              money(b.price) +
+              " · " +
+              (b.day > L.until
+                ? b.day - L.until + " days left"
+                : b.day === L.until
+                  ? "Due today"
+                  : "Overdue")
+            }
+            press={() => go("Bills")}
+          />
+        ))}
+      {db.alerts[2] && (
+        <Row
+          box
+          icon={CalendarDays}
+          title={monthName(m) + " budget created"}
+          sub="Your monthly budget is ready."
+          press={() => go("Budget")}
+        />
+      )}
+      {!db.alerts.some(Boolean) && <T>Reminders are off.</T>}
+      <Row
+        icon={Bell}
+        title="Notification preferences"
+        press={() => go("Settings", { section: "Reminders" })}
+      />
+    </Shell>
+  );
+}
+export function Settings() {
+  const { db, p, save, go, choose, reset, demo, begin } = useApp(),
+    [section, open] = useState(p.section || ""),
+    [name, setName] = useState(db.name),
+    [email, setEmail] = useState(db.email),
+    [items, set] = useState([]),
+    [error, warn] = useState("");
+  const close = () => {
+    warn("");
+    open("");
+  };
+  function edit(k) {
+    set(k === "Categories" ? db.names.slice(0, -1) : db.accounts);
+    open(k);
+  }
+  async function download() {
+    try {
+      await exportText(
+        "Penny-data.json",
+        JSON.stringify(db, null, 2),
+        "application/json",
+      );
+      close();
+    } catch {
+      warn("Data export could not start.");
+    }
+  }
+  function submit() {
+    if (section === "Profile") {
+      if (!name.trim() || (email && !/^\S+@\S+\.\S+$/.test(email)))
+        return warn("Enter your name and a valid email or leave email blank.");
+      save({ name: name.trim(), email: email.trim() });
+    } else {
+      const list = items.map((t) => t.trim());
+      if (
+        list.some((v) => !v) ||
+        new Set(list.map((v) => v.toLowerCase())).size !== list.length
+      )
+        return warn("Use a different name for each item.");
+      save(
+        section === "Categories"
+          ? { names: [...list, "Savings"] }
+          : { accounts: list },
+      );
+    }
+    close();
+  }
+  return (
+    <Shell brand>
+      <H>Settings</H>
+      <Btn label="Profile" style={s.tile} onPress={() => open("Profile")}>
+        <Avatar size={68} />
+        <View style={s.fill}>
+          <H size={24}>{db.name}</H>
+          <T c={gray}>{db.email || "Local profile"}</T>
+        </View>
+        <ArrowRight color={ink} />
+      </Btn>
+      <View style={{ backgroundColor: white, borderRadius: 20 }}>
+        <Row
+          icon={CalendarDays}
+          title="Budget cycle"
+          value="Monthly"
+          press={() => go("Income", { edit: true })}
+        />
+        <Row
+          title="Currency"
+          icon={Coins}
+          value={db.currency}
+          press={() =>
+            choose(
+              "Currency · amounts won’t convert",
+              currencies,
+              currencies.indexOf(db.currency),
+              (i) => save({ currency: currencies[i] }),
+            )
+          }
+        />
+      </View>
+      <View style={{ backgroundColor: white, borderRadius: 20 }}>
+        <Row
+          icon={Folder}
+          title="Categories"
+          press={() => edit("Categories")}
+        />
+        <Row icon={Wallet} title="Accounts" press={() => edit("Accounts")} />
+        <Row icon={Bell} title="Reminders" press={() => open("Reminders")} />
+      </View>
+      <View style={{ backgroundColor: white, borderRadius: 20 }}>
+        <Row icon={ShieldCheck} title="Privacy" press={() => open("Privacy")} />
+        <Row
+          icon={Download}
+          title="Export data"
+          press={() => open("Export data")}
+        />
+      </View>
+      <Action
+        light
+        title={demo ? "Exit demo" : "Back to welcome"}
+        press={() => {
+          begin(false);
+          reset("Welcome");
+        }}
+      />
+      {!!section && (
+        <Sheet title={section} close={close}>
+          {section === "Profile" && (
+            <>
+              <Field label="Name" value={name} set={setName} icon={User} />
+              <Field
+                label="Email"
+                value={email}
+                set={setEmail}
+                icon={Mail}
+                autoCapitalize="none"
+              />
+            </>
+          )}
+          {section === "Reminders" && (
+            <>
+              <T>Choose what appears in your in-app notifications.</T>
+              {["Category usage", "Upcoming bills", "Monthly plan"].map(
+                (t, i) => (
+                  <View key={i} style={[s.split, s.panel]}>
+                    <T b>{t}</T>
+                    <Switch
+                      accessibilityLabel={t}
+                      trackColor={{ true: lime, false: line }}
+                      value={db.alerts[i]}
+                      onValueChange={(v) =>
+                        save({
+                          alerts: db.alerts.map((a, j) => (j === i ? v : a)),
+                          read: false,
+                        })
+                      }
+                    />
+                  </View>
+                ),
+              )}
+            </>
+          )}
+          {section === "Privacy" && (
+            <T>
+              Use sample data only. Personal entries stay on this device in
+              unencrypted storage. Anyone with device access can open the
+              budget. Sign-in is a visual preview. Passwords aren’t stored. Demo
+              changes disappear when you restart the demo.
+            </T>
+          )}
+          {section === "Export data" && (
+            <>
+              <T>
+                Export your profile, budget and transaction history as a JSON
+                file. Keep the file private.
+              </T>
+              <Action title="Export JSON" press={download} />
+            </>
+          )}
+          {["Categories", "Accounts"].includes(section) &&
+            items.map((v, i) => (
+              <Field
+                key={i}
+                icon={
+                  section === "Categories"
+                    ? catIcon(i, db.names.length)
+                    : Wallet
+                }
+                label={
+                  (section === "Categories" ? "Category " : "Payment method ") +
+                  (i + 1)
+                }
+                value={v}
+                set={(value) => set(items.map((a, j) => (i === j ? value : a)))}
+              />
+            ))}
+          {section === "Accounts" && (
+            <Link
+              title="Add account"
+              icon={Plus}
+              press={() => set([...items, ""])}
+            />
+          )}
+          <Notice text={error} />
+          {["Categories", "Accounts", "Profile"].includes(section) && (
+            <Action title="Save changes" press={submit} />
+          )}
+        </Sheet>
+      )}
+    </Shell>
+  );
+}

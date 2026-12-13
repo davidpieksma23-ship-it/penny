@@ -1,35 +1,47 @@
-# Paytin
+# Penny
 
-A mobile-first personal budget built with Expo SDK 54, React Native and Reanimated. The welcome illustration was generated for this project from the supplied Paytin reference.
+Monthly budgeting front end for Expo SDK 54. Install the signed Android APK from [GitHub Releases](https://github.com/keeystanley-ops/budget-app/releases). The application ID stays compatible with Paytin v1.0.0. Installing over the previous app allows Penny to import existing local spending limits and entries.
 
-## Run
+## Run locally
 
-Use Node 22 LTS, npm and a compatible Expo client or simulator.
+Use Node 22 LTS and npm. Run `npm ci`, then `npm start` for a compatible Expo client or `npm run web` for the browser. Run `npm test` to verify calculations and migration. Run `npx expo export --platform all` to bundle.
 
-```sh
-npm ci
-npm start
-```
+**Try demo** opens December 13, 2026. Tap the profile photo for Settings. **Get started** leads through the account preview to monthly planning. Returning users can open their local budget without a login.
 
-Press a for Android or i for the iOS simulator on macOS. Use `npm run web` for the browser version. Run `npx expo export --platform all` to bundle all three targets.
+## Important limits
 
-## Walkthrough
+Use sample data. Authentication and recovery screens validate form input only. They never transmit or store passwords, send emails or protect stored entries. Personal data stays in unencrypted AsyncStorage on this device. Demo data is separate and temporary. Notification preferences affect the in-app inbox. Changing currency relabels amounts without foreign exchange conversion. Monthly pay is grouped on the selected pay date. Additional income is recorded separately and can be allocated by editing the monthly plan.
 
-- **Try demo** opens six months of browsable sample activity. Changes stay in the current session.
-- **Get started** opens a clean account. Adjust the suggested USD limits and save. Those first limits become defaults. Subsequent edits affect the selected month.
-- Use the month arrows, add income or expenses, and tap a transaction to edit or delete it. The chart compares income with expenses. Tap a month to inspect its totals.
-- Tap the Paytin symbol on Home to switch between demo and personal data.
+## Android release
 
-Personal entries use unencrypted AsyncStorage on this device. Clearing app storage removes them. This front-end prototype has no bank connection, login, backup or sync. Use test data only.
+Bump the app version and Android versionCode, run tests and push a matching version tag such as v1.1.0. GitHub Actions checks out the tagged commit, builds a release APK, signs it using the existing Actions secrets, verifies it and uploads the APK and SHA-256 checksum to Releases. A manual dispatch can retry an existing tag. The workflow never replaces existing assets. Keep the signing identity for updates. A GitHub connection with repository write access is required to push.
 
-## Screen review with no-ai-design-slop
+## Screen review
 
-| Screen | Risk reviewed and change |
+Original illustrations and the demo portrait were extracted from the supplied Penny_Budgeting_App.pdf. Screens are native components. The review follows no-ai-design-slop and the PDF’s final consistency notes.
+
+| Screen | Issue addressed |
 | --- | --- |
-| Welcome | Generic finance art and vague buttons. Used a custom wallet illustration and separated the sample path from setup. |
-| Home | Competing totals and obscured activity. Kept the remaining amount prominent, condensed it into the header on scroll and reserved space for navigation. |
-| History | Ambiguous numeric dates. Used named months and made the full row open the transaction. |
-| Budgets | Progress bars can hide an overrun. Kept spent and limit values together and highlighted excess spending. |
-| Statistics | Unlabeled bars and decorative charts. Paired the bars with a legend and exact totals for the selected month. |
-| Budget setup and editing | Unclear scope. Displayed the month, currency and running total. |
-| Transaction entry and editing | Destructive and primary actions competed. Gave deletion a neutral background and required confirmation. |
+| 01 Welcome | Replaced the unrelated wallet scene with the three jars and one primary action. |
+| 02 Income | Clarified that the amount covers a full month even for weekly pay. |
+| 03 Plan | Removed setup tabs and blocked saving unassigned income. |
+| 04 Confirmation | Separated spending and reserved savings before opening Home. |
+| 05 Home | Added unpaid bills and the amount remaining afterward. |
+| 06 Budget | Added text for fully used and over-limit categories. |
+| 07 Category | Reconciled weekly bars with actual purchases. |
+| 08 Transfer | Displayed old and proposed limits and protected spent money. |
+| 09 Activity | Reused the same dates, merchants and amounts across lists. |
+| 10 Entry | Reduced artwork so the amount stays near the top. |
+| 11 Details | Separated deletion from editing and offered undo. |
+| 12 Bills | Highlighted actual due dates and excluded payments from outstanding totals. |
+| 13 Goals | Derived combined progress from goal balances. |
+| 14 Create goal | Calculated monthly contributions from the deadline. |
+| 15 Goal detail | Reconciled the history with the monthly savings allocation. |
+| 16 Contribution | Showed both the resulting balance and unassigned savings. |
+| 17 Insights | Omitted future weeks and labeled the reporting cutoff. |
+| 18 Report | Used consistent category totals and a working CSV export. |
+| 19 Notifications | Calculated due dates and respected in-app preferences. |
+| 20 Settings | Kept one demo identity and explained local storage limits. |
+| Sign in | Identified preview mode and added password visibility. |
+| Create account | Kept setup optional and used sample input guidance. |
+| Recovery | Made the simulated outcome explicit without claiming email delivery. |

@@ -1,11 +1,13 @@
 name: Build Android APK
 on:
+  push:
+    tags: ['v*.*.*']
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing release tag (vX.Y.Z)
+        description: Release tag (vX.Y.Z)
         required: true
-        default: v1.0.0
+        default: v1.1.0
 
 permissions:
   contents: read
@@ -13,16 +15,16 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 70
     env:
-      TAG: ${{ inputs.tag }}
+      TAG: ${{ inputs.tag || github.ref_name }}
       EXPO_NO_TELEMETRY: "1"
     steps:
       - name: Validate release tag
         run: '[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
       - uses: actions/checkout@v4
         with:
-          ref: refs/tags/${{ inputs.tag }}
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -32,6 +34,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
       - run: npm ci --no-audit --no-fund
       - run: npm test
       - name: Generate Android project without debug signing for release
@@ -58,7 +61,7 @@ jobs:
     permissions:
       contents: write
     env:
-      TAG: ${{ inputs.tag }}
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -70,7 +73,7 @@ jobs:
         run: |
           set -euo pipefail
           tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1 | xargs dirname)
-          apk="Paytin-$TAG.apk"
+          apk="Penny-$TAG.apk"
           umask 077
           trap 'rm -f "$RUNNER_TEMP/paytin.p12"' EXIT
           printf '%s' "$SIGNING_KEY" | base64 --decode > "$RUNNER_TEMP/paytin.p12"
@@ -84,8 +87,16 @@ jobs:
           if grep -q '^application-debuggable' badging.txt; then exit 1; fi
           unzip -tq "$apk" assets/index.android.bundle
           sha256sum "$apk" > "$apk.sha256"
-      - name: Attach APK to existing release
+      - name: Publish signed Android installer
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release upload "$TAG" "Paytin-$TAG.apk" "Paytin-$TAG.apk.sha256"
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "Penny-$TAG.apk" "Penny-$TAG.apk.sha256"
+          else
+            gh release create "$TAG" --verify-tag --title "Penny $TAG" \
+              --notes "Download Penny-$TAG.apk on Android. This standalone preview updates the previous Paytin installation. Use sample data only. Authentication and password reset are UI previews. Personal entries are stored locally, without encryption or cloud sync." \
+              "Penny-$TAG.apk" "Penny-$TAG.apk.sha256"
+          fi

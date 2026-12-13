@@ -1,17 +1,17 @@
 ---
-name: Paytin
+name: Penny
 description: A monthly budget built around the amount left to spend.
 colors:
-  ink: "#161917"
-  lime: "#c6ee60"
-  mint: "#effbdd"
+  ink: "#17191a"
+  lime: "#c5ea5b"
+  mint: "#f1fce7"
   white: "#ffffff"
-  gray: "#565e54"
-  line: "#e7ede2"
-  red: "#a82d21"
+  gray: "#51554e"
+  line: "#e7e9e6"
+  red: "#a62b27"
 typography:
-  balance: {fontFamily: Space Grotesk, fontWeight: 700, fontSize: 40px, letterSpacing: -0.032em}
-  action: {fontFamily: Space Grotesk, fontWeight: 700, fontSize: 16px, letterSpacing: -0.032em}
+  balance: {fontFamily: Roboto Condensed, fontWeight: 700, fontSize: 40px, letterSpacing: -0.032em}
+  action: {fontFamily: Roboto Condensed, fontWeight: 700, fontSize: 16px, letterSpacing: -0.032em}
   body: {fontFamily: Manrope, fontWeight: 500, fontSize: 15px}
 rounded:
   panel: 24px
@@ -30,13 +30,13 @@ components:
   meter: {backgroundColor: "{colors.line}", rounded: "{rounded.meter}", height: 9px}
 ---
 
-# Design System: Paytin
+# Design System: Penny
 
 ## Overview
 
-**Creative North Star: "The open wallet"**
+**Creative North Star: "Monthly allocation"**
 
-Paytin answers one question first. How much can I still spend this month? The illustrated wallet introduces the app on lime. Inside, the largest number shows the remaining balance or the amount over budget.
+Penny answers one question first. How much can I still spend this month? The three-jar illustration introduces the app on lime. Inside, the largest number shows the remaining balance or the amount over budget.
 
 **Key Characteristics**
 
@@ -50,11 +50,11 @@ Lime marks selected destinations and primary actions. Ink anchors the balance pa
 
 ## Typography
 
-Use Space Grotesk Bold for titles, actions and totals. Manrope Medium carries labels and explanations. The welcome headline scales with the viewport at 1.08 line height and −0.04em tracking. Let the balance shrink to fit one line.
+Use Space Grotesk Bold for the welcome headline and Roboto Condensed Bold for titles, actions and totals. Manrope Medium carries labels and explanations. The welcome headline scales with the viewport at 1.02 line height and −0.04em tracking. Let the balance shrink to fit one line.
 
 ## Layout
 
-The welcome layout switches to two columns at 840px, increasing side padding from 24px to 48px. Center the dashboard within 620px and forms within 560px. Respect device safe areas. Pixel values represent logical units in Expo.
+Center the single column within 550px. Keep tabs off setup screens. Use Home, Budget, Add, Goals and Insights consistently. Respect device safe areas. Pixel values represent logical units in Expo.
 
 ## Elevation & Depth
 
@@ -66,11 +66,11 @@ Pair rounded panels with circular icon controls and pill actions. Fields have ti
 
 ## Components
 
-- **Action** uses a minimum height of 46px and 16px side padding. Pressing fades controls to 80% opacity and scales them to 97% over 120ms. Skip scaling when reduced motion is on.
-- **Round** uses white for month controls and lime for the active navigation destination. Inactive destinations show white icons on ink.
-- **Field** uses 16px Manrope and a minimum height of 50px. Announce validation errors as alerts.
+- **Action** uses a minimum height of 54px and 18px side padding. Pressing fades controls to 80% opacity and scales them to 97% over 120ms. Skip scaling when reduced motion is on.
+- **Round** uses white for month controls and lime for the active navigation destination. Inactive destinations show ink icons on white.
+- **Field** uses 21px Roboto Condensed and a minimum height of 62px. Announce validation errors as alerts.
 - **Balance** groups the status, amount, meter and spent versus budget figures.
-- **Meter** fills with ink on light tracks and lime on dark tracks. Cap the fill at 100%.
+- **Meter** fills with lime on neutral tracks. Cap the fill at 100%.
 
 ## Do's and Don'ts
 

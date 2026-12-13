@@ -21,3 +21,18 @@ test("subscriptions exclude transfers", () => {
   rows[0].to = "Cash";
   assert.ok(!detect(rows, "2026-03-01")[0].recurring);
 });
+import { receipt } from "./receipt.js";
+import { ledger } from "./data.js";
+test("receipt selects total over subtotal", () =>
+  assert.deepEqual(receipt(["Deli", "Subtotal 13.50", "Total $14.95"]), {
+    name: "Deli",
+    amount: "14.95",
+  }));
+test("envelope rolls unused funds forward without changing expected income", () => {
+  const db = { ...example(), rollFrom: "2026-12" };
+  const a = ledger(db, "2026-12", "2026-12-13");
+  const b = ledger(db, "2027-01", "2026-12-13");
+  assert.equal(b.carry[1], a.limits[1] - a.used[1]);
+  assert.equal(b.carry.at(-1), 0);
+  assert.equal(b.expected, ledger(example(), "2027-01", "2026-12-13").expected);
+});

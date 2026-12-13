@@ -1,3 +1,4 @@
+import { Capture } from "./Capture";
 import { Sun } from "lucide-react-native";
 import { Penny } from "./Penny";
 import { Balance, voice } from "./Tools";
@@ -480,6 +481,11 @@ export function Budget() {
   return (
     <Shell top tab={1}>
       <Month suffix=" Budget" />
+      <Row
+        title="Envelopes and calendar"
+        icon={CalendarDays}
+        press={() => go("Envelopes")}
+      />
       <View
         style={[
           s.split,
@@ -601,7 +607,13 @@ export function Move() {
       return warn(
         "Choose two different categories and move only unspent money.",
       );
-    save({ plans: { ...db.plans, [m]: next } });
+    if (next[from] < L.carry[from])
+      return warn(
+        "Only this month’s allocation can move. Carried funds stay in their envelope.",
+      );
+    save({
+      plans: { ...db.plans, [m]: next.map((v, i) => round(v - L.carry[i])) },
+    });
     nav.goBack();
   }
   return (
@@ -766,6 +778,8 @@ export function Entry() {
   const [kind, toggle] = useState(
       item?.to ? 2 : item?.refund ? 3 : item?.cat === -1 || p.income ? 1 : 0,
     ),
+    [part, splitAmount] = useState(""),
+    [second, splitCategory] = useState(4),
     [to, destination] = useState(item?.to || db.accounts[1]),
     income = kind === 1,
     transfer = kind === 2,
@@ -796,6 +810,27 @@ export function Entry() {
       method,
       note,
     };
+    if (!item && kind === 0 && part) {
+      if (!valid(part) || +part >= +amount || second === cat)
+        return warn(
+          "Choose a different category and an amount below the total.",
+        );
+      const extra = {
+        ...t,
+        id: uid(),
+        cat: second,
+        amount: +part,
+        splitId: t.id,
+      };
+      save({
+        rows: [
+          { ...t, amount: round(t.amount - extra.amount), splitId: t.id },
+          extra,
+          ...db.rows,
+        ],
+      });
+      return nav.replace("Details", { id: t.id });
+    }
     save({ rows: [t, ...db.rows.filter((r) => r.id !== t.id)] });
     if (item) nav.goBack();
     else nav.replace("Details", { id: t.id });
@@ -875,6 +910,37 @@ export function Entry() {
             press={() => choose("Category", db.names.slice(0, -1), cat, select)}
           />
         )}
+        {!item && kind === 0 && (
+          <>
+            <Field
+              icon={Coins}
+              number
+              label="Split amount (optional)"
+              value={part}
+              set={splitAmount}
+            />
+            {!!part && (
+              <>
+                <Field
+                  icon={Tag}
+                  label="Second category"
+                  value={db.names[second]}
+                  press={() =>
+                    choose(
+                      "Second category",
+                      db.names.slice(0, -1),
+                      second,
+                      splitCategory,
+                    )
+                  }
+                />
+                <T>
+                  Two entries will be saved. Edit or delete each separately.
+                </T>
+              </>
+            )}
+          </>
+        )}
         <Field
           label="Date"
           icon={CalendarDays}
@@ -903,6 +969,16 @@ export function Entry() {
         />
       </View>
       <Notice text={error} />
+      {!item && (
+        <Capture
+          apply={(d) => {
+            toggle(d.income ? 1 : 0);
+            merchant(d.name);
+            set(d.amount);
+            splitAmount("");
+          }}
+        />
+      )}
     </Shell>
   );
 }

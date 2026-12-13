@@ -43,3 +43,4 @@ Design and interaction notes for this milestone. Browser checks cover responsive
 | Wish list | Showed the remaining balance before converting a wish into a goal. |
 | Penny Wrapped | Added an amount-free sharing option for privacy. |
 | Financial weather | Separated the simulated twin from cash reserves and showed a confirmation before protecting funds. |
+| Envelopes and calendar | Distinguished scheduled pay from actual transactions. Split entries explain independent editing before saving. |

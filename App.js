@@ -1,3 +1,4 @@
+import { Envelopes } from "./Envelopes";
 import { Coach } from "./Coach";
 import { Briefing, Studio, Closet, Timeline, Wishes, Wrapped } from "./Life";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -64,6 +65,7 @@ const pages = {
   Briefing,
   Studio,
   Coach,
+  Envelopes,
   Closet,
   Timeline,
   Wishes,

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Penny",
     "slug": "paytin",
-    "version": "2.2.0",
+    "version": "2.3.0",
     "userInterfaceStyle": "automatic",
     "plugins": [
       "expo-font",
@@ -19,7 +19,15 @@
           "useSQLCipher": true
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      "expo-speech-recognition",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Photograph receipts to draft transactions.",
+          "photosPermission": "Select receipts to draft transactions."
+        }
+      ]
     ],
     "web": {
       "bundler": "metro",
@@ -27,12 +35,12 @@
     },
     "android": {
       "package": "com.paytin.budget",
-      "versionCode": 5,
+      "versionCode": 6,
       "allowBackup": false
     },
     "ios": {
       "bundleIdentifier": "com.paytin.budget",
-      "buildNumber": "5"
+      "buildNumber": "6"
     },
     "icon": "./assets/penny.png"
   }

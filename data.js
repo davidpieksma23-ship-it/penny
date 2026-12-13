@@ -162,7 +162,31 @@ export function migrate(old) {
 export const saved = (g) =>
   sum([g.initial || 0, ...g.deposits.map((d) => d.amount)]);
 export function ledger(db, m, today) {
-  const limits = db.plans[m] || db.base,
+  const carry = db.base.map(() => 0);
+  if (db.rollFrom && /^\d{4}-(0[1-9]|1[0-2])$/.test(db.rollFrom)) {
+    const usedByMonth = new Map();
+    for (const t of db.rows) {
+      if (t.cat < 0 || t.to) continue;
+      const k = t.day.slice(0, 7);
+      if (!usedByMonth.has(k))
+        usedByMonth.set(
+          k,
+          db.base.map(() => 0),
+        );
+      usedByMonth.get(k)[t.cat] += cents(t.amount) * (t.refund ? -1 : 1);
+    }
+    for (let k = db.rollFrom; k < m; k = shift(k, 1)) {
+      const plan = db.plans[k] || db.base;
+      for (let i = 0; i < carry.length - 1; i++)
+        carry[i] = major(
+          Math.max(
+            0,
+            cents(carry[i]) + cents(plan[i]) - (usedByMonth.get(k)?.[i] || 0),
+          ),
+        );
+    }
+  }
+  const limits = (db.plans[m] || db.base).map((n, i) => round(n + carry[i])),
     reserve = limits.at(-1),
     budget = sum(limits.slice(0, -1)),
     planned = sum(limits);
@@ -199,6 +223,7 @@ export function ledger(db, m, today) {
     m === today.slice(0, 7) ? Number(today.slice(-2)) : m < today ? days(m) : 0;
   return {
     limits,
+    carry,
     reserve,
     budget,
     planned,

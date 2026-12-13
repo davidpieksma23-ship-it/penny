@@ -7,6 +7,12 @@ fs.writeFileSync(path,`plugins {
 }
 group = 'expo.modules.textextractor'
 version = '1.0.0'
-android { namespace "expo.modules.textextractor" }
+android {
+ namespace "expo.modules.textextractor"
+ defaultConfig {
+  versionCode 1
+  versionName "1.0.0"
+ }
+}
 dependencies { implementation 'com.google.mlkit:text-recognition:16.0.1' }
 `)

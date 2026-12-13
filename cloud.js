@@ -1,0 +1,141 @@
+// Shared by the app and server. Reject snapshots that would break a local ledger.
+export function isBudget(db) {
+  const text = (v) => typeof v === "string";
+  const amount = (v) => Number.isFinite(v) && v >= 0;
+  const month = (v) => text(v) && /^\d{4}-(0[1-9]|1[012])$/.test(v);
+  const date = (v) =>
+    text(v) &&
+    month(v.slice(0, 7)) &&
+    /^\d{4}-\d\d-\d\d$/.test(v) &&
+    Number.isFinite(Date.parse(v));
+  const day = (n) => Number.isInteger(n) && n >= 1 && n <= 31;
+  const list = (v, check) => Array.isArray(v) && v.every(check);
+  const plan = (v) => list(v, amount) && v.length === db.names.length;
+  const entity = (v) => v && text(v.id) && text(v.name);
+  return !!(
+    db &&
+    text(db.name) &&
+    text(db.email) &&
+    /^[A-Z]{3}$/.test(db.currency) &&
+    (!db.locale ||
+      [
+        "en-US",
+        "en-GB",
+        "en-IN",
+        "fr-FR",
+        "de-DE",
+        "es-ES",
+        "pt-BR",
+        "sw-KE",
+        "ja-JP",
+      ].includes(db.locale)) &&
+    (!db.confirmedFrom ||
+      (month(db.confirmedFrom) && db.confirmedFrom >= "2000-01")) &&
+    (!db.confirmed ||
+      (Number.isSafeInteger(db.protectedMinor) &&
+        db.protectedMinor >= 0 &&
+        Array.isArray(db.wallets) &&
+        db.wallets.length &&
+        list(
+          db.wallets,
+          (w) =>
+            entity(w) &&
+            Number.isSafeInteger(w.opening) &&
+            typeof w.spendable === "boolean",
+        ))) &&
+    (!db.debts ||
+      list(
+        db.debts,
+        (d) =>
+          entity(d) && amount(d.balance) && amount(d.minimum) && amount(d.apr),
+      )) &&
+    (!db.nickname || text(db.nickname)) &&
+    (!db.country || text(db.country)) &&
+    month(db.started) &&
+    day(db.payday) &&
+    (!db.anchor || date(db.anchor)) &&
+    (!db.secondDay || day(db.secondDay)) &&
+    text(db.frequency) &&
+    list(db.names, text) &&
+    db.names.length >= 6 &&
+    list(db.accounts, text) &&
+    db.accounts.length &&
+    list(db.alerts, (v) => typeof v === "boolean") &&
+    plan(db.base) &&
+    db.plans &&
+    typeof db.plans === "object" &&
+    !Array.isArray(db.plans) &&
+    Object.entries(db.plans).every(([m, p]) => month(m) && plan(p)) &&
+    list(
+      db.rows,
+      (t) =>
+        entity(t) &&
+        date(t.day) &&
+        amount(t.amount) &&
+        Number.isInteger(t.cat) &&
+        t.cat >= -2 &&
+        t.cat < db.names.length - 1,
+    ) &&
+    list(
+      db.bills,
+      (b) =>
+        entity(b) &&
+        day(b.day) &&
+        month(b.start) &&
+        (!b.end || month(b.end)) &&
+        amount(b.price),
+    ) &&
+    list(
+      db.goals,
+      (g) =>
+        entity(g) &&
+        amount(g.target) &&
+        month(g.deadline) &&
+        amount(g.monthly) &&
+        amount(g.initial ?? 0) &&
+        list(g.deposits, (d) => d && date(d.date) && amount(d.amount)),
+    )
+  );
+}
+
+export function endpoint(value) {
+  const base = value.trim().replace(/\/+$/, "");
+  if (
+    !/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(base) &&
+    !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(base)
+  )
+    throw Error("Enter a trusted HTTPS server address without a path.");
+  return base;
+}
+
+export async function request(base, action, body, token) {
+  const url = endpoint(base) + "/v1/" + action;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const res = await fetch(url, {
+      method: body ? "POST" : "GET",
+      signal: controller.signal,
+      redirect: "error",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: "Bearer " + token } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const result = await res.json();
+    if (!res.ok) {
+      const e = Error(result.error || "Server request failed.");
+      e.status = res.status;
+      throw e;
+    }
+    return result;
+  } catch (e) {
+    if (e.status) throw e;
+    throw Error(
+      "Can’t reach Penny Cloud. Check the address or connection and retry. Your device copy is unchanged.",
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}

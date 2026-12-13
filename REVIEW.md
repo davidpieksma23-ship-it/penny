@@ -1,0 +1,38 @@
+# Penny 2.0 screen review
+
+Design and interaction notes for this milestone. Browser checks cover responsive Expo layouts and example flows. Device authentication, notification delivery, motion performance, and encrypted upgrade behaviour need physical checks.
+
+| Screen | What changed |
+| --- | --- |
+| Welcome | Replaced the lime illustration with an animated Penny. Guest setup is the primary action. |
+| Personal | Made name and nickname optional and added a tone sample before selection. |
+| Income | Separated expected monthly pay from actual income. Added a dated anchor for weekly cycles. |
+| Opening | Asked for funds already available and savings still inside that balance. |
+| Plan | Kept unassigned income visible and allowed the labels to wrap on narrow phones. |
+| Ready | Distinguished the spending limit from the savings target with a smiling companion. |
+| Sign in and registration | Replaced simulated success with server authentication and made the destination visible. |
+| Verification and recovery | Require an emailed code. Explain service errors and provide a route back to sign-in. |
+| Account and sync | Show the cloud revision date and entry count. Require explicit replacement confirmation. |
+| Security and lock | Clarified the difference between account access and the device lock. |
+| Home | Added protected savings to the visible breakdown so the figures reconcile. Tapping the balance explains the daily divisor. |
+| Companion | Kept the purchase estimate local and made online disclosure specific to the current visit. |
+| Forecast | Added the test purchase to the calculation and labelled negative results as shortfalls. |
+| Wallets | Distinguished excluded accounts from spendable cash and explained reconciliation. |
+| Budget | Replaced a generic banner with the remaining allocation. |
+| Category | Retained spent and limit information, with selectable weekly totals. |
+| Move budget | Blocked moving more than the unused limit, including after refunds. |
+| Activity | Distinguished transfers and refunds and exposed CSV import. |
+| CSV import | Added a mapped preview and separate duplicate and invalid counts. |
+| Entry | Increased the amount field width and fitted the four transaction types to a small screen. |
+| Details | Preserved edit, delete and undo. Transfers identify the destination. |
+| Bills | Added missed occurrences, an annual estimate and account selection at payment time. |
+| Goals | Replaced the empty zero-total meter with a companion and a prompt to create a goal. |
+| Goal form | Prioritised target and deadline over unrelated artwork. |
+| Goal detail | Added a happy state when contributions reach the target. |
+| Contribution | Explained when to update protected cash to avoid double counting. |
+| Debt planner | Labelled assumptions and interest estimates for both payoff methods. |
+| Insights | Separated expected pay from received income and made weekly totals inspectable. |
+| Report | Kept actual income and expenses in the monthly report and preserved CSV export. |
+| Notifications | Kept in-app preferences separate from optional native reminders. |
+| Settings | Added routes for sync, account balances, imports and privacy. |
+| Preferences | Supported system, light and dark appearance, motion, haptics, Home privacy and companion visibility. |

@@ -7,7 +7,7 @@ on:
       tag:
         description: Release tag (vX.Y.Z)
         required: true
-        default: v1.1.0
+        default: v2.0.0
 
 permissions:
   contents: read
@@ -78,7 +78,9 @@ jobs:
           trap 'rm -f "$RUNNER_TEMP/paytin.p12"' EXIT
           printf '%s' "$SIGNING_KEY" | base64 --decode > "$RUNNER_TEMP/paytin.p12"
           "$tools/apksigner" sign --ks "$RUNNER_TEMP/paytin.p12" --ks-pass env:STORE_PASSWORD --ks-key-alias paytin --out "$apk" app-release-unsigned.apk
-          "$tools/apksigner" verify --verbose --print-certs "$apk"
+          "$tools/apksigner" verify --verbose --print-certs "$apk" | tee signer.txt
+          # Public signing certificate of the published Penny v1.1.0 APK.
+          grep -Fi 'certificate SHA-256 digest: b820796b1192498d8f722655874ed3cf4b7c113647cf0d0a88f45188cb1a8c48' signer.txt
           "$tools/zipalign" -c 4 "$apk"
           "$tools/aapt" dump badging "$apk" > badging.txt
           grep "^package: name='com.paytin.budget'.*versionName='${TAG#v}'" badging.txt
@@ -97,6 +99,6 @@ jobs:
             gh release upload "$TAG" "Penny-$TAG.apk" "Penny-$TAG.apk.sha256"
           else
             gh release create "$TAG" --verify-tag --title "Penny $TAG" \
-              --notes "Download Penny-$TAG.apk on Android. This standalone preview updates the previous Paytin installation. Use sample data only. Authentication and password reset are UI previews. Personal entries are stored locally, without encryption or cloud sync." \
+              --notes "Download Penny-$TAG.apk on Android. Install over the existing Paytin or Penny app. Confirm your balance and pay schedule after upgrading. Guest budgets work offline with encrypted native storage. Optional account, sync and online guidance features require a configured Penny server." \
               "Penny-$TAG.apk" "Penny-$TAG.apk.sha256"
           fi

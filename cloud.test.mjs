@@ -1,0 +1,82 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { pennyServer } from "./server.mjs";
+import { example } from "./data.js";
+import { request, endpoint } from "./cloud.js";
+test("real account sessions isolate budgets, prevent stale writes and revoke on logout", async (t) => {
+  const inbox = {};
+  const prompts = [];
+  const server = pennyServer(
+    ":memory:",
+    null,
+    (email, code) => (inbox[email] = code),
+    async (prompt) => {
+      prompts.push(prompt);
+      return "Set aside the upcoming bill.";
+    },
+  );
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  const api = (...args) =>
+    request("http://127.0.0.1:" + server.address().port, ...args);
+  const a = { email: "a@example.com", password: "test phrase 123" };
+  const register = async (user) => {
+    await api("register", user);
+    return api("verify", { email: user.email, code: inbox[user.email] });
+  };
+  const { token } = await register(a);
+  await assert.rejects(api("login", { ...a, password: "wrong password" }), {
+    status: 401,
+  });
+  await assert.rejects(api("register", a), { status: 409 });
+  const device = await api("login", a);
+  const other = await register({ ...a, email: "b@example.com" });
+  const body = { budget: example(), revision: 0 };
+  await assert.rejects(api("budget", body), { status: 401 });
+  await assert.rejects(api("budget", { budget: {}, revision: 0 }, token), {
+    status: 400,
+  });
+  assert.equal((await api("budget", body, token)).revision, 1);
+  assert.deepEqual(
+    (await api("budget", null, device.token)).budget,
+    body.budget,
+  );
+  assert.equal((await api("budget", null, other.token)).budget, null);
+  await assert.rejects(api("budget", body, device.token), { status: 409 });
+  const question = {
+    question: "How can I save?",
+    summary: {
+      available: 670,
+      daily: 35.26,
+      days: 19,
+      protected: 600,
+      bills: 250,
+      spent: 1680,
+      budget: 2600,
+      currency: "USD",
+      personality: "Direct",
+      country: "US",
+      focus: "Save more",
+      rows: body.budget.rows,
+      note: "private",
+    },
+  };
+  await api("guidance", question, token);
+  await api("guidance", question, token);
+  assert.equal(prompts.length, 1);
+  assert.ok(
+    !prompts[0].includes("Fresh Market") && !prompts[0].includes("private"),
+  );
+  await api("logout", {}, token);
+  await assert.rejects(api("budget", null, token), { status: 401 });
+  await api("forgot", { email: a.email });
+  const reset = await api("recover", {
+    ...a,
+    code: inbox[a.email],
+    password: "new password 123",
+  });
+  await assert.rejects(api("budget", null, device.token), { status: 401 });
+  await api("delete", { password: "new password 123" }, reset.token);
+  await assert.rejects(api("budget", null, reset.token), { status: 401 });
+  assert.throws(() => endpoint("http://example.com"));
+});

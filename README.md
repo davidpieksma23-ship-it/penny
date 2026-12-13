@@ -1,47 +1,45 @@
-# Penny
+# Penny 2.0
 
-Monthly budgeting front end for Expo SDK 54. Install the signed Android APK from [GitHub Releases](https://github.com/keeystanley-ops/budget-app/releases). The application ID stays compatible with Paytin v1.0.0. Installing over the previous app allows Penny to import existing local spending limits and entries.
+[Android releases](https://github.com/keeystanley-ops/budget-app/releases) · [Screen review](REVIEW.md) · [Visual system](DESIGN.md)
 
-## Run locally
+Penny is a native Expo SDK 54 budget companion. **Get started** opens guest setup. **Try demo** uses an isolated December 2026 budget. Tap the balance for its calculation, Penny for guidance and the profile for settings.
 
-Use Node 22 LTS and npm. Run `npm ci`, then `npm start` for a compatible Expo client or `npm run web` for the browser. Run `npm test` to verify calculations and migration. Run `npx expo export --platform all` to bundle.
+## Run and test
 
-**Try demo** opens December 13, 2026. Tap the profile photo for Settings. **Get started** leads through the account preview to monthly planning. Returning users can open their local budget without a login.
+Use Node 22.13 or newer and `npm ci`. Run `npm test` for TypeScript checks, financial tests and a local server integration test. Use `npm run android` or `npm run ios` with the platform SDK. SQLCipher requires a native build. Expo Go cannot open the encrypted budget. Run `npm run web` for an unencrypted browser preview with sample data. Export with `npx expo export --platform all`.
 
-## Important limits
+## Using the forecast
 
-Use sample data. Authentication and recovery screens validate form input only. They never transmit or store passwords, send emails or protect stored entries. Personal data stays in unencrypted AsyncStorage on this device. Demo data is separate and temporary. Notification preferences affect the in-app inbox. Changing currency relabels amounts without foreign exchange conversion. Monthly pay is grouped on the selected pay date. Additional income is recorded separately and can be allocated by editing the monthly plan.
+- Enter current account balances including all transactions already recorded. Reconcile by tapping an account. A negative balance represents debt. Excluded wallets count toward net worth only.
+- Enter protected savings held inside spendable balances. Update this amount when moving reserved funds. Monthly targets and goal contributions track plans and progress separately. They do not withdraw money.
+- Add commitments under Bills. Unpaid commitments from the confirmation month carry forward until paid. A payment reduces the paying account and clears that occurrence. Payments on the next payday are outside the current estimate.
+- Record each actual paycheck as income. Expected income never increases available cash. An irregular next payday can be set this month or next. Update it when paid.
+- Transactions use two-decimal precision. A currency change relabels amounts without exchange conversion. Format preferences control number display. The interface is in English.
+- Import CSV from Settings or Activity. Map a date (YYYY-MM-DD), name and signed amount. Negative means expense, positive means income. Select one account and expense category per batch. Check duplicate and invalid counts before importing. Reconcile after importing history already included in a starting balance.
+- The debt planner estimates payoff independently of the wallet ledger. Enter minimum payments as bills to include them in forecasts.
+
+## Native storage
+
+Budget snapshots are stored in SQLCipher using a random key in SecureStore. Plans, balances, goals, debts and transaction values persist as integer hundredths. The legacy adapter reads Paytin and Penny records, preserves the originals in an encrypted backup and checks the saved snapshot before removing the old AsyncStorage keys. Confirm missing pay and cash details on first launch after upgrading. Export before uninstalling, which can remove the key. Optional device authentication uses the system biometric prompt with device credentials as fallback. Web preview uses browser storage. JSON and CSV exports are unencrypted.
+
+## Optional server
+
+The app can use a self-hosted Node service. No production host or provider credentials are included. This implementation uses Node SQLite and SMTP. Supabase remains a possible later deployment choice. Set the following on the **server only**.
+
+| Variable | Use |
+| --- | --- |
+| `PENNY_DB` | Persistent SQLite filename, defaults to penny.sqlite |
+| `PORT` | Loopback port, defaults to 3030 |
+| `SMTP_URL`, `MAIL_FROM` | Trusted SMTP transport URL and sender for verification and password reset codes |
+| `WEB_ORIGIN` | Exact allowed web origin if using a web client |
+| `AI_ENDPOINT`, `AI_KEY`, `AI_MODEL` | Optional HTTPS chat completions endpoint, server secret and model |
+
+Run `npm run server` behind a TLS reverse proxy with rate limits. Protect the database and backups with encrypted disk storage and restricted access. Cloud snapshots are readable by the server operator. Use a trusted server. Set its origin in Sign in or build with `EXPO_PUBLIC_PENNY_SERVER` containing the public HTTPS origin only. Loopback HTTP is supported for local browser tests. Deployments need independent security and recovery review before handling real financial information.
+
+Email codes expire in ten minutes. Passwords are salted and hashed with scrypt. Sessions last 30 days and are revoked on logout or password reset. Deleting an account removes the server copy and leaves the device copy. **Check cloud copy** retrieves the signed-in account’s snapshot. Uploading or downloading requires confirmation. Uploads include the checked revision. Conflicting edits require another check. Offline edits stay local until the next manual upload. There is no background merge.
+
+Online guidance is off by default. When enabled for a visit, a question and summary go to the configured server. The AI request excludes transaction lists, merchants, notes and account identifiers. Avoid including identifying details in the question. The server limits each account to ten uncached requests per UTC day per running process. Local calculations remain visible when the provider is unavailable. The assistant has no tools to change a budget or retrieve external facts.
 
 ## Android release
 
-Bump the app version and Android versionCode, run tests and push a matching version tag such as v1.1.0. GitHub Actions checks out the tagged commit, builds a release APK, signs it using the existing Actions secrets, verifies it and uploads the APK and SHA-256 checksum to Releases. A manual dispatch can retry an existing tag. The workflow never replaces existing assets. Keep the signing identity for updates. A GitHub connection with repository write access is required to push.
-
-## Screen review
-
-Original illustrations and the demo portrait were extracted from the supplied Penny_Budgeting_App.pdf. Screens are native components. The review follows no-ai-design-slop and the PDF’s final consistency notes.
-
-| Screen | Issue addressed |
-| --- | --- |
-| 01 Welcome | Replaced the unrelated wallet scene with the three jars and one primary action. |
-| 02 Income | Clarified that the amount covers a full month even for weekly pay. |
-| 03 Plan | Removed setup tabs and blocked saving unassigned income. |
-| 04 Confirmation | Separated spending and reserved savings before opening Home. |
-| 05 Home | Added unpaid bills and the amount remaining afterward. |
-| 06 Budget | Added text for fully used and over-limit categories. |
-| 07 Category | Reconciled weekly bars with actual purchases. |
-| 08 Transfer | Displayed old and proposed limits and protected spent money. |
-| 09 Activity | Reused the same dates, merchants and amounts across lists. |
-| 10 Entry | Reduced artwork so the amount stays near the top. |
-| 11 Details | Separated deletion from editing and offered undo. |
-| 12 Bills | Highlighted actual due dates and excluded payments from outstanding totals. |
-| 13 Goals | Derived combined progress from goal balances. |
-| 14 Create goal | Calculated monthly contributions from the deadline. |
-| 15 Goal detail | Reconciled the history with the monthly savings allocation. |
-| 16 Contribution | Showed both the resulting balance and unassigned savings. |
-| 17 Insights | Omitted future weeks and labeled the reporting cutoff. |
-| 18 Report | Used consistent category totals and a working CSV export. |
-| 19 Notifications | Calculated due dates and respected in-app preferences. |
-| 20 Settings | Kept one demo identity and explained local storage limits. |
-| Sign in | Identified preview mode and added password visibility. |
-| Create account | Kept setup optional and used sample input guidance. |
-| Recovery | Made the simulated outcome explicit without claiming email delivery. |
+Increment the app, package and lockfile versions and Android versionCode. Push the tested commit on main and its matching version tag. GitHub Actions builds the standalone APK, signs it using the existing Paytin secrets, verifies its signature and application identity, and publishes it with a SHA-256 file. Retry an existing tag through manual dispatch. Preserve the current certificate and package ID.

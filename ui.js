@@ -1,3 +1,10 @@
+import { Atmosphere } from "./Penny";
+import {
+  GestureDetector,
+  Gesture,
+  GestureHandlerRootView,
+} from "react-native-gesture-handler";
+import { scheduleOnRN } from "react-native-worklets";
 import { fmt, valid } from "./data";
 import React, { useState, useContext, createContext } from "react";
 import {
@@ -19,6 +26,7 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 import Animated, {
+  withSpring,
   useSharedValue,
   useAnimatedScrollHandler,
   useAnimatedStyle,
@@ -53,79 +61,100 @@ import {
 import { short, asDate, stamp, days, monthName, shift, pad } from "./data";
 export const Context = createContext(null),
   useApp = () => useContext(Context);
-export const ink = "#17191a",
-  mint = "#f1fce7",
-  lime = "#c5ea5b",
-  white = "#ffffff",
-  gray = "#51554e",
-  line = "#e7e9e6",
-  red = "#a62b27",
-  green = "#296430",
-  pale = "#e8f8bc",
-  cover = "#d4f264";
-export const s = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 12 },
-  split: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  center: { justifyContent: "center", alignItems: "center" },
-  fill: { flex: 1 },
-  stack: { gap: 10 },
-  wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  panel: { padding: 16, borderRadius: 21, backgroundColor: white, gap: 12 },
-  dark: { backgroundColor: ink, padding: 21, borderRadius: 24, gap: 10 },
-  tile: {
-    minHeight: 62,
-    borderRadius: 18,
-    backgroundColor: white,
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    gap: 12,
-  },
-  round: {
-    width: 46,
-    height: 46,
-    borderRadius: 25,
-    backgroundColor: white,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  pill: {
-    minHeight: 54,
-    borderRadius: 50,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    gap: 10,
-    backgroundColor: lime,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  input: {
-    flex: 1,
-    minWidth: 0,
-    color: ink,
-    fontFamily: "Title",
-    fontSize: 21,
-    padding: 0,
-    ...(Platform.OS === "web" ? { outlineStyle: "none" } : {}),
-  },
-  box: {
-    borderRadius: 14,
-    width: 44,
-    height: 44,
-    backgroundColor: mint,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  main: { width: "100%", maxWidth: 550, alignSelf: "center", flex: 1 },
-  rule: { height: 1, backgroundColor: line },
-});
+export let ink, mint, lime, white, gray, line, red, green, pale, cover, s;
+let last;
+export function theme(dark) {
+  if (dark === last) return;
+  last = dark;
+  [ink, mint, lime, white, gray, line, red, green, pale, cover] = dark
+    ? [
+        "#faf6ff",
+        "#242335",
+        "#655c9b",
+        "#302e43",
+        "#d1ccdf",
+        "#514c65",
+        "#ff9da2",
+        "#9be6cb",
+        "#474563",
+        "#28263e",
+      ]
+    : [
+        "#242032",
+        "#f5f3fa",
+        "#c5c7fa",
+        "#ffffff",
+        "#5d586b",
+        "#e8e5ef",
+        "#a32741",
+        "#196958",
+        "#eeedff",
+        "#d7e6ff",
+      ];
+  s = StyleSheet.create({
+    row: { flexDirection: "row", alignItems: "center", gap: 12 },
+    split: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 8,
+    },
+    center: { justifyContent: "center", alignItems: "center" },
+    fill: { flex: 1 },
+    stack: { gap: 10 },
+    wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    panel: { padding: 16, borderRadius: 21, backgroundColor: white, gap: 12 },
+    dark: { backgroundColor: ink, padding: 21, borderRadius: 24, gap: 10 },
+    tile: {
+      minHeight: 62,
+      borderRadius: 18,
+      backgroundColor: white,
+      flexDirection: "row",
+      alignItems: "center",
+      paddingVertical: 10,
+      paddingHorizontal: 16,
+      gap: 12,
+    },
+    round: {
+      width: 46,
+      height: 46,
+      borderRadius: 25,
+      backgroundColor: white,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    pill: {
+      minHeight: 54,
+      borderRadius: 50,
+      paddingHorizontal: 18,
+      paddingVertical: 10,
+      gap: 10,
+      backgroundColor: lime,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    input: {
+      flex: 1,
+      minWidth: 0,
+      color: ink,
+      fontFamily: "Title",
+      fontSize: 18,
+      padding: 0,
+    },
+    box: {
+      borderRadius: 14,
+      width: 44,
+      height: 44,
+      backgroundColor: mint,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    main: { width: "100%", maxWidth: 550, alignSelf: "center", flex: 1 },
+    rule: { height: 1, backgroundColor: line },
+  });
+}
+theme(false);
 export function T({ size = 16, c = ink, b = false, style, ...props }) {
   return (
     <Text
@@ -147,6 +176,11 @@ export const H = ({ children, size = 31, ...props }) => (
     {children}
   </T>
 );
+export function useMotionOff() {
+  const system = useReducedMotion();
+  const app = useApp();
+  return system || !!app?.db?.still;
+}
 export function Btn({
   children,
   onPress,
@@ -157,7 +191,7 @@ export function Btn({
   disabled = false,
 }) {
   const [down, set] = useState(false),
-    reduce = useReducedMotion();
+    reduce = useMotionOff();
   return (
     <Pressable
       style={outer}
@@ -177,7 +211,7 @@ export function Btn({
             opacity: disabled ? 0.5 : down ? 0.8 : 1,
             transform: [{ scale: down && !reduce ? 0.97 : 1 }],
             transitionProperty: ["opacity", "transform"],
-            transitionDuration: 120,
+            transitionDuration: reduce ? 0 : 120,
           },
         ]}
       >
@@ -202,13 +236,18 @@ export function Action({
       onPress={press}
       style={[
         s.pill,
-        dark && { backgroundColor: ink },
+        { backgroundColor: ink },
         light && { backgroundColor: white, borderWidth: 1, borderColor: ink },
         style,
       ]}
     >
-      {Icon && <Icon color={dark ? white : ink} size={22} />}
-      <T b size={20} c={dark ? white : ink}>
+      {Icon && <Icon color={light ? ink : white} size={22} />}
+      <T
+        b
+        size={17}
+        style={{ flexShrink: 1, textAlign: "center" }}
+        c={light ? ink : white}
+      >
         {title}
       </T>
     </Btn>
@@ -216,9 +255,13 @@ export function Action({
 }
 export function Link({ title, press, icon: Icon }) {
   return (
-    <Btn onPress={press} style={[s.row, { minHeight: 44, gap: 5 }]}>
+    <Btn
+      label={title}
+      onPress={press}
+      style={[s.row, { minHeight: 44, gap: 5 }]}
+    >
       {Icon && <Icon color={ink} size={20} />}
-      <T b size={17}>
+      <T b size={15}>
         {title}
       </T>
     </Btn>
@@ -234,46 +277,20 @@ export function Circle({ label, icon: Icon, press }) {
 export function Logo({ size = 24 }) {
   return (
     <View style={[s.row, { gap: 6 }]}>
-      <Leaf color={ink} size={size + 2} strokeWidth={2.4} />
-      <T b size={size}>
+      <T b size={size} style={{ letterSpacing: -size * 0.04 }}>
         Penny
       </T>
     </View>
   );
 }
-const illustrations = {
-  welcome: require("./assets/welcome.png"),
-  income: require("./assets/income.png"),
-  ready: require("./assets/ready.png"),
-  home: require("./assets/home.png"),
-  plan: require("./assets/plan.png"),
-  move: require("./assets/move.png"),
-  entry: require("./assets/entry.png"),
-  bill: require("./assets/bill.png"),
-  goals: require("./assets/goals.png"),
-  laptop: require("./assets/laptop.png"),
-  save: require("./assets/save.png"),
-  insights: require("./assets/insights.png"),
-  report: require("./assets/report.png"),
-  alerts: require("./assets/alerts.png"),
-  avatar: require("./assets/avatar.png"),
-  bag: require("./assets/bag.png"),
-  receipt: require("./assets/receipt.png"),
-};
-export function Art({ id, h = 148, style }) {
-  return (
-    <Image
-      accessible={false}
-      source={illustrations[id]}
-      resizeMode="contain"
-      style={[{ height: h, width: "100%", alignSelf: "center" }, style]}
-    />
-  );
-}
 export function Avatar({ size = 46 }) {
   const { demo, db } = useApp();
   return demo ? (
-    <Art id="avatar" h={size} style={{ width: size, borderRadius: size }} />
+    <Image
+      source={require("./assets/avatar.png")}
+      accessible={false}
+      style={{ width: size, height: size, borderRadius: size }}
+    />
   ) : (
     <View
       style={[
@@ -332,7 +349,7 @@ export function Row({
         </View>
       )}
       <View style={s.fill}>
-        <T b size={18}>
+        <T b size={16}>
           {title}
         </T>
         {sub && (
@@ -382,7 +399,7 @@ export function Field({
           {label}
         </T>
         {press ? (
-          <T b size={20}>
+          <T b size={17} style={{ flexShrink: 1 }}>
             {value}
           </T>
         ) : (
@@ -451,21 +468,24 @@ export function Section({ title, action, press }) {
   );
 }
 export function Bar({ value, dark }) {
+  const reduce = useMotionOff();
   return (
     <View
       style={{
-        backgroundColor: dark ? "#777975" : line,
+        backgroundColor: dark ? "#817c91" : line,
         borderRadius: 12,
-        height: dark ? 15 : 12,
+        height: dark ? 10 : 8,
         overflow: "hidden",
       }}
     >
-      <View
+      <Animated.View
         style={{
+          transitionProperty: "width",
+          transitionDuration: reduce ? 0 : 240,
           height: "100%",
           width: Math.max(0, Math.min(1, value || 0)) * 100 + "%",
           borderRadius: 12,
-          backgroundColor: lime,
+          backgroundColor: dark ? lime : "#8074cd",
         }}
       />
     </View>
@@ -510,7 +530,13 @@ export function Chips({ items, index, change, dark = false }) {
             },
           ]}
         >
-          <T b c={index === i && dark ? white : ink}>
+          <T
+            b
+            size={14}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            c={index === i && dark ? white : ink}
+          >
             {item}
           </T>
         </Btn>
@@ -519,8 +545,30 @@ export function Chips({ items, index, change, dark = false }) {
   );
 }
 export function Sheet({ title, close, children }) {
-  const reduce = useReducedMotion(),
+  const reduce = useMotionOff(),
     safe = useSafeAreaInsets();
+  const y = useSharedValue(0);
+  const gesture = Gesture.Pan()
+    .activeOffsetY(8)
+    .onUpdate((e) => {
+      y.set(Math.max(0, e.translationY));
+    })
+    .onEnd((e) => {
+      if (e.translationY > 95 || e.velocityY > 800) scheduleOnRN(close);
+      else
+        y.set(
+          reduce
+            ? 0
+            : withSpring(0, {
+                duration: 300,
+                dampingRatio: 0.8,
+                velocity: e.velocityY,
+              }),
+        );
+    });
+  const drag = useAnimatedStyle(() => ({
+    transform: [{ translateY: y.get() }],
+  }));
   return (
     <Modal
       transparent
@@ -528,46 +576,64 @@ export function Sheet({ title, close, children }) {
       visible
       onRequestClose={close}
     >
-      <KeyboardAvoidingView
-        style={[
-          s.fill,
-          { backgroundColor: "#0006", justifyContent: "flex-end" },
-        ]}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-      >
-        <Pressable
-          accessibilityLabel="Dismiss"
-          onPress={close}
-          style={StyleSheet.absoluteFill}
-        />
-        <View
-          style={{
-            alignSelf: "center",
-            width: "100%",
-            maxWidth: 550,
-            backgroundColor: mint,
-            borderTopLeftRadius: 28,
-            borderTopRightRadius: 28,
-            padding: 20,
-            paddingBottom: 20 + safe.bottom,
-            gap: 10,
-            maxHeight: "85%",
-          }}
+      <GestureHandlerRootView style={s.fill}>
+        <KeyboardAvoidingView
+          style={[
+            s.fill,
+            { backgroundColor: "#0006", justifyContent: "flex-end" },
+          ]}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
         >
-          <View style={s.split}>
-            <H size={25} style={{ flexShrink: 1 }}>
-              {title}
-            </H>
-            <Circle icon={X} label="Close" press={close} />
-          </View>
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={s.stack}
+          <Pressable
+            accessibilityLabel="Dismiss"
+            onPress={close}
+            style={StyleSheet.absoluteFill}
+          />
+          <Animated.View
+            style={[
+              drag,
+              {
+                alignSelf: "center",
+                width: "100%",
+                maxWidth: 550,
+                backgroundColor: mint,
+                borderTopLeftRadius: 28,
+                borderTopRightRadius: 28,
+                padding: 20,
+                paddingBottom: 20 + safe.bottom,
+                gap: 10,
+                maxHeight: "85%",
+              },
+            ]}
           >
-            {children}
-          </ScrollView>
-        </View>
-      </KeyboardAvoidingView>
+            <GestureDetector gesture={gesture}>
+              <View collapsable={false}>
+                <View
+                  style={{
+                    width: 40,
+                    height: 4,
+                    backgroundColor: gray,
+                    borderRadius: 4,
+                    alignSelf: "center",
+                  }}
+                />
+                <View style={s.split}>
+                  <H size={25} style={{ flexShrink: 1 }}>
+                    {title}
+                  </H>
+                  <Circle icon={X} label="Close" press={close} />
+                </View>
+              </View>
+            </GestureDetector>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={s.stack}
+            >
+              {children}
+            </ScrollView>
+          </Animated.View>
+        </KeyboardAvoidingView>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
@@ -620,14 +686,13 @@ export function Calendar({ m, marked = [], choose, selected, until = 31 }) {
     </View>
   );
 }
-export function Jump({ title, art, children }) {
+export function Jump({ title, children }) {
   return (
     <View style={[s.split, { alignItems: "center" }]}>
       <View style={{ flex: 1, gap: 12 }}>
         <H>{title}</H>
         {children}
       </View>
-      <Art id={art} h={102} style={{ width: "38%" }} />
     </View>
   );
 }
@@ -651,8 +716,8 @@ export function Shell({
   right,
   noBack = false,
 }) {
-  const { go, reset, db, undo, restore, clearUndo, nav } = useApp(),
-    reduced = useReducedMotion();
+  const { go, reset, db, undo, restore, clearUndo, nav, dark, demo } = useApp(),
+    reduced = useMotionOff();
   const offset = useSharedValue(0),
     handle = useAnimatedScrollHandler((e) => {
       offset.set(e.contentOffset.y);
@@ -665,11 +730,21 @@ export function Shell({
     };
   });
   const left = top ? (
-    <Btn label="Settings" onPress={() => go("Settings")} style={s.row}>
+    <Btn
+      label="Settings"
+      outer={{ flexShrink: 1 }}
+      onPress={() => go("Settings")}
+      style={s.row}
+    >
       <Avatar />
-      <T b size={23}>
-        Penny
-      </T>
+      <View style={{ flexShrink: 1 }}>
+        <T b size={17} numberOfLines={1}>
+          Hi, {db.nickname || db.name.split(" ")[0]}
+        </T>
+        <T size={13} c={gray}>
+          {demo ? "Demo budget" : "My budget"}
+        </T>
+      </View>
     </Btn>
   ) : noBack ? (
     <View style={{ width: 46 }} />
@@ -681,132 +756,134 @@ export function Shell({
     />
   );
   return (
-    <SafeAreaView
-      style={[s.fill, { backgroundColor: mint }]}
-      edges={["left", "right", "top"]}
-    >
-      <KeyboardAvoidingView
-        style={s.main}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <Animated.View
-          style={[
-            s.split,
-            { paddingHorizontal: 18, paddingVertical: 9 },
-            effect,
-          ]}
+    <Atmosphere dark={dark}>
+      <SafeAreaView style={s.fill} edges={["left", "right", "top"]}>
+        <KeyboardAvoidingView
+          style={s.main}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
-          {left}
-          {!top &&
-            (brand ? (
-              <Logo />
-            ) : (
-              <H size={23} style={{ flexShrink: 1, textAlign: "center" }}>
-                {title}
-              </H>
-            ))}
-          {top ? (
-            <Btn
-              label="Notifications"
-              style={s.round}
-              onPress={() => go("Notifications")}
-            >
-              <Bell size={23} color={ink} />
-              {!db.read && db.alerts.some(Boolean) && (
-                <View
-                  style={{
-                    position: "absolute",
-                    right: 8,
-                    top: 8,
-                    width: 10,
-                    height: 10,
-                    borderRadius: 6,
-                    backgroundColor: red,
-                  }}
-                />
-              )}
-            </Btn>
-          ) : (
-            right || <View style={{ width: 46 }} />
-          )}
-        </Animated.View>
-        <Animated.ScrollView
-          keyboardShouldPersistTaps="handled"
-          automaticallyAdjustKeyboardInsets
-          onScroll={handle}
-          scrollEventThrottle={16}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{
-            paddingHorizontal: 18,
-            gap: 14,
-            paddingTop: 6,
-            paddingBottom: 22,
-            flexGrow: 1,
-          }}
-        >
-          {children}
-          {footer && (
-            <View style={{ marginTop: "auto", paddingTop: 8 }}>{footer}</View>
-          )}
-        </Animated.ScrollView>
-        {undo && !setup && (
-          <View
-            style={[s.split, { paddingHorizontal: 18, backgroundColor: pale }]}
+          <Animated.View
+            style={[
+              s.split,
+              { paddingHorizontal: 18, paddingVertical: 9 },
+              effect,
+            ]}
           >
-            <T>Entry deleted</T>
-            <Link title="Undo" press={restore} />
-            <Circle label="Dismiss undo" icon={X} press={clearUndo} />
-          </View>
-        )}
-        <SafeAreaView
-          edges={["bottom"]}
-          style={{ backgroundColor: setup ? mint : white }}
-        >
-          {!setup && (
+            {left}
+            {!top &&
+              (brand ? (
+                <Logo />
+              ) : (
+                <H size={23} style={{ flexShrink: 1, textAlign: "center" }}>
+                  {title}
+                </H>
+              ))}
+            {top ? (
+              <Btn
+                label="Notifications"
+                style={s.round}
+                onPress={() => go("Notifications")}
+              >
+                <Bell size={23} color={ink} />
+                {!db.read && db.alerts.some(Boolean) && (
+                  <View
+                    style={{
+                      position: "absolute",
+                      right: 8,
+                      top: 8,
+                      width: 10,
+                      height: 10,
+                      borderRadius: 6,
+                      backgroundColor: red,
+                    }}
+                  />
+                )}
+              </Btn>
+            ) : (
+              right || <View style={{ width: 46 }} />
+            )}
+          </Animated.View>
+          <Animated.ScrollView
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+            onScroll={handle}
+            scrollEventThrottle={16}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{
+              paddingHorizontal: 18,
+              gap: 14,
+              paddingTop: 6,
+              paddingBottom: 22,
+              flexGrow: 1,
+            }}
+          >
+            {children}
+            {footer && (
+              <View style={{ marginTop: "auto", paddingTop: 8 }}>{footer}</View>
+            )}
+          </Animated.ScrollView>
+          {undo && !setup && (
             <View
               style={[
                 s.split,
-                { paddingVertical: 9, paddingHorizontal: 12, gap: 2 },
+                { paddingHorizontal: 18, backgroundColor: pale },
               ]}
             >
-              {[House, ChartPie, Plus, Target, ChartNoAxesColumn].map(
-                (Icon, i) => (
-                  <Btn
-                    label={tabs[i]}
-                    selected={tab === i}
-                    outer={s.fill}
-                    key={i}
-                    onPress={() => (i === 2 ? go("Entry") : reset(tabs[i]))}
-                    style={[
-                      s.center,
-                      {
-                        alignSelf: "center",
-                        gap: 3,
-                        minHeight: 56,
-                        borderRadius: i === 2 ? 30 : 16,
-                        width: i === 2 ? 52 : "100%",
-                        backgroundColor:
-                          i === 2 ? ink : tab === i ? lime : white,
-                      },
-                    ]}
-                  >
-                    <Icon
-                      color={i === 2 ? white : ink}
-                      size={i === 2 ? 30 : 23}
-                      strokeWidth={1.9}
-                    />
-                    {i !== 2 && (
-                      <T b size={13}>
-                        {tabs[i]}
-                      </T>
-                    )}
-                  </Btn>
-                ),
-              )}
+              <T>Entry deleted</T>
+              <Link title="Undo" press={restore} />
+              <Circle label="Dismiss undo" icon={X} press={clearUndo} />
             </View>
           )}
-        </SafeAreaView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+          <SafeAreaView
+            edges={["bottom"]}
+            style={{ backgroundColor: setup ? "transparent" : white }}
+          >
+            {!setup && (
+              <View
+                style={[
+                  s.split,
+                  { paddingVertical: 9, paddingHorizontal: 12, gap: 2 },
+                ]}
+              >
+                {[House, ChartPie, Plus, Target, ChartNoAxesColumn].map(
+                  (Icon, i) => (
+                    <Btn
+                      label={tabs[i]}
+                      selected={tab === i}
+                      outer={s.fill}
+                      key={i}
+                      onPress={() => (i === 2 ? go("Entry") : reset(tabs[i]))}
+                      style={[
+                        s.center,
+                        {
+                          alignSelf: "center",
+                          gap: 3,
+                          minHeight: 56,
+                          borderRadius: i === 2 ? 30 : 16,
+                          width: i === 2 ? 52 : "100%",
+                          backgroundColor:
+                            i === 2 ? ink : tab === i ? pale : white,
+                        },
+                      ]}
+                    >
+                      <Icon
+                        color={i === 2 ? white : ink}
+                        size={i === 2 ? 30 : 23}
+                        strokeWidth={tab === i ? 2.5 : 1.8}
+                      />
+                      {i !== 2 && (
+                        <T b size={12}>
+                          {tabs[i]}
+                        </T>
+                      )}
+                    </Btn>
+                  ),
+                )}
+              </View>
+            )}
+          </SafeAreaView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </Atmosphere>
   );
 }

@@ -1,7 +1,10 @@
+import { Penny, Atmosphere } from "./Penny";
+import { cents, reconcile } from "./wallet";
 import React, { useState } from "react";
 import {
   View,
   ScrollView,
+  Platform,
   TextInput,
   useWindowDimensions,
   Keyboard,
@@ -22,13 +25,13 @@ import {
   ChevronRight,
 } from "lucide-react-native";
 import {
+  Chips,
   T,
   H,
   Btn,
   Field,
   Action,
   Link,
-  Art,
   Shell,
   Logo,
   Section,
@@ -46,6 +49,12 @@ import {
 } from "./ui";
 import {
   defaults,
+  stamp,
+  days,
+  iso,
+  asDate,
+  uid,
+  shift,
   valid,
   ordinal,
   monthName,
@@ -68,296 +77,423 @@ export const currencies = [
   "UGX",
   "TZS",
 ];
-const frequencies = ["Monthly", "Twice a month", "Every two weeks", "Weekly"];
+export const frequencies = [
+  "Monthly",
+  "Twice a month",
+  "Every two weeks",
+  "Weekly",
+  "Irregular",
+];
+export const personalities = ["Warm", "Playful", "Direct"];
+export const focuses = [
+  "Spend less",
+  "Save more",
+  "Cover bills",
+  "Pay off debt",
+];
 export function Welcome() {
-  const { go, reset, user, begin } = useApp(),
-    { height, width } = useWindowDimensions();
-  const font = Math.min(width * 0.131, height * 0.067, 61);
+  const { go, reset, user, begin, dark, draft } = useApp(),
+    { width, height } = useWindowDimensions();
+  const title = user
+    ? "Open my budget"
+    : draft
+      ? "Continue setup"
+      : "Get started";
   return (
-    <SafeAreaView style={[s.fill, { backgroundColor: cover }]}>
-      <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
-        <View
-          style={{
-            flexGrow: 1,
-            justifyContent: "space-between",
-            alignSelf: "center",
-            width: "100%",
-            maxWidth: 515,
-            paddingHorizontal: 26,
-            paddingTop: 24,
-            paddingBottom: 17,
-            gap: 12,
-          }}
-        >
-          <Logo size={33} />
-          <Art
-            id="welcome"
-            h={Math.min(446, height * 0.445, width * 1.02)}
-            style={{ width: "106%" }}
-          />
-          <View style={{ gap: 14 }}>
-            <H
-              size={font}
-              style={{
-                fontFamily: "Display",
-                lineHeight: font * 1.02,
-                letterSpacing: -font * 0.04,
-              }}
-            >
-              {"Give every\ndollar a job"}
-            </H>
-            <T size={20} style={{ lineHeight: 26 }}>
-              Plan your money, stay on track,{"\n"}and reach your goals.
-            </T>
-          </View>
-          <View style={{ gap: 5 }}>
-            <Btn
-              label={user ? "Open my budget" : "Get started"}
-              onPress={() => {
-                begin(false);
-                user ? reset("Home") : go("Auth", { mode: "Create account" });
-              }}
-              style={[s.pill, { backgroundColor: ink, minHeight: 58 }]}
-            >
-              <T c={white} b size={22}>
-                {user ? "Open my budget" : "Get started"}
+    <Atmosphere dark={dark} full>
+      <SafeAreaView style={s.fill}>
+        <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
+          <View
+            style={{
+              flexGrow: 1,
+              alignSelf: "center",
+              width: "100%",
+              maxWidth: 480,
+              paddingHorizontal: 26,
+              paddingVertical: 22,
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 16,
+            }}
+          >
+            <Logo size={28} />
+            <Penny size={Math.min(364, width * 0.88, height * 0.43)} />
+            <View style={{ alignItems: "center", gap: 12 }}>
+              <H
+                size={Math.min(width * 0.117, 50)}
+                style={{ letterSpacing: -1.7 }}
+              >
+                {user ? "Welcome back" : "Hi, I’m Penny"}
+              </H>
+              <T
+                size={18}
+                c={gray}
+                style={{ lineHeight: 27, textAlign: "center", maxWidth: 328 }}
+              >
+                I’ll help you see what you can spend between now and payday.
               </T>
-              <View style={{ position: "absolute", right: 20 }}>
-                <ArrowRight color={white} />
-              </View>
-            </Btn>
-            <View style={s.split}>
-              <Link
-                title="Sign in"
-                press={() => {
+            </View>
+            <View style={{ width: "100%", gap: 12 }}>
+              <Btn
+                label={title}
+                onPress={() => {
                   begin(false);
-                  go("Auth", { mode: "Sign in" });
+                  if (user) reset("Home");
+                  else go(draft?.step || "Personal", draft?.params);
                 }}
-              />
-              <Link
-                title="Try demo"
-                press={() => {
-                  begin(true);
-                  reset("Home");
-                }}
-              />
+                style={[s.pill, { backgroundColor: ink, minHeight: 60 }]}
+              >
+                <T c={white} b size={18}>
+                  {title}
+                </T>
+                <ArrowRight color={white} size={22} />
+              </Btn>
+              <View style={[s.split, { paddingHorizontal: 14 }]}>
+                <Link
+                  title="Sign in"
+                  press={() => {
+                    begin(false);
+                    go("Auth");
+                  }}
+                />
+                <Link
+                  title="Try demo"
+                  press={() => {
+                    begin(true);
+                    reset("Home");
+                  }}
+                />
+              </View>
+              {Platform.OS === "web" && (
+                <T size={12} c={gray} style={{ textAlign: "center" }}>
+                  Web preview saves locally without encryption.
+                </T>
+              )}
             </View>
           </View>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+        </ScrollView>
+      </SafeAreaView>
+    </Atmosphere>
   );
 }
-export function Auth() {
-  const { user, nav, p, go, reset } = useApp(),
-    mode = p.mode,
-    signup = mode === "Create account",
-    forgot = mode === "Reset password";
-  const [name, setName] = useState(""),
-    [email, setEmail] = useState(""),
-    [password, setPassword] = useState(""),
-    [error, warn] = useState(""),
-    [sent, setSent] = useState(false);
-  const switchTo = (mode) => nav.replace("Auth", { mode });
+export function Select({ label, items, value, set, icon = Coins }) {
+  const { choose } = useApp();
+  return (
+    <Field
+      label={label}
+      value={value}
+      icon={icon}
+      press={() =>
+        choose(label, items, items.indexOf(value), (i) => set(items[i]))
+      }
+    />
+  );
+}
+export function Personal() {
+  const { go, resume, p } = useApp();
+  const [form, set] = useState({
+    name: "",
+    nickname: "",
+    personality: "Warm",
+    focus: "Spend less",
+    country: "",
+    challenge: "",
+    ...p,
+  });
+  const field = (k) => ({
+    value: form[k],
+    set: (v) => set({ ...form, [k]: v }),
+  });
   function next() {
-    if (signup && !name.trim()) return warn("Enter your name.");
-    if (!/^\S+@\S+\.\S+$/.test(email.trim()))
-      return warn("Enter an email address, like maya@example.com.");
-    if (forgot) {
-      Keyboard.dismiss();
-      setSent(true);
-      return;
-    }
-    if (password.length < 8)
-      return warn("Use at least 8 characters for the sample password.");
-    setPassword("");
-    if (user) reset("Home");
-    else
-      nav.replace("Income", {
-        name: name.trim() || email.split("@")[0],
-        email: email.trim(),
-      });
+    const params = {
+      ...form,
+      name: form.name.trim() || "Friend",
+      nickname: form.nickname.trim(),
+    };
+    resume({ step: "Income", params });
+    go("Income", params);
   }
   return (
-    <Shell setup brand>
-      <Art id={forgot ? "income" : signup ? "save" : "ready"} h={156} />
-      <H>
-        {sent
-          ? "Reset link preview"
-          : signup
-            ? "Create your account"
-            : forgot
-              ? "Reset password"
-              : "Welcome back"}
-      </H>
-      {sent ? (
-        <>
-          <T>
-            In the connected app, a reset link would go to {email}. No email was
-            sent.
-          </T>
-          <Action title="Back to sign in" press={() => switchTo("Sign in")} />
-        </>
-      ) : (
-        <>
-          <T c={gray}>
-            Front-end preview. Use sample details. Passwords aren’t saved or
-            verified.
-          </T>
-          {signup && (
-            <Field
-              label="Name"
-              placeholder="Maya Chen"
-              value={name}
-              set={setName}
-              icon={User}
-            />
-          )}
-          <Field
-            label="Email address"
-            placeholder="maya@example.com"
-            value={email}
-            set={setEmail}
-            icon={Mail}
-            keyboardType="email-address"
-            autoCapitalize="none"
-          />
-          {!forgot && (
-            <Field
-              label="Password"
-              placeholder="At least 8 characters"
-              secure
-              value={password}
-              set={setPassword}
-              icon={LockKeyhole}
-            />
-          )}
-          {!signup && !forgot && (
-            <Link
-              title="Forgot password?"
-              press={() => switchTo("Reset password")}
-            />
-          )}
-          <Notice text={error} />
-          <Action title={forgot ? "Preview reset link" : mode} press={next} />
-          <View style={[s.row, s.center]}>
-            <T>
-              {signup
-                ? "Already have an account?"
-                : forgot
-                  ? "Remembered it?"
-                  : "New to Penny?"}
-            </T>
-            <Link
-              title={signup || forgot ? "Sign in" : "Create account"}
-              press={() =>
-                switchTo(signup || forgot ? "Sign in" : "Create account")
-              }
-            />
-          </View>
-          {!user && !forgot && (
-            <View style={s.center}>
-              <Link
-                title="Continue without an account"
-                press={() => nav.replace("Income")}
-              />
-            </View>
-          )}
-        </>
-      )}
+    <Shell setup brand footer={<Action title="Continue" press={next} />}>
+      <Penny
+        mood={form.personality === "Playful" ? "happy" : "curious"}
+        size={112}
+      />
+      <H>Let’s make it yours</H>
+      <Field
+        label="Name (optional)"
+        icon={User}
+        placeholder="Your name"
+        {...field("name")}
+      />
+      <Field
+        label="Call me (optional)"
+        icon={User}
+        placeholder="Nickname"
+        {...field("nickname")}
+      />
+      <Section title="How should I sound?" />
+      <Chips
+        items={personalities}
+        index={personalities.indexOf(form.personality)}
+        change={(i) => field("personality").set(personalities[i])}
+      />
+      <T c={gray}>
+        {
+          [
+            "We’ll take it one day at a time.",
+            "Let’s make a little room for fun.",
+            "I’ll stick to the numbers.",
+          ][personalities.indexOf(form.personality)]
+        }
+      </T>
+      <Select label="Main priority" items={focuses} {...field("focus")} />
+      <Field
+        label="Current challenge (optional)"
+        icon={BriefcaseBusiness}
+        placeholder="Unexpected bills"
+        {...field("challenge")}
+      />
+      <Field
+        label="Country (optional)"
+        icon={Coins}
+        placeholder="Country or region"
+        {...field("country")}
+      />
     </Shell>
   );
 }
 export function Income() {
-  const { p, db, choose, go, L } = useApp();
-  const [amount, set] = useState(String(L.planned)),
+  const { p, db, go, L, m, now, resume, today, user } = useApp();
+  const [amount, set] = useState(user || p.edit ? String(L.planned) : ""),
     [freq, frequency] = useState(db.frequency),
     [day, payday] = useState(db.payday),
+    [second, secondDay] = useState(db.secondDay || 15),
     [currency, code] = useState(db.currency),
+    [source, setSource] = useState(db.source || "Salary"),
+    [irregular, date] = useState(db.frequency === "Irregular" ? db.anchor : ""),
     [error, warn] = useState("");
+  const choices = Array.from({ length: 31 }, (_, i) => ordinal(i + 1));
+  const anchorMonth = now;
+  const weekly = ["Weekly", "Every two weeks"].includes(freq);
   function next() {
     if (!valid(amount))
       return warn("Enter monthly take-home pay greater than zero.");
-    go("Plan", {
+    if (freq === "Twice a month" && (second <= day || day > 27))
+      return warn("Choose a first day before the 28th and a later second day.");
+    if (
+      freq === "Irregular" &&
+      (!/^\d{4}-\d{2}-\d{2}$/.test(irregular) ||
+        irregular <= today ||
+        irregular.slice(0, 7) > shift(now, 1) ||
+        iso(asDate(irregular)) !== irregular)
+    )
+      return warn(
+        "Enter a future date this month or next, in YYYY-MM-DD format.",
+      );
+    const params = {
       ...p,
       amount: +amount,
+      source: source.trim() || "Salary",
       frequency: freq,
       payday: day,
+      secondDay: second,
       currency,
-    });
+      anchor:
+        freq === "Irregular"
+          ? irregular
+          : weekly && freq === db.frequency && day === db.payday && db.anchor
+            ? db.anchor
+            : stamp(anchorMonth, day),
+    };
+    if (!p.edit) resume({ step: "Opening", params });
+    go(p.edit && db.confirmed ? "Plan" : "Opening", params);
   }
   return (
     <Shell setup brand footer={<Action title="Continue" press={next} />}>
-      <Art id="income" h={164} />
-      <H>Monthly income</H>
-      <T c={gray} size={17}>
-        Tell us about your regular income so we can plan your budget.
+      <H>When do you get paid?</H>
+      <T c={gray}>
+        Use your expected total for the whole month. Record income separately
+        when it arrives.
       </T>
-      <View style={s.stack}>
+      <Field
+        label="Income source"
+        icon={BriefcaseBusiness}
+        value={source}
+        set={setSource}
+      />
+      <Field
+        label="Monthly take-home pay"
+        currency={currency}
+        number
+        icon={Wallet}
+        value={amount}
+        placeholder="0.00"
+        set={set}
+        selectTextOnFocus
+      />
+      <Select label="Currency" items={currencies} value={currency} set={code} />
+      <Select
+        label="Pay frequency"
+        items={frequencies}
+        value={freq}
+        set={frequency}
+        icon={Repeat}
+      />
+      {freq === "Irregular" ? (
         <Field
-          label="Monthly take-home pay"
-          currency={currency}
-          number
-          icon={BriefcaseBusiness}
-          value={amount}
-          set={set}
-          selectTextOnFocus
-        />
-        <Field
-          label="Frequency"
-          icon={Repeat}
-          value={freq}
-          press={() =>
-            choose(
-              "Pay frequency",
-              frequencies,
-              frequencies.indexOf(freq),
-              (i) => frequency(frequencies[i]),
-            )
-          }
-        />
-        <Field
-          label="Pay date"
+          label="Next payday"
+          placeholder="YYYY-MM-DD"
+          value={irregular}
+          set={date}
           icon={CalendarDays}
-          value={ordinal(day)}
-          press={() =>
-            choose(
-              "First pay date",
-              Array.from({ length: 31 }, (_, i) => ordinal(i + 1)),
-              day - 1,
-              (i) => payday(i + 1),
-            )
-          }
         />
-        <Field
-          label="Currency"
-          icon={Coins}
-          value={currency}
-          press={() =>
-            choose("Currency", currencies, currencies.indexOf(currency), (i) =>
-              code(currencies[i]),
-            )
-          }
-        />
-      </View>
-      {freq !== "Monthly" && (
-        <T>
-          Include all paychecks in your monthly total. Penny groups them on the
-          first pay date.
-        </T>
+      ) : (
+        <>
+          <Select
+            label={
+              weekly ? "One pay date in " + monthName(anchorMonth) : "Pay date"
+            }
+            items={weekly ? choices.slice(0, days(anchorMonth)) : choices}
+            icon={CalendarDays}
+            value={ordinal(day)}
+            set={(v) => payday(choices.indexOf(v) + 1)}
+          />
+          {freq === "Twice a month" && (
+            <Select
+              label="Second pay date"
+              items={choices}
+              icon={CalendarDays}
+              value={ordinal(second)}
+              set={(v) => secondDay(choices.indexOf(v) + 1)}
+            />
+          )}
+        </>
       )}
       <Notice text={error} />
     </Shell>
   );
 }
+export function Opening() {
+  const { db, p, go, resume, now } = useApp();
+  const [name, setName] = useState("Main account"),
+    [cash, setCash] = useState(""),
+    [reserve, protect] = useState("0"),
+    [bill, label] = useState(""),
+    [price, cost] = useState(""),
+    [day, due] = useState(1),
+    [goal, targetName] = useState(""),
+    [target, setTarget] = useState(""),
+    [error, warn] = useState("");
+  function next() {
+    if (
+      !name.trim() ||
+      !valid(cash.replace(/^-/, ""), true) ||
+      !valid(reserve, true)
+    )
+      return warn(
+        "Enter your account name, current balance and protected amount.",
+      );
+    if ((bill.trim() || price) && (!valid(price) || !bill.trim()))
+      return warn("Enter both the bill name and amount.");
+    if ((goal.trim() || target) && (!valid(target) || !goal.trim()))
+      return warn("Enter both the goal and its target.");
+    const params = {
+      ...p,
+      primary: name.trim(),
+      cash: +cash,
+      protectedMinor: cents(+reserve),
+      bill: bill.trim(),
+      price: +price,
+      billDay: day,
+      goal: goal.trim(),
+      target: +target,
+    };
+    if (!p.edit) resume({ step: "Plan", params });
+    go("Plan", params);
+  }
+  const dates = Array.from({ length: 31 }, (_, i) => ordinal(i + 1));
+  return (
+    <Shell setup brand footer={<Action title="See my plan" press={next} />}>
+      <H>What’s available?</H>
+      <T c={gray}>
+        Start with today’s balance after all recorded payments. Add other
+        accounts from Home.
+      </T>
+      <Field label="Account name" icon={Wallet} value={name} set={setName} />
+      <Field
+        label="Balance today"
+        icon={Coins}
+        placeholder="0.00"
+        value={cash}
+        set={setCash}
+        keyboardType="numbers-and-punctuation"
+      />
+      <Field
+        label="Savings held in this balance"
+        icon={PiggyBank}
+        number
+        currency={p.currency}
+        value={reserve}
+        set={protect}
+      />
+      <T c={gray}>
+        Only enter savings you want to keep out of spending money. A monthly
+        target won’t reduce your balance.
+      </T>
+      <Section title="Monthly bill (optional)" />
+      <Field
+        label="Bill name"
+        icon={BriefcaseBusiness}
+        value={bill}
+        set={label}
+        placeholder="Rent"
+      />
+      <Field
+        label="Amount"
+        icon={Coins}
+        number
+        value={price}
+        currency={p.currency}
+        set={cost}
+        placeholder="0.00"
+      />
+      <Select
+        label="Due each month"
+        items={dates}
+        value={ordinal(day)}
+        icon={CalendarDays}
+        set={(v) => due(dates.indexOf(v) + 1)}
+      />
+      <Section title="Savings goal (optional)" />
+      <Field
+        label="Goal"
+        icon={PiggyBank}
+        value={goal}
+        set={targetName}
+        placeholder="Emergency fund"
+      />
+      <Field
+        label="Target in one year"
+        number
+        icon={Coins}
+        value={target}
+        currency={p.currency}
+        set={setTarget}
+        placeholder="0.00"
+      />
+      <Notice text={error} />
+    </Shell>
+  );
+}
 export function Plan() {
-  const { db, p, L, m, save, reset } = useApp();
+  const { db, p, L, m, save, reset, resume, now } = useApp();
   const [editing, focus] = useState(-1);
   const [values, set] = useState(() =>
-      (p.amount === L.planned
+      (p.edit && p.amount === L.planned
         ? L.limits
         : db.names.length === 6
-          ? allocate(p.amount)
+          ? allocate(p.amount, p.focus)
           : [p.amount, ...db.names.slice(1).map(() => 0)]
       ).map(String),
     ),
@@ -377,6 +513,55 @@ export function Plan() {
     if (limits.at(-1) < L.reserve - L.available)
       return warn("Savings must cover contributions already made.");
     save({
+      ...Object.fromEntries(
+        [
+          "nickname",
+          "personality",
+          "focus",
+          "country",
+          "challenge",
+          "source",
+          "secondDay",
+          "anchor",
+        ]
+          .filter((k) => p[k] !== undefined)
+          .map((k) => [k, p[k]]),
+      ),
+      ...(p.primary
+        ? {
+            confirmed: true,
+            protectedMinor: p.protectedMinor,
+            accounts: [p.primary],
+            wallets: reconcile(db, p.primary, p.cash),
+            confirmedFrom: now,
+            bills: p.bill
+              ? [
+                  ...db.bills,
+                  {
+                    id: uid(),
+                    name: p.bill,
+                    price: p.price,
+                    day: p.billDay,
+                    start: now,
+                  },
+                ]
+              : db.bills,
+            goals: p.goal
+              ? [
+                  ...db.goals,
+                  {
+                    id: uid(),
+                    name: p.goal,
+                    target: p.target,
+                    initial: 0,
+                    monthly: round(p.target / 12),
+                    deadline: shift(now, 12),
+                    deposits: [],
+                  },
+                ]
+              : db.goals,
+          }
+        : {}),
       name: p.name || db.name,
       email: p.email || db.email,
       planned: true,
@@ -384,15 +569,19 @@ export function Plan() {
       frequency: p.frequency,
       payday: p.payday,
       currency: p.currency,
-      base: p.edit ? db.base : limits,
+      base: p.edit && db.confirmed && m !== now ? db.base : limits,
       plans: { ...db.plans, [m]: limits },
     });
+    if (!p.edit) resume(null);
     reset("Ready");
   }
   return (
     <Shell setup brand footer={<Action title="Save budget" press={finish} />}>
       <H>Plan {monthName(m)}</H>
-      <T c={gray}>Allocate your income to categories.</T>
+      <T c={gray}>
+        Adjust this suggested split to assign all of your income. The savings
+        target is separate from money you’ve protected.
+      </T>
       <View style={[s.dark, s.split]}>
         <View style={s.fill}>
           <T c={white}>Monthly income</T>
@@ -405,10 +594,19 @@ export function Plan() {
         </View>
       </View>
       <View style={s.split}>
-        <T b size={17}>
+        <T b size={16} style={s.fill}>
           Assign to categories
         </T>
-        <T b style={{ backgroundColor: lime, padding: 8, borderRadius: 18 }}>
+        <T
+          b
+          size={14}
+          style={{
+            backgroundColor: lime,
+            padding: 8,
+            borderRadius: 18,
+            maxWidth: "55%",
+          }}
+        >
           {money(Math.abs(delta))} {delta < 0 ? "over" : "left to assign"}
         </T>
       </View>
@@ -430,7 +628,15 @@ export function Plan() {
                 accessibilityLabel={n}
                 keyboardType="decimal-pad"
                 selectTextOnFocus
-                style={[s.input, { textAlign: "right", minHeight: 38 }]}
+                style={[
+                  s.input,
+                  {
+                    textAlign: "right",
+                    minHeight: 38,
+                    flex: 1.15,
+                    fontSize: 16,
+                  },
+                ]}
                 onFocus={() => focus(i)}
                 onBlur={() => focus(-1)}
                 value={
@@ -460,7 +666,7 @@ export function Ready() {
       noBack
       footer={<Action title="Open dashboard" press={() => reset("Home")} />}
     >
-      <Art id="ready" h={222} />
+      <Penny mood="happy" size={190} />
       <H style={{ textAlign: "center" }}>Your budget is ready!</H>
       <T size={18} style={{ textAlign: "center" }}>
         You’ve planned your money for {monthName(m)}.
@@ -477,7 +683,7 @@ export function Ready() {
           >
             <Icon size={28} color={lime} />
             <T c={white}>{i ? "Savings target" : "Spending limit"}</T>
-            <T b size={30} c={white} adjustsFontSizeToFit numberOfLines={1}>
+            <T b size={24} c={white} adjustsFontSizeToFit numberOfLines={1}>
               {money(i ? L.reserve : L.budget)}
             </T>
           </View>

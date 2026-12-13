@@ -1,20 +1,34 @@
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { reminders } from "./reminder";
+import { Debts } from "./Debts";
 import React, { useState, useEffect, useRef } from "react";
-import { View, StatusBar, Platform, Keyboard } from "react-native";
+import {
+  View,
+  StatusBar,
+  Platform,
+  Keyboard,
+  AppState,
+  useColorScheme,
+  Modal,
+} from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { NavigationContainer, useNavigation } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useReducedMotion } from "react-native-reanimated";
 import { useFonts } from "expo-font";
-import { RobotoCondensed_700Bold } from "@expo-google-fonts/roboto-condensed/700Bold";
+import { Manrope_800ExtraBold } from "@expo-google-fonts/manrope/800ExtraBold";
 import { Manrope_500Medium } from "@expo-google-fonts/manrope/500Medium";
-import { SpaceGrotesk_700Bold } from "@expo-google-fonts/space-grotesk/700Bold";
+
 import * as Haptics from "expo-haptics";
-import Store from "@react-native-async-storage/async-storage";
+import { loadBudget, get, put } from "./storage";
+import { encode } from "./wallet";
+import { Auth, Lock, Security } from "./Account";
+import { Wallets, Forecast, Companion, Preferences, ImportCSV } from "./Tools";
 import { Check } from "lucide-react-native";
-import { Context, T, Row, Sheet, s, mint, Calendar, white } from "./ui";
+import { Context, theme, T, Row, Sheet, s, mint, Calendar, white } from "./ui";
 import {
   blank,
-  migrate,
+  upcoming,
   example,
   iso,
   fmt,
@@ -23,7 +37,7 @@ import {
   monthName,
   pad,
 } from "./data";
-import { Welcome, Auth, Income, Plan, Ready } from "./Setup";
+import { Welcome, Personal, Opening, Income, Plan, Ready } from "./Setup";
 import {
   Home,
   Budget,
@@ -46,6 +60,15 @@ import {
 } from "./More";
 const pages = {
   Welcome,
+  Personal,
+  Opening,
+  Debts,
+  Wallets,
+  Forecast,
+  Companion,
+  Preferences,
+  ImportCSV,
+  Security,
   Auth,
   Income,
   Plan,
@@ -67,8 +90,7 @@ const pages = {
   Notifications,
   Settings,
 };
-const Stack = createNativeStackNavigator(),
-  key = "penny:2";
+const Stack = createNativeStackNavigator();
 function Screen({ route, navigation }) {
   const app = React.useContext(Context),
     Page = pages[route.name];
@@ -88,9 +110,8 @@ function Screen({ route, navigation }) {
 }
 export default function App() {
   const [fonts, fontError] = useFonts({
-    Title: RobotoCondensed_700Bold,
+    Title: Manrope_800ExtraBold,
     Body: Manrope_500Medium,
-    Display: SpaceGrotesk_700Bold,
   });
   const [user, setUser] = useState(),
     [sample, setSample] = useState(example),
@@ -101,27 +122,77 @@ export default function App() {
     [undo, deleted] = useState(null);
   const reduced = useReducedMotion(),
     queue = useRef(Promise.resolve());
+  const [draft, setDraft] = useState(null),
+    [locked, lock] = useState(false),
+    [guard, guarded] = useState(false),
+    [date, setDate] = useState(iso());
+  const system = useColorScheme();
   useEffect(() => {
-    Store.multiGet([key, "paytin:1"])
-      .then(([[, v], [, old]]) =>
-        setUser(v ? JSON.parse(v) : old ? migrate(JSON.parse(old)) : null),
-      )
-      .catch(() => warn("Unable to read saved data. Reopen Penny."));
+    Promise.all([loadBudget(), get("draft"), get("guard")])
+      .then(([value, pending, requireLock]) => {
+        setDraft(pending);
+        guarded(!!requireLock);
+        lock(!!requireLock);
+        setUser(value);
+      })
+      .catch(() =>
+        warn(
+          "Unable to open saved data. Use the signed native build and unlock this device.",
+        ),
+      );
   }, []);
+  useEffect(() => {
+    const t = setInterval(() => setDate(iso()), 30000);
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") setDate(iso());
+      if (state === "background" && guard) lock(true);
+    });
+    return () => {
+      clearInterval(t);
+      sub.remove();
+    };
+  }, [guard]);
+  function persist(id, value) {
+    const task = queue.current.then(() => put(id, value));
+    queue.current = task.catch(() =>
+      warn("Could not save changes on this device. Check available space."),
+    );
+    return task;
+  }
+  function resume(value) {
+    setDraft(value);
+    persist("draft", value);
+  }
   const db = demo ? sample : user || blank(),
-    today = demo ? "2026-12-13" : iso(),
+    dark =
+      (db.theme || "System") === "System"
+        ? system === "dark"
+        : db.theme === "Dark",
+    today = demo ? "2026-12-13" : date,
     now = today.slice(0, 7),
     L = ledger(db, m, today);
+  useEffect(() => {
+    if (!user || user.remind === undefined) return;
+    reminders(user.remind ? upcoming(user, date, 6) : [], user.hour ?? 9).catch(
+      () => warn("Couldn’t schedule bill reminders. Check device permissions."),
+    );
+  }, [user?.remind, user?.hour, user?.bills, user?.rows, date]);
+  useEffect(() => {
+    month(now);
+  }, [now]);
+  theme(dark);
   function save(changes) {
     const next = { ...db, ...changes };
     if (demo) setSample(next);
     else {
       setUser(next);
-      queue.current = queue.current
-        .then(() => Store.setItem(key, JSON.stringify(next)))
-        .catch(() => warn("Changes could not be saved on this device."));
+      persist("budget", encode(next));
     }
-    if (Platform.OS !== "web")
+    if (
+      Platform.OS !== "web" &&
+      db.haptics !== false &&
+      (changes.rows || changes.goals || changes.plans)
+    )
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
         () => {},
       );
@@ -132,7 +203,7 @@ export default function App() {
     deleted(null);
     if (isDemo) setSample(example());
   }
-  const money = (v, full) => fmt(v, db.currency, !!full);
+  const money = (v, full) => fmt(v, db.currency, !!full, db.locale);
   function choose(title, items, selected, apply) {
     Keyboard.dismiss();
     popup({ title, items, selected, apply });
@@ -152,7 +223,8 @@ export default function App() {
   }
   function restore() {
     if (undo) {
-      save({ rows: [undo, ...db.rows] });
+      if (!db.rows.some((t) => t.id === undo.id))
+        save({ rows: [undo, ...db.rows] });
       deleted(null);
     }
   }
@@ -169,69 +241,94 @@ export default function App() {
   if (!fonts || user === undefined)
     return <View style={[s.fill, { backgroundColor: mint }]} />;
   return (
-    <SafeAreaProvider>
-      <StatusBar barStyle="dark-content" />
-      <Context.Provider
-        value={{
-          user,
-          demo,
-          db,
-          m,
-          L,
-          today,
-          now,
-          save,
-          begin,
-          money,
-          choose,
-          when,
-          month,
-          monthPicker,
-          undo,
-          deleted,
-          restore,
-          clearUndo: () => deleted(null),
-        }}
-      >
-        {error && <T>{error}</T>}
-        <NavigationContainer>
-          <Stack.Navigator
-            screenOptions={{
-              headerShown: false,
-              animation: reduced ? "none" : "default",
-              contentStyle: { backgroundColor: mint },
-            }}
-          >
-            {Object.keys(pages).map((name) => (
-              <Stack.Screen key={name} name={name} component={Screen} />
-            ))}
-          </Stack.Navigator>
-        </NavigationContainer>
-        {modal && (
-          <Sheet title={modal.title} close={() => popup(null)}>
-            {modal.calendar ? (
-              <View style={s.panel}>
-                <Calendar
-                  m={m}
-                  choose={pick}
-                  selected={modal.selected}
-                  until={modal.until}
+    <GestureHandlerRootView style={s.fill}>
+      <SafeAreaProvider>
+        <StatusBar barStyle={dark ? "light-content" : "dark-content"} />
+        <Context.Provider
+          value={{
+            user,
+            dark,
+            resume,
+            draft,
+            guard,
+            guarded,
+            lock,
+            replaceBudget: async (value) => {
+              await persist("budget", encode(value));
+              deleted(null);
+              month(iso().slice(0, 7));
+              setUser(value);
+            },
+            demo,
+            db,
+            m,
+            L,
+            today,
+            now,
+            save,
+            begin,
+            money,
+            choose,
+            when,
+            month,
+            monthPicker,
+            undo,
+            deleted,
+            restore,
+            clearUndo: () => deleted(null),
+          }}
+        >
+          {error && <T>{error}</T>}
+          <NavigationContainer>
+            <Stack.Navigator
+              initialRouteName={user ? "Home" : "Welcome"}
+              screenOptions={{
+                headerShown: false,
+                animation: reduced || db.still ? "none" : "default",
+                contentStyle: { backgroundColor: mint },
+              }}
+            >
+              {Object.keys(pages).map((name) => (
+                <Stack.Screen
+                  options={
+                    ["Home", "Budget", "Goals", "Insights"].includes(name)
+                      ? { animation: "none" }
+                      : {}
+                  }
+                  key={name}
+                  name={name}
+                  component={Screen}
                 />
-              </View>
-            ) : (
-              modal.items.map((v, i) => (
-                <Row
-                  key={i}
-                  title={v}
-                  icon={i === modal.selected ? Check : null}
-                  arrow={false}
-                  press={() => pick(i)}
-                />
-              ))
-            )}
-          </Sheet>
-        )}
-      </Context.Provider>
-    </SafeAreaProvider>
+              ))}
+            </Stack.Navigator>
+          </NavigationContainer>
+          {modal && !locked && (
+            <Sheet title={modal.title} close={() => popup(null)}>
+              {modal.calendar ? (
+                <View style={s.panel}>
+                  <Calendar
+                    m={m}
+                    choose={pick}
+                    selected={modal.selected}
+                    until={modal.until}
+                  />
+                </View>
+              ) : (
+                modal.items.map((v, i) => (
+                  <Row
+                    key={i}
+                    title={v}
+                    icon={i === modal.selected ? Check : null}
+                    arrow={false}
+                    press={() => pick(i)}
+                  />
+                ))
+              )}
+            </Sheet>
+          )}
+          {locked && <Lock />}
+        </Context.Provider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }

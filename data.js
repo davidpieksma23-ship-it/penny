@@ -1,3 +1,4 @@
+import { reconcile, totals, cents, major } from "./wallet.js";
 export const names = [
   "Housing",
   "Groceries",
@@ -38,8 +39,8 @@ export const sum = (arr) =>
   arr.reduce((v, n) => v + Math.round(n * 100), 0) / 100;
 export const valid = (v, zero = false) =>
   /^\d{1,9}(\.\d{1,2})?$/.test(v) && (zero || Number(v) > 0);
-export const fmt = (v, currency = "USD", full = false) =>
-  Number(v).toLocaleString("en-US", {
+export const fmt = (v, currency = "USD", full = false, locale = "en-US") =>
+  Number(v).toLocaleString(locale, {
     style: "currency",
     currency,
     minimumFractionDigits: full || round(v) % 1 ? 2 : 0,
@@ -48,7 +49,9 @@ export const fmt = (v, currency = "USD", full = false) =>
 export const uid = () =>
   Date.now() + "-" + Math.random().toString(36).slice(2, 8);
 export const blank = () => ({
-  name: "Stalon",
+  name: "Friend",
+  personality: "Warm",
+  focus: "Spend less",
   email: "",
   currency: "USD",
   frequency: "Monthly",
@@ -117,7 +120,7 @@ export function example() {
       monthly: 120,
     },
   ];
-  return {
+  const demo = {
     ...blank(),
     name: "Maya Chen",
     email: "maya.chen@penny.app",
@@ -126,7 +129,13 @@ export function example() {
     bills,
     goals,
     planned: true,
+    protectedMinor: 60000,
+    confirmed: true,
+    accounts: ["Cash", "Debit card"],
   };
+  demo.wallets = reconcile(demo, "Cash", 120, true, "Cash");
+  demo.wallets = reconcile(demo, "Debit card", 1400);
+  return demo;
 }
 export function migrate(old) {
   const base = blank();
@@ -158,37 +167,27 @@ export function ledger(db, m, today) {
     budget = sum(limits.slice(0, -1)),
     planned = sum(limits);
   const expenses = db.rows.filter((t) => t.day.startsWith(m));
-  const pay = db.planned && m >= db.started ? planned : 0;
-  const rows = [
-    ...expenses,
-    ...(pay
-      ? [
-          {
-            name: "Salary",
-            id: "salary",
-            day: stamp(m, db.payday),
-            amount: pay,
-            cat: -1,
-            method: "Bank transfer",
-          },
-        ]
-      : []),
-  ].sort((a, b) => b.day.localeCompare(a.day));
-  const spentRows = rows.filter((r) => r.cat >= 0),
+  const salary = paychecks(db, m);
+  const rows = [...expenses].sort((a, b) => b.day.localeCompare(a.day));
+  const spentRows = rows
+      .filter((r) => r.cat >= 0)
+      .map((t) => (t.refund ? { ...t, amount: -t.amount } : t)),
     spent = sum(spentRows.map((t) => t.amount));
   const used = limits
     .slice(0, -1)
     .map((_, i) =>
       sum(spentRows.filter((t) => t.cat === i).map((t) => t.amount)),
     );
-  const income = sum(rows.filter((t) => t.cat < 0).map((t) => t.amount));
+  const income = sum(rows.filter((t) => t.cat === -1).map((t) => t.amount));
   const remaining = round(budget - spent);
   const pending = db.bills
     .filter(
       (b) =>
         b.start <= m &&
         (!b.end || m < b.end) &&
-        !rows.some((t) => t.bill === b.id),
+        !db.rows.some(
+          (t) => t.bill === b.id && (t.period || t.day.slice(0, 7)) === m,
+        ),
     )
     .sort((a, b) => a.day - b.day);
   const due = sum(pending.map((b) => b.price));
@@ -208,6 +207,7 @@ export function ledger(db, m, today) {
     spent,
     used,
     income,
+    expected: sum(salary.map((t) => t.amount)),
     remaining,
     pending,
     due,
@@ -230,8 +230,163 @@ export function weekly(rows, until) {
     };
   });
 }
-export function allocate(income) {
-  const out = defaults.map((v) => Math.floor((v * income) / 3200));
+export function allocate(income, focus) {
+  const weights =
+    focus === "Save more"
+      ? [1200, 500, 250, 350, 100, 800]
+      : focus === "Cover bills"
+        ? [1200, 500, 250, 550, 100, 600]
+        : defaults;
+  const out = weights.map((v) => Math.floor((v * income) / 3200));
   out[0] = round(out[0] + income - sum(out));
   return out;
+}
+
+// Use calendar days, so a daylight saving change cannot shift a weekly paycheck.
+const dayIndex = (date) => Date.parse(date + "T00:00:00Z") / 86400000;
+export function paychecks(db, m) {
+  if (!db.planned || m < db.started) return [];
+  if (db.frequency === "Irregular")
+    return db.anchor?.startsWith(m) ? [{ day: db.anchor, amount: 0 }] : [];
+  const first = db.payday;
+  let dates;
+  if (db.frequency === "Weekly" || db.frequency === "Every two weeks") {
+    const interval = db.frequency === "Weekly" ? 7 : 14;
+    const anchor = db.anchor || stamp(db.started, first);
+    dates = Array.from({ length: days(m) }, (_, i) => stamp(m, i + 1)).filter(
+      (day) => (dayIndex(day) - dayIndex(anchor)) % interval === 0,
+    );
+  } else if (db.frequency === "Twice a month") {
+    const second = db.secondDay || (first > 15 ? first - 15 : first + 15);
+    dates = [stamp(m, first), stamp(m, second)].sort();
+  } else dates = [stamp(m, first)];
+  // Allocate integer cents exactly, including in five-paycheck months.
+  const cents = Math.round(sum(db.plans[m] || db.base) * 100);
+  return dates.map((day, i) => ({
+    day,
+    id: "salary-" + i,
+    name: "Salary",
+    cat: -1,
+    method: "Bank transfer",
+    amount:
+      (Math.floor(cents / dates.length) + (i < cents % dates.length ? 1 : 0)) /
+      100,
+  }));
+}
+
+export function forecast(db, today, purchase = 0, cash = null) {
+  const m = today.slice(0, 7),
+    nextMonth = shift(m, 1);
+  const checks = [...paychecks(db, m), ...paychecks(db, nextMonth)];
+  const next = checks.find((t) => t.day > today);
+  if (!next) return null;
+  const count = dayIndex(next.day) - dayIndex(today);
+  const bills = [...overdue(db, today), ...upcoming(db, today)].filter(
+    (b) => b.date < next.day,
+  );
+  const due = sum(bills.map((b) => b.price));
+  const accounts = totals(db);
+  if (!db.confirmed || !accounts) return null;
+  const available = cash === null ? accounts.spendable : cents(cash);
+  const protectedMinor = db.protectedMinor ?? 0;
+  const freeMinor = available - cents(due) - protectedMinor - cents(purchase);
+  const perDay = major(Math.floor(Math.max(0, freeMinor) / count));
+  return {
+    next,
+    count,
+    bills,
+    due,
+    balances: major(available),
+    protected: major(protectedMinor),
+    free: major(freeMinor),
+    perDay,
+  };
+}
+
+export function guidance(db, today, f = forecast(db, today)) {
+  const l = ledger(db, today.slice(0, 7), today);
+  const money = (v) => fmt(v, db.currency, false, db.locale);
+  const over = l.used
+    .map((v, i) => ({ i, over: round(v - l.limits[i]) }))
+    .sort((a, b) => b.over - a.over)[0];
+  if (!f)
+    return {
+      mood: "calm",
+      text: "Set a pay schedule to see your daily budget.",
+      action: "Income",
+    };
+  if (f.free < 0)
+    return {
+      mood: "concerned",
+      text: `You’re ${money(-f.free)} short after bills. Review due dates before spending more.`,
+      action: "Bills",
+    };
+  if (over.over > 0)
+    return {
+      mood: "concerned",
+      text: `${db.names[over.i]} is ${money(over.over)} over plan. Move money from a category with room.`,
+      action: "Move",
+    };
+  const soon = f.bills[0];
+  if (soon && dayIndex(soon.date) - dayIndex(today) <= 3)
+    return {
+      mood: "calm",
+      text: `${soon.name} ${soon.date < today ? "was due" : soon.date === today ? "is due today" : "is due"}${soon.date === today ? "" : " " + short(soon.date)}. I’ve set aside ${money(soon.price)} in your forecast.`,
+      action: "Bills",
+    };
+  const goal = db.goals.find((g) => saved(g) < g.target);
+  if (db.focus === "Save more" && l.available > 0)
+    return {
+      mood: "happy",
+      text: goal
+        ? `You can put ${money(Math.min(l.available, round(goal.target - saved(goal))))} toward ${goal.name} from your savings plan.`
+        : `Your plan allocates ${money(l.available)}. Set a goal to track where it goes.`,
+      action: "Goals",
+    };
+  const recent = l.spentRows.filter(
+    (t) => !t.bill && dayIndex(today) - dayIndex(t.day) < 7 && t.cat !== 0,
+  );
+  const pace = round(sum(recent.map((t) => t.amount)) / Math.min(7, l.until));
+  if (pace > f.perDay && recent.length >= 2)
+    return {
+      mood: "calm",
+      text: `Recent spending outside housing and bill payments averages ${money(pace)} a day. Aim for ${money(f.perDay)} to stay in plan.`,
+      action: "Activity",
+    };
+  return {
+    mood: "encouraging",
+    text: `Aim for ${money(f.perDay)} a day to stretch your plan through payday. Savings are already set aside.`,
+    action: "Forecast",
+  };
+}
+
+export function upcoming(db, today, months = 2) {
+  const m = today.slice(0, 7);
+  return Array.from({ length: months }, (_, i) => shift(m, i)).flatMap(
+    (month) =>
+      ledger(db, month, today).pending.map((b) => ({
+        ...b,
+        date: stamp(month, b.day),
+      })),
+  );
+}
+
+export function overdue(db, today) {
+  if (!db.confirmedFrom) return [];
+  const month = today.slice(0, 7),
+    missed = [];
+  for (const bill of db.bills) {
+    let period = bill.start > db.confirmedFrom ? bill.start : db.confirmedFrom;
+    while (period < month && (!bill.end || bill.end > period)) {
+      if (
+        !db.rows.some(
+          (t) =>
+            t.bill === bill.id && (t.period || t.day.slice(0, 7)) === period,
+        )
+      )
+        missed.push({ ...bill, date: stamp(period, bill.day), period });
+      period = shift(period, 1);
+    }
+  }
+  return missed.sort((a, b) => a.date.localeCompare(b.date));
 }

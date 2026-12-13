@@ -1,0 +1,599 @@
+import { permit } from "./reminder";
+import React, { useState, useEffect } from "react";
+import { View, Switch, Platform } from "react-native";
+import Animated, { FadeInDown } from "react-native-reanimated";
+import {
+  Wallet,
+  Coins,
+  CalendarDays,
+  PiggyBank,
+  User,
+  Globe,
+  MessageCircle,
+  ArrowLeftRight,
+  Plus,
+  Upload,
+} from "lucide-react-native";
+import {
+  T,
+  H,
+  Shell,
+  s,
+  Btn,
+  Action,
+  Row,
+  Field,
+  Link,
+  gray,
+  red,
+  Notice,
+  useApp,
+  Section,
+  useMotionOff,
+} from "./ui";
+import { Penny } from "./Penny";
+import { Select, personalities, focuses } from "./Setup";
+import { forecast, guidance, short, valid, fmt, round, ledger } from "./data";
+import { totals, reconcile, cents, major } from "./wallet";
+import { preview } from "./imports";
+import * as Picker from "expo-document-picker";
+import { File } from "expo-file-system";
+import Papa from "papaparse";
+import { session } from "./storage";
+import { request } from "./cloud";
+
+export function Balance({ value, negative }) {
+  const reduce = useMotionOff();
+  return (
+    <Animated.View
+      style={{ width: "100%" }}
+      key={value}
+      entering={reduce ? undefined : FadeInDown.duration(220)}
+    >
+      <H
+        size={Math.min(54, 410 / value.length)}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        style={{
+          textAlign: "center",
+          letterSpacing: -1.25,
+          fontFamily: "Body",
+          ...(negative ? { color: red } : {}),
+        }}
+      >
+        {value}
+      </H>
+    </Animated.View>
+  );
+}
+export function voice(db, text) {
+  if (db.personality === "Direct") return text;
+  return (db.personality === "Playful" ? "Penny’s pick · " : "") + text;
+}
+function Toggle({ title, value, set }) {
+  return (
+    <View style={[s.split, { minHeight: 46 }]}>
+      <T style={s.fill}>{title}</T>
+      <Switch accessibilityLabel={title} value={!!value} onValueChange={set} />
+    </View>
+  );
+}
+export function Preferences() {
+  const { db, save, demo } = useApp(),
+    [error, warn] = useState("");
+  const pref = (key, fallback) => ({
+    value: db[key] ?? fallback,
+    set: (v) => save({ [key]: v }),
+  });
+  return (
+    <Shell setup title="Preferences">
+      <Select
+        label="Appearance"
+        items={["System", "Light", "Dark"]}
+        icon={Globe}
+        {...pref("theme", "System")}
+      />
+      <Select
+        label="Personality"
+        items={personalities}
+        icon={User}
+        {...pref("personality", "Warm")}
+      />
+      <Select
+        label="Main priority"
+        items={focuses}
+        {...pref("focus", "Spend less")}
+      />
+      <Select
+        label="Number format"
+        items={[
+          "en-US",
+          "en-GB",
+          "en-IN",
+          "fr-FR",
+          "de-DE",
+          "es-ES",
+          "pt-BR",
+          "sw-KE",
+          "ja-JP",
+        ]}
+        {...pref("locale", "en-US")}
+      />
+      <View style={s.panel}>
+        <Toggle title="Show Penny" {...pref("showPenny", true)} />
+        <Toggle title="Reduce motion" {...pref("still", false)} />
+        <Toggle title="Haptic feedback" {...pref("haptics", true)} />
+        <Toggle title="Hide amounts on Home" {...pref("hidden", false)} />
+      </View>
+      {!demo && Platform.OS !== "web" && (
+        <>
+          <Toggle
+            title="On-device bill reminders"
+            value={db.remind}
+            set={async (on) => {
+              try {
+                if (on && !(await permit()))
+                  return warn("Allow notifications in device settings.");
+                save({ remind: on });
+                warn("");
+              } catch {
+                warn("Notifications unavailable.");
+              }
+            }}
+          />
+          {db.remind && (
+            <Select
+              label="Remind on due dates"
+              items={["8:00", "9:00", "12:00", "17:00", "19:00"]}
+              value={(db.hour ?? 9) + ":00"}
+              set={(v) => save({ hour: parseInt(v) })}
+            />
+          )}
+          <Notice text={error} />
+        </>
+      )}
+      <T size={14} c={gray}>
+        Your device’s Reduce Motion setting always takes priority.
+      </T>
+    </Shell>
+  );
+}
+export function Wallets() {
+  const { db, save, go, money } = useApp(),
+    accounts = totals(db);
+  const [editor, edit] = useState(null),
+    [reserve, protect] = useState(String(major(db.protectedMinor || 0))),
+    [error, warn] = useState("");
+  function commit() {
+    const { name, value, spendable, kind, existing } = editor;
+    if (
+      !name.trim() ||
+      (!existing && db.accounts.includes(name.trim())) ||
+      !valid(value.replace(/^-/, ""), true)
+    )
+      return warn("Enter a unique name and balance. Use a minus for debt.");
+    const wallets = reconcile(db, name.trim(), +value, spendable, kind);
+    save({ wallets, accounts: wallets.map((w) => w.name) });
+    edit(null);
+    warn("");
+  }
+  if (!db.confirmed)
+    return (
+      <Shell setup title="Accounts">
+        <Action
+          title="Confirm opening balance"
+          press={() => go("Income", { edit: true })}
+        />
+      </Shell>
+    );
+  if (editor)
+    return (
+      <Shell
+        setup
+        title={editor.existing ? "Reconcile" : "Add account"}
+        back={() => {
+          warn("");
+          edit(null);
+        }}
+      >
+        <Field
+          label="Account name"
+          icon={Wallet}
+          value={editor.name}
+          editable={!editor.existing}
+          set={(name) => edit({ ...editor, name })}
+        />
+        <Select
+          label="Type"
+          icon={Wallet}
+          items={[
+            "Bank",
+            "Cash",
+            "Savings",
+            "Mobile money",
+            "Credit card",
+            "Custom",
+          ]}
+          value={editor.kind}
+          set={(kind) =>
+            edit({
+              ...editor,
+              kind,
+              spendable: !["Savings", "Credit card"].includes(kind),
+            })
+          }
+        />
+        <Field
+          label="Current balance"
+          icon={Coins}
+          value={editor.value}
+          set={(value) => edit({ ...editor, value })}
+        />
+        <T c={gray}>
+          Enter debt as a negative balance. Reconciliation adjusts the opening
+          balance and keeps all transactions.
+        </T>
+        <Toggle
+          title="Include in spendable funds"
+          value={editor.spendable}
+          set={(spendable) => edit({ ...editor, spendable })}
+        />
+        <Notice text={error} />
+        <Action title="Save account" press={commit} />
+      </Shell>
+    );
+  return (
+    <Shell setup title="Accounts">
+      <T c={gray}>Net worth across accounts</T>
+      <H size={39}>{money(major(accounts.net), true)}</H>
+      {accounts.values.map((w) => (
+        <Row
+          key={w.id}
+          title={w.name}
+          sub={w.kind + (w.spendable ? " · Spendable" : " · Excluded")}
+          value={money(major(w.value), true)}
+          icon={Wallet}
+          press={() =>
+            edit({ ...w, existing: true, value: String(major(w.value)) })
+          }
+        />
+      ))}
+      <Action
+        title="Add account"
+        icon={Plus}
+        press={() =>
+          edit({ name: "", value: "", kind: "Bank", spendable: true })
+        }
+      />
+      <Section title="Protected savings" />
+      <T c={gray}>
+        Enter only money held back inside spendable accounts. Leave out excluded
+        savings accounts. Update this amount when you move protected funds.
+      </T>
+      <Field
+        label="Amount held back"
+        icon={PiggyBank}
+        number
+        value={reserve}
+        set={protect}
+      />
+      <Notice text={error} />
+      <Action
+        title="Update savings"
+        light
+        press={() => {
+          if (!valid(reserve, true))
+            return warn("Use zero or a positive amount.");
+          save({ protectedMinor: cents(+reserve) });
+          warn("Saved on this device.");
+        }}
+      />
+    </Shell>
+  );
+}
+export function Forecast() {
+  const { db, today, money, go } = useApp(),
+    [amount, set] = useState("");
+  const f = forecast(db, today, valid(amount) ? +amount : 0);
+  return (
+    <Shell title="Payday forecast" setup>
+      {f ? (
+        <>
+          {db.showPenny !== false && (
+            <Penny
+              size={120}
+              still={db.still}
+              mood={f.free < 0 ? "concerned" : amount ? "curious" : "idle"}
+            />
+          )}
+          <Balance value={money(f.free, true)} negative={f.free < 0} />
+          <T style={{ textAlign: "center" }}>
+            {f.free < 0 ? "Shortfall" : "Available"} before {short(f.next.day)}{" "}
+            · {f.count} days
+          </T>
+          <Field
+            label="What if I spent…"
+            icon={Coins}
+            value={amount}
+            set={set}
+            number
+            placeholder="0.00"
+          />
+          <Notice
+            text={
+              amount && !valid(amount, true)
+                ? "Use a positive amount with up to two decimals."
+                : ""
+            }
+          />
+          <T c={gray}>
+            This won’t record a purchase.{" "}
+            {f.free < 0
+              ? "Review bills and available funds first."
+              : "That leaves " +
+                money(f.perDay, true) +
+                " per day, including today."}
+          </T>
+          <Section title="How it adds up" />
+          <Row
+            title="Spendable accounts"
+            value={money(f.balances)}
+            press={() => go("Wallets")}
+          />
+          <Row
+            title="Protected savings"
+            value={money(f.protected ? -f.protected : 0)}
+            press={() => go("Wallets")}
+          />
+          {valid(amount) && (
+            <Row title="Test purchase" value={money(-Number(amount))} />
+          )}
+          {f.bills.map((b) => (
+            <Row
+              key={b.id + b.date}
+              title={b.name}
+              sub={short(b.date)}
+              value={money(-b.price)}
+              press={() => go("Bills")}
+            />
+          ))}
+          <T c={gray}>Expected income and bills due on payday are excluded.</T>
+          <Action
+            title="Edit pay schedule"
+            press={() => go("Income", { edit: true })}
+          />
+        </>
+      ) : (
+        <Action
+          title="Confirm pay and balance"
+          press={() => go("Income", { edit: true })}
+        />
+      )}
+    </Shell>
+  );
+}
+export function Companion() {
+  const { db, today, go, money, demo, save } = useApp(),
+    f = forecast(db, today),
+    tip = guidance(db, today, f);
+  const [query, type] = useState(""),
+    [answer, set] = useState(""),
+    [busy, wait] = useState(false),
+    [consent, allow] = useState(false);
+  const l = ledger(db, today.slice(0, 7), today);
+  async function send() {
+    if (!query.trim() || !f) return;
+    const amount = query.match(/\d+(?:\.\d{1,2})?/);
+    const local = amount ? forecast(db, today, +amount[0]) : f;
+    const summary = {
+      available: local.free,
+      daily: local.perDay,
+      days: f.count,
+      protected: f.protected,
+      bills: f.due,
+      spent: l.spent,
+      budget: l.budget,
+      currency: db.currency,
+      country: db.country || "",
+      focus: db.focus || "",
+      personality: db.personality || "Warm",
+    };
+    const fallback = amount
+      ? `After ${money(+amount[0])}, you’d have ${money(local.free)} left, or ${money(local.perDay)} per day.`
+      : /sav/i.test(query)
+        ? `Your savings plan has ${money(l.available)} unassigned. Check your available cash before moving it.`
+        : tip.text;
+    if (!consent || demo) {
+      set(fallback);
+      return;
+    }
+    wait(true);
+    try {
+      const auth = JSON.parse(await session.get());
+      if (!auth) throw Error("Sign in to a configured server first.");
+      const result = await request(
+        auth.base,
+        "guidance",
+        { question: query, summary },
+        auth.token,
+      );
+      set(fallback + "\n\nOnline guidance · " + result.answer);
+    } catch (e) {
+      set(fallback + "\n\nOffline answer · " + e.message);
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <Shell setup title="Talk to Penny">
+      <Penny
+        mood={busy ? "thinking" : query ? "curious" : tip.mood}
+        size={156}
+        still={db.still}
+      />
+      <H size={24}>
+        {db.personality === "Direct"
+          ? "Today’s numbers"
+          : db.personality === "Playful"
+            ? "Let’s crunch some numbers"
+            : "Here with you, " + (db.nickname || db.name.split(" ")[0])}
+      </H>
+      <T size={18}>{voice(db, tip.text)}</T>
+      <Action
+        title={
+          {
+            Bills: "Review bills",
+            Move: "Adjust limits",
+            Activity: "See activity",
+            Goals: "See goals",
+            Income: "Set pay schedule",
+            Forecast: "Explore forecast",
+          }[tip.action]
+        }
+        press={() =>
+          go(tip.action, tip.action === "Income" ? { edit: true } : undefined)
+        }
+      />
+      {f && (
+        <>
+          <Section title="Ask Penny" />
+          <Field
+            label="Question"
+            icon={MessageCircle}
+            value={query}
+            set={type}
+            placeholder="Can I spend 100 today?"
+            maxLength={360}
+          />
+          <T size={14} c={gray}>
+            Offline, a number tests a purchase. Ask about savings or your
+            spending pace.
+          </T>
+          {!demo && (
+            <>
+              <Toggle
+                title="Use online guidance for this visit"
+                value={consent}
+                set={allow}
+              />
+              <T c={gray} size={14}>
+                If enabled, your question, country, priority, tone and budget
+                totals go to your server and its AI provider. Leave private
+                details out of your question. No transaction records or notes
+                are sent.
+              </T>
+            </>
+          )}
+          <Action
+            title={busy ? "Thinking…" : consent ? "Ask online" : "Ask offline"}
+            disabled={busy || !query.trim()}
+            press={send}
+          />
+          {!!answer && (
+            <View style={s.panel}>
+              <T accessibilityLiveRegion="polite">{answer}</T>
+            </View>
+          )}
+          <Link title="Try a purchase" press={() => go("Forecast")} />
+        </>
+      )}
+    </Shell>
+  );
+}
+export function ImportCSV() {
+  const { db, today, save, nav, go, money } = useApp();
+  const [csv, read] = useState(null),
+    [cols, map] = useState([]),
+    [error, warn] = useState(""),
+    [method, pick] = useState(db.accounts[0]),
+    [category, select] = useState(db.names[1]);
+  async function choose() {
+    try {
+      const r = await Picker.getDocumentAsync({
+        type: "*/*",
+        copyToCacheDirectory: true,
+      });
+      if (r.canceled) return;
+      const file = r.assets[0];
+      if (file.size > 2e6) throw Error("Choose a CSV under 2 MB.");
+      const text =
+        Platform.OS === "web"
+          ? await file.file.text()
+          : await new File(file.uri).text();
+      const data = Papa.parse(text, { header: true, skipEmptyLines: "greedy" });
+      const headers = data.meta.fields;
+      if (headers.length < 3 || data.errors.length || data.data.length > 5000)
+        throw Error(
+          "Use three or more columns, a header row and up to 5,000 entries.",
+        );
+      read(data);
+      map(
+        ["date", "name", "amount"].map(
+          (k, i) => headers.find((v) => v.toLowerCase() === k) || headers[i],
+        ),
+      );
+      warn("");
+    } catch (e) {
+      warn(e.message);
+    }
+  }
+  const result =
+    csv &&
+    preview(csv.data, cols, db, method, db.names.indexOf(category), today);
+  return (
+    <Shell setup title="Import CSV">
+      <T>
+        Use YYYY-MM-DD dates, negative expenses and positive income. Imported
+        rows change your account balance. Reconcile afterward if they’re already
+        reflected in it.
+      </T>
+      <Action title="Choose CSV" icon={Upload} press={choose} />
+      <Notice text={error} />
+      {csv && (
+        <>
+          {cols.map((v, i) => (
+            <Select
+              key={i}
+              label={["Date", "Name", "Signed amount"][i]}
+              items={csv.meta.fields}
+              value={v}
+              set={(n) => map(cols.map((c, j) => (j === i ? n : c)))}
+            />
+          ))}
+          <Select
+            label="Account"
+            items={db.accounts}
+            value={method}
+            set={pick}
+          />
+          <Select
+            label="Expense category"
+            items={db.names.slice(0, -1)}
+            value={category}
+            set={select}
+          />
+          <H size={20}>
+            {result.accepted.length} ready · {result.duplicates} duplicates ·{" "}
+            {result.invalid} invalid
+          </H>
+          {result.accepted.slice(0, 6).map((t) => (
+            <Row
+              key={t.id}
+              title={t.name}
+              sub={t.day}
+              value={money(t.cat < 0 ? t.amount : -t.amount)}
+            />
+          ))}
+          <Action
+            title="Import entries"
+            disabled={!result.accepted.length || new Set(cols).size !== 3}
+            press={() => {
+              save({ rows: [...result.accepted, ...db.rows] });
+              nav.goBack();
+            }}
+          />
+        </>
+      )}
+    </Shell>
+  );
+}

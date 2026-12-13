@@ -1,3 +1,6 @@
+import { Penny } from "./Penny";
+import { Balance, voice } from "./Tools";
+import { ChartNoAxesColumn, EyeOff } from "lucide-react-native";
 import { Sparkle } from "lucide-react-native";
 import React, { useState } from "react";
 import { View, TextInput, ScrollView, Keyboard } from "react-native";
@@ -32,7 +35,6 @@ import {
   Field,
   Action,
   Link,
-  Art,
   Shell,
   Section,
   Notice,
@@ -59,6 +61,10 @@ import {
 } from "./ui";
 import {
   valid,
+  overdue,
+  forecast,
+  guidance,
+  ledger,
   monthName,
   sum,
   round,
@@ -91,6 +97,7 @@ export function Spark() {
   return <Sparkle color={lime} fill={lime} size={28} strokeWidth={1} />;
 }
 export function Chart({ rows }) {
+  const [selected, inspect] = useState(null);
   const { L, m, money } = useApp(),
     data = weekly(rows, L.until),
     max = Math.max(...data.map((w) => w.total), 1);
@@ -99,9 +106,16 @@ export function Chart({ rows }) {
       <H size={20}>Weekly spending</H>
       <View style={s.split}>
         {data.map(({ start, end, total }) => (
-          <View
+          <Btn
+            label={"Days " + start + " to " + end + ", " + money(total)}
+            selected={selected === start}
+            onPress={() => inspect(start === selected ? null : start)}
             key={start}
-            style={[s.fill, s.center, { justifyContent: "flex-end", gap: 5 }]}
+            outer={s.fill}
+            style={[
+              s.center,
+              { minHeight: 144, justifyContent: "flex-end", gap: 5 },
+            ]}
           >
             <T size={14} b adjustsFontSizeToFit numberOfLines={1}>
               {money(total)}
@@ -111,15 +125,27 @@ export function Chart({ rows }) {
                 height: Math.max(2, (total / max) * 94),
                 width: "70%",
                 borderRadius: 7,
-                backgroundColor: lime,
+                backgroundColor: selected === start ? ink : lime,
               }}
             />
             <T c={gray} size={12}>
               {start}–{end}
             </T>
-          </View>
+          </Btn>
         ))}
       </View>
+      {selected != null &&
+        rows
+          .filter(
+            (t) =>
+              +t.day.slice(-2) >= selected && +t.day.slice(-2) < selected + 7,
+          )
+          .map((t) => (
+            <View key={t.id} style={s.split}>
+              <T style={s.fill}>{t.name}</T>
+              <T b>{money(t.amount)}</T>
+            </View>
+          ))}
       <T size={13} c={gray}>
         Through {short(stamp(m, L.until))}
       </T>
@@ -132,15 +158,22 @@ function Transaction({ t, recent = false }) {
     <Row
       icon={catIcon(t.cat, db.names.length)}
       box
-      title={recent ? db.names[t.cat] : t.name}
+      title={t.name}
       sub={
         recent
           ? t.day === today
             ? "Today"
             : short(t.day)
-          : db.names[t.cat] || "Income"
+          : t.to
+            ? "Transfer"
+            : t.refund
+              ? "Refund"
+              : db.names[t.cat] || "Income"
       }
-      value={(t.cat < 0 ? "+" : "−") + money(t.amount, true)}
+      value={
+        (t.to ? "↔ " : t.cat < 0 || t.refund ? "+" : "−") +
+        money(Math.abs(t.amount), true)
+      }
       accent={t.cat < 0 ? green : ink}
       arrow={false}
       press={() => go("Details", { id: t.id })}
@@ -176,62 +209,211 @@ function Remaining({ amount }) {
   );
 }
 export function Home() {
-  const { L, go, money } = useApp();
+  const { L, go, money, db, today, m, now, month, save } = useApp();
+  const f = forecast(db, today),
+    tip = guidance(db, today, f);
+  const [open, expand] = useState(false);
+  const hide = db.hidden;
+  const visible = (n) => (hide ? "••••" : money(n, true));
+  const label =
+    f?.free < 0 ? "Shortfall before payday" : "Available until payday";
+  const current = m === now;
+  const records = current ? L : ledger(db, now, today);
+  const navigate = (name) => {
+    month(now);
+    go(name);
+  };
   return (
     <Shell top tab={0}>
-      <View>
-        <View style={[s.split, { alignItems: "flex-start" }]}>
-          <Month />
-          <Art id="home" h={116} style={{ width: "52%" }} />
-        </View>
-        <View style={s.dark}>
-          <View style={s.split}>
-            <T c={white} size={20} b>
-              {L.remaining < 0
-                ? "Over budget"
-                : L.remaining === 0
-                  ? "Fully used"
-                  : "Left to spend"}
+      <View style={{ alignItems: "center", gap: 3 }}>
+        {db.showPenny !== false && (
+          <Penny
+            size={152}
+            mood={tip.mood}
+            still={db.still}
+            onPress={() => navigate("Companion")}
+          />
+        )}
+        {f ? (
+          <>
+            <Btn
+              label="Explain available balance"
+              outer={{ width: "100%" }}
+              onPress={() => expand(!open)}
+              style={{ alignItems: "center", gap: 2 }}
+            >
+              <View style={[s.row, { gap: 5 }]}>
+                <T size={15} c={gray}>
+                  {label}
+                </T>
+                <ChevronDown color={gray} size={16} />
+              </View>
+              <Balance value={visible(f.free)} negative={f.free < 0} />
+            </Btn>
+            <Btn
+              label="Payday forecast"
+              onPress={() => navigate("Forecast")}
+              style={[s.row, { minHeight: 44, gap: 7 }]}
+            >
+              <CalendarDays size={17} color={ink} />
+              <T b size={15} style={{ flexShrink: 1, textAlign: "center" }}>
+                {f.count} {f.count === 1 ? "day" : "days"} to{" "}
+                {short(f.next.day)} · {visible(f.perDay)}/day
+              </T>
+              <ChevronRight color={ink} size={16} />
+            </Btn>
+          </>
+        ) : (
+          <>
+            <H size={26}>Confirm your payday</H>
+            <T style={{ textAlign: "center", marginBottom: 12 }}>
+              I need a pay schedule and your current balance to calculate what’s
+              available.
             </T>
-            <Spark />
-          </View>
-          <H size={54} c={white} style={{ marginTop: -12 }}>
-            {money(Math.abs(L.remaining))}
-          </H>
-          <T c={white} size={18}>
-            {money(L.spent)} spent of {money(L.budget)}
+            <Action
+              title="Confirm details"
+              press={() => {
+                month(now);
+                go("Income", { edit: true });
+              }}
+            />
+          </>
+        )}
+      </View>
+      {open && f && !hide && (
+        <View style={s.panel}>
+          {[
+            ["Spendable balances", f.balances],
+            ["Unpaid before payday", -f.due],
+            ["Protected savings", -f.protected],
+            ["Available", f.free],
+          ].map(([title, v]) => (
+            <View style={s.split} key={title}>
+              <T>{title}</T>
+              <T b>{visible(v)}</T>
+            </View>
+          ))}
+          <T size={14} c={gray}>
+            I divide positive funds by {f.count} days, including today. Expected
+            pay stays out until you record it.
           </T>
-          <Progress n={L.spent} total={L.budget} />
+        </View>
+      )}
+      {f && !hide && !open && (
+        <Btn
+          label="Penny’s suggestion"
+          onPress={() => navigate("Companion")}
+          style={[
+            s.row,
+            {
+              backgroundColor: "#ffffff22",
+              borderRadius: 18,
+              paddingHorizontal: 14,
+              paddingVertical: 12,
+            },
+          ]}
+        >
+          <View style={s.fill}>
+            <T style={{ lineHeight: 23 }}>{voice(db, tip.text)}</T>
+          </View>
+          <ChevronRight size={19} color={ink} />
+        </Btn>
+      )}
+      <View style={[s.row, { gap: 8 }]}>
+        {[
+          ["Accounts", Wallet, "Wallets"],
+          ["Bills", CalendarDays, "Bills"],
+          ["Forecast", ChartNoAxesColumn, "Forecast"],
+        ].map(([title, Icon, page]) => (
           <Btn
-            onPress={() => go("Bills")}
+            key={page}
+            label={title}
+            outer={s.fill}
+            onPress={() => navigate(page)}
             style={[
-              s.split,
-              { paddingTop: 8, borderTopWidth: 1, borderColor: gray },
+              s.center,
+              {
+                backgroundColor: white,
+                borderRadius: 19,
+                gap: 6,
+                minHeight: 76,
+              },
             ]}
           >
-            <View style={s.fill}>
-              <T c={white} size={14}>
-                {money(L.due)} in unpaid bills
-              </T>
-              <T c={lime} b size={17}>
-                {money(round(L.remaining - L.due))} after bills
-              </T>
-            </View>
-            <ChevronRight color={white} size={19} />
+            <Icon size={22} color={ink} />
+            <T size={14} b>
+              {title}
+            </T>
           </Btn>
-        </View>
+        ))}
       </View>
-      <Action title="Add expense" icon={PlusCircle} press={() => go("Entry")} />
-      <View>
-        <Section title="Recent expenses" press={() => go("Activity")} />
-        <TxList recent rows={L.spentRows.slice(0, 4)} />
-      </View>
-      <Row
-        icon={CalendarDays}
-        title="Recurring bills"
-        value={money(L.due)}
-        press={() => go("Bills")}
-      />
+      {hide ? (
+        <Action title="Show balances" press={() => save({ hidden: false })} />
+      ) : (
+        <>
+          {f && (
+            <View style={{ gap: 1 }}>
+              <Btn
+                onPress={() => navigate("Wallets")}
+                style={[s.split, { paddingHorizontal: 5, minHeight: 46 }]}
+              >
+                <T c={gray} style={s.fill}>
+                  Spendable accounts
+                </T>
+                <T b>{money(f.balances, true)}</T>
+              </Btn>
+              {f.bills.length > 0 && (
+                <Btn
+                  onPress={() => navigate("Bills")}
+                  style={[s.split, { paddingHorizontal: 5, minHeight: 46 }]}
+                >
+                  <T c={gray} style={s.fill}>
+                    {f.bills.length} unpaid{" "}
+                    {f.bills.length === 1 ? "bill" : "bills"} before payday
+                  </T>
+                  <T b>{money(-f.due, true)}</T>
+                </Btn>
+              )}
+              {f.protected > 0 && (
+                <Btn
+                  onPress={() => navigate("Wallets")}
+                  style={[s.split, { paddingHorizontal: 5, minHeight: 46 }]}
+                >
+                  <T c={gray} style={s.fill}>
+                    Protected savings
+                  </T>
+                  <T b>{money(-f.protected, true)}</T>
+                </Btn>
+              )}
+            </View>
+          )}
+          <View>
+            <Section
+              title="Recent activity"
+              press={() => navigate("Activity")}
+            />
+            <TxList recent rows={records.rows.slice(0, 4)} />
+          </View>
+          <Row
+            title={monthName(now) + " spending"}
+            sub={money(records.spent) + " spent of " + money(records.budget)}
+            value={
+              money(Math.abs(records.remaining)) +
+              (records.remaining < 0 ? " over" : " left")
+            }
+            press={() => navigate("Budget")}
+          >
+            <View style={{ marginTop: 9 }}>
+              <Bar value={records.spent / records.budget} />
+            </View>
+          </Row>
+          <Row
+            title="Hide Home amounts"
+            icon={EyeOff}
+            press={() => save({ hidden: true })}
+          />
+        </>
+      )}
     </Shell>
   );
 }
@@ -278,7 +460,7 @@ function Categories() {
   );
 }
 export function Budget() {
-  const { go } = useApp();
+  const { go, L, money, db } = useApp();
   return (
     <Shell top tab={1}>
       <Month suffix=" Budget" />
@@ -286,7 +468,7 @@ export function Budget() {
         style={[
           s.split,
           {
-            paddingLeft: 20,
+            padding: 20,
             borderRadius: 20,
             backgroundColor: lime,
             overflow: "hidden",
@@ -294,9 +476,15 @@ export function Budget() {
         ]}
       >
         <H size={24} style={s.fill}>
-          Stay on track this month!
+          {money(L.remaining)} left of {money(L.budget)}
         </H>
-        <Art id="plan" h={105} style={{ width: 144 }} />
+        {db.showPenny !== false && (
+          <Penny
+            size={94}
+            mood={L.remaining < 0 ? "concerned" : "calm"}
+            still={db.still}
+          />
+        )}
       </View>
       <Categories />
       <Action
@@ -354,7 +542,7 @@ export function Category() {
               {money(L.used[i])} spent of {money(L.limits[i])}
             </T>
           </View>
-          {i === 1 ? <Art id="bag" h={85} style={{ width: 82 }} /> : <Spark />}
+          <Spark />
         </View>
         <Progress n={L.used[i]} total={L.limits[i]} />
       </View>
@@ -393,7 +581,7 @@ export function Move() {
       ),
     );
   function confirm() {
-    if (!valid(value) || to === from || next[from] < L.used[from])
+    if (!valid(value) || to === from || next[from] < Math.max(0, L.used[from]))
       return warn(
         "Choose two different categories and move only unspent money.",
       );
@@ -407,7 +595,6 @@ export function Move() {
       footer={<Action dark title="Confirm move" press={confirm} />}
     >
       <View>
-        <Art id="move" h={183} />
         <View style={s.panel}>
           <View style={[s.row, s.center]}>
             <H size={23}>Move</H>
@@ -471,14 +658,14 @@ export function Move() {
   );
 }
 export function Activity() {
-  const { p, L, db, today, choose, money } = useApp(),
+  const { p, L, db, today, choose, money, go } = useApp(),
     [type, filter] = useState(0),
     [q, search] = useState(""),
     [category, select] = useState(p.i ?? -1);
   const rows = L.rows.filter(
     (t) =>
       (category === -1 || category === t.cat) &&
-      (type === 0 || (type === 1 ? t.cat >= 0 : t.cat < 0)) &&
+      (type === 0 || (type === 1 ? t.cat >= 0 : t.cat === -1)) &&
       [t.name, t.note, db.names[t.cat]]
         .join(" ")
         .toLowerCase()
@@ -486,7 +673,10 @@ export function Activity() {
   );
   return (
     <Shell top tab={0}>
-      <H>Activity</H>
+      <View style={s.split}>
+        <H>Activity</H>
+        <Link title="Import CSV" press={() => go("ImportCSV")} />
+      </View>
       <Month />
       <View style={s.tile}>
         <Search color={gray} />
@@ -530,7 +720,11 @@ export function Activity() {
       {!rows.length && <T>No matching entries for this month.</T>}
       {[...new Set(rows.map((t) => t.day))].map((day) => {
         const dayRows = rows.filter((t) => t.day === day),
-          net = sum(dayRows.map((t) => (t.cat < 0 ? t.amount : -t.amount)));
+          net = sum(
+            dayRows.map((t) =>
+              t.to ? 0 : t.cat < 0 || t.refund ? t.amount : -t.amount,
+            ),
+          );
         return (
           <View key={day} style={{ backgroundColor: pale, borderRadius: 18 }}>
             <View style={[s.split, { padding: 12 }]}>
@@ -553,24 +747,36 @@ export function Activity() {
 export function Entry() {
   const { db, p, m, L, save, nav, choose, when, reset } = useApp(),
     item = db.rows.find((t) => t.id === p.id);
-  const [income, toggle] = useState(item?.cat === -1),
+  const [kind, toggle] = useState(
+      item?.to ? 2 : item?.refund ? 3 : item?.cat === -1 ? 1 : 0,
+    ),
+    [to, destination] = useState(item?.to || db.accounts[1]),
+    income = kind === 1,
+    transfer = kind === 2,
+    refund = kind === 3,
     [cat, select] = useState(item && item.cat >= 0 ? item.cat : 1),
     [name, merchant] = useState(item?.name || ""),
     [amount, set] = useState(item ? item.amount.toFixed(2) : ""),
     [day, date] = useState(item ? +item.day.slice(-2) : L.until),
-    [method, pay] = useState(item?.method || db.accounts[0]),
+    [method, pay] = useState(
+      db.accounts.includes(item?.method) ? item.method : db.accounts[0],
+    ),
     [note, write] = useState(item?.note || ""),
     [error, warn] = useState("");
   function submit() {
-    if (!name.trim() || !valid(amount))
+    if (transfer && (!to || to === method))
+      return warn("Choose two different accounts. Add accounts from Home.");
+    if ((!name.trim() && !transfer) || !valid(amount))
       return warn("Enter a name and an amount greater than zero.");
     const t = {
       ...item,
       id: item?.id || uid(),
       day: stamp(m, day),
       amount: +amount,
-      cat: income ? -1 : cat,
-      name: name.trim(),
+      cat: transfer ? -2 : income ? -1 : cat,
+      refund,
+      to: transfer ? to : undefined,
+      name: transfer ? "Transfer to " + to : name.trim(),
       method,
       note,
     };
@@ -578,20 +784,22 @@ export function Entry() {
     if (item) nav.goBack();
     else nav.replace("Details", { id: t.id });
   }
-  const what = income ? "income" : "expense";
+  const what = ["expense", "income", "transfer", "refund"][kind];
   return (
     <Shell
       title={(item ? "Edit " : "Add ") + what}
       setup
       footer={<Action title={"Save " + what} press={submit} />}
     >
-      <Art id="entry" h={118} />
+      {db.showPenny !== false && (
+        <Penny size={92} mood={amount ? "curious" : "idle"} still={db.still} />
+      )}
       {!item?.bill && (
         <Chips
           dark
-          items={["Expense", "Income"]}
-          index={+income}
-          change={(i) => toggle(!!i)}
+          items={["Spend", "Income", "Move", "Refund"]}
+          index={kind}
+          change={toggle}
         />
       )}
       <View style={[s.row, s.center, { gap: 3 }]}>
@@ -604,12 +812,12 @@ export function Entry() {
           style={[
             s.input,
             {
-              fontSize: 49,
+              fontSize: Math.min(46, 290 / Math.max(1, amount.length)),
               flex: 0,
-              minWidth: 106,
+              minWidth: 130,
               maxWidth: "75%",
               textAlign: "center",
-              width: Math.max(106, amount.length * 25),
+              width: Math.max(130, amount.length * 31),
             },
           ]}
           value={amount}
@@ -618,14 +826,27 @@ export function Entry() {
         />
       </View>
       <View style={{ gap: 7 }}>
-        <Field
-          label={income ? "Source" : "Merchant"}
-          icon={Store}
-          value={name}
-          set={merchant}
-          placeholder={income ? "Client payment" : "Fresh Market"}
-        />
-        {!income && (
+        {transfer ? (
+          <Field
+            label="To account"
+            icon={Wallet}
+            value={to || "Add another account"}
+            press={() =>
+              choose("To account", db.accounts, db.accounts.indexOf(to), (i) =>
+                destination(db.accounts[i]),
+              )
+            }
+          />
+        ) : (
+          <Field
+            label={income ? "Source" : "Merchant"}
+            icon={Store}
+            value={name}
+            set={merchant}
+            placeholder={income ? "Client payment" : "Fresh Market"}
+          />
+        )}
+        {!income && !transfer && (
           <Field
             label="Category"
             icon={Tag}
@@ -640,7 +861,7 @@ export function Entry() {
           press={() => when(monthName(m, true), day, date, L.until)}
         />
         <Field
-          label="Payment"
+          label={transfer ? "From account" : "Account"}
           icon={Banknote}
           value={method}
           press={() =>
@@ -673,15 +894,18 @@ export function Details() {
         <T>Entry no longer available.</T>
       </Shell>
     );
-  const kind = t.cat < 0 ? "income" : "expense",
-    auto = t.id === "salary",
+  const kind = t.to
+      ? "transfer"
+      : t.refund
+        ? "refund"
+        : t.cat < 0
+          ? "income"
+          : "expense",
+    auto = t.id.startsWith("salary-"),
     edit = () =>
       auto ? go("Income", { edit: true }) : go("Entry", { id: t.id });
   return (
-    <Shell
-      title={kind === "income" ? "Income details" : "Expense details"}
-      setup
-    >
+    <Shell title={kind[0].toUpperCase() + kind.slice(1) + " details"} setup>
       <View style={s.dark}>
         <View style={s.split}>
           <View style={s.fill}>
@@ -693,11 +917,7 @@ export function Details() {
               {money(t.amount, true)}
             </H>
           </View>
-          {t.cat === 1 ? (
-            <Art id="receipt" h={126} style={{ width: 100 }} />
-          ) : (
-            <Spark />
-          )}
+          <Spark />
         </View>
         <View
           style={{
@@ -721,7 +941,7 @@ export function Details() {
       </View>
       <View style={{ backgroundColor: white, borderRadius: 20 }}>
         {[
-          ["Category", Tag, db.names[t.cat] || "Income"],
+          ["Category", Tag, t.to ? "Transfer" : db.names[t.cat] || "Income"],
           ["Date", CalendarDays, short(t.day)],
           ["Payment", Banknote, t.method || "Unspecified"],
           ["Note", MessageSquareText, t.note || "None"],
@@ -756,6 +976,7 @@ export function Details() {
   );
 }
 export function Bills() {
+  const [account, payFrom] = useState(0);
   const { db, L, m, now, month, monthPicker, money, save, when, go } = useApp(),
     [draft, set] = useState(null),
     [error, warn] = useState("");
@@ -781,10 +1002,11 @@ export function Bills() {
           name: draft.name,
           id: uid(),
           bill: draft.id,
+          period: draft.period || m,
           amount: +draft.price,
           day: stamp(m, L.until),
           cat: 3,
-          method: db.accounts[0],
+          method: db.accounts[account],
         },
         ...db.rows,
       ],
@@ -795,7 +1017,6 @@ export function Bills() {
     <Shell top tab={1}>
       <View style={s.split}>
         <H style={s.fill}>Recurring bills</H>
-        <Art id="bill" h={93} style={{ width: "38%" }} />
       </View>
       <View style={s.panel}>
         <View style={s.split}>
@@ -820,7 +1041,28 @@ export function Bills() {
           marked={L.pending.map((b) => Math.min(days(m), b.day))}
         />
       </View>
+      {m === now &&
+        overdue(db, now + "-01").map((b) => (
+          <Row
+            key={b.id + b.period}
+            title={b.name}
+            sub={"Overdue · " + short(b.date) + " " + b.date.slice(0, 4)}
+            value={money(b.price)}
+            press={() => set({ ...b, price: String(b.price) })}
+          />
+        ))}
       <Section title={"Next bills · " + money(L.due)} />
+      <T c={gray}>
+        Annual estimate ·{" "}
+        {money(
+          sum(
+            db.bills
+              .filter((b) => b.start <= m && (!b.end || b.end > m))
+              .map((b) => b.price * 12),
+          ),
+        )}{" "}
+        at current rates
+      </T>
       {!L.pending.length && <T>No unpaid bills for this month.</T>}
       {L.pending.map((b) => (
         <Row
@@ -878,9 +1120,19 @@ export function Bills() {
             />
           </View>
           <Notice text={error} />
-          <Action title="Save bill" press={commit} />
+          {!draft.period && <Action title="Save bill" press={commit} />}
           {draft.id && (
             <>
+              <T b>Pay from</T>
+              {db.accounts.map((a, i) => (
+                <Row
+                  key={a}
+                  title={a}
+                  icon={account === i ? Check : Wallet}
+                  arrow={false}
+                  press={() => payFrom(i)}
+                />
+              ))}
               <Action
                 dark
                 title="Mark paid today"
@@ -889,17 +1141,19 @@ export function Bills() {
                 }
                 press={paid}
               />
-              <Link
-                title="Stop recurring from this month"
-                press={() => {
-                  save({
-                    bills: db.bills.map((b) =>
-                      b.id === draft.id ? { ...b, end: m } : b,
-                    ),
-                  });
-                  close();
-                }}
-              />
+              {!draft.period && (
+                <Link
+                  title="Stop recurring from this month"
+                  press={() => {
+                    save({
+                      bills: db.bills.map((b) =>
+                        b.id === draft.id ? { ...b, end: m } : b,
+                      ),
+                    });
+                    close();
+                  }}
+                />
+              )}
             </>
           )}
         </Sheet>

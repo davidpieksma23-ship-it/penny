@@ -2,11 +2,38 @@
   "expo": {
     "name": "Penny",
     "slug": "paytin",
-    "version": "1.1.0",
-    "userInterfaceStyle": "light",
-    "plugins": ["expo-font"],
-    "web": { "bundler": "metro" },
-    "android": { "package": "com.paytin.budget", "versionCode": 2 },
-    "ios": { "bundleIdentifier": "com.paytin.budget", "buildNumber": "2" }
+    "version": "2.0.0",
+    "userInterfaceStyle": "automatic",
+    "plugins": [
+      "expo-font",
+      "expo-secure-store",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Use Face ID to unlock your local Penny budget."
+        }
+      ],
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true
+        }
+      ],
+      "expo-notifications"
+    ],
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/penny.png"
+    },
+    "android": {
+      "package": "com.paytin.budget",
+      "versionCode": 3,
+      "allowBackup": false
+    },
+    "ios": {
+      "bundleIdentifier": "com.paytin.budget",
+      "buildNumber": "3"
+    },
+    "icon": "./assets/penny.png"
   }
 }

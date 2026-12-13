@@ -18,7 +18,7 @@ test("income, expenses, savings and outstanding bills agree across the December 
   const l = ledger(example(), m, today);
   assert.deepEqual(
     [
-      l.income,
+      l.expected,
       l.spent,
       l.budget,
       l.reserve,
@@ -81,4 +81,127 @@ test("amount precision, leap days and short months", () => {
   assert.equal(stamp("2026-02", 31), "2026-02-28");
   assert.equal(valid("20.432"), false);
   assert.equal(fmt(42, "USD", true), "$42.00");
+});
+
+import { forecast, paychecks, guidance } from "./data.js";
+test("pay dates clamp, roll across years and exclude future income", () => {
+  const db = { ...example(), payday: 31 };
+  assert.equal(forecast(db, today).next.day, "2026-12-31");
+  assert.equal(ledger(db, m, today).income, 0);
+  assert.equal(forecast(db, "2026-12-31").next.day, "2027-01-31");
+  assert.equal(forecast(db, "2028-02-02").next.day, "2028-02-29");
+  db.frequency = "Twice a month";
+  db.payday = 1;
+  db.secondDay = 15;
+  assert.equal(ledger(db, m, today).income, 0);
+  assert.equal(forecast(db, today).count, 2);
+  assert.equal(forecast(db, today).due, 0);
+  assert.equal(forecast(db, today).free, 920);
+});
+test("weekly and fortnightly schedules keep their anchor and cent totals", () => {
+  const db = { ...example(), anchor: "2026-12-01", frequency: "Weekly" };
+  db.base = [101.17, 0, 0, 0, 0, 0];
+  assert.equal(paychecks(db, m).length, 5);
+  assert.equal(sum(paychecks(db, m).map((t) => t.amount)), 101.17);
+  assert.equal(forecast(db, "2026-12-29").next.day, "2027-01-05");
+  db.frequency = "Every two weeks";
+  assert.equal(forecast(db, "2026-12-29").count, 14);
+  assert.equal(forecast(db, "2026-12-29").next.day, "2027-01-12");
+});
+test("payday guidance reserves bills and savings without writing hypothetical purchases", () => {
+  const db = example(),
+    f = forecast(db, today);
+  assert.deepEqual([f.count, f.due, f.free, f.perDay], [19, 250, 670, 35.26]);
+  assert.equal(forecast(db, today, 30, 300).free, -580);
+  assert.equal(guidance(db, today).action, "Bills");
+  db.payday = 17;
+  const after = forecast(db, "2026-12-18");
+  assert.equal(after.due, 310);
+  assert.equal(after.free, 610);
+  assert.equal(guidance(db, today, forecast(db, today, 900)).mood, "concerned");
+  assert.equal(ledger(db, m, today).remaining, 920);
+});
+import { balance, encode, decode, totals, reconcile } from "./wallet.js";
+test("cash, transfers, refunds and protected money reconcile in cents", () => {
+  const db = example();
+  assert.equal(totals(db).spendable, 152000);
+  db.rows.push({
+    day: today,
+    cat: -2,
+    method: "Cash",
+    to: "Debit card",
+    amount: 11.11,
+  });
+  assert.equal(balance(db, "Cash"), 10889);
+  assert.equal(forecast(db, today).free, 670);
+  assert.equal(ledger(db, m, today).income, 0);
+  db.rows.push({
+    day: today,
+    cat: 1,
+    method: "Cash",
+    amount: 10,
+    refund: true,
+  });
+  assert.equal(ledger(db, m, today).spent, 1670);
+  db.rows.push({ day: today, cat: 3, method: "Cash", amount: 60, bill: "b0" });
+  assert.equal(forecast(db, today).free, 680);
+  db.wallets = reconcile(db, "Cash", -20);
+  assert.equal(balance(db, "Cash"), -2000);
+  assert.deepEqual(decode(encode(db)), db);
+  assert.equal(forecast({ ...db, confirmed: false }, today), null);
+});
+
+import { payoff } from "./debt.ts";
+import { preview } from "./imports.js";
+test("payoff applies minimums, interest and carries extra payments", () => {
+  const debts = [
+    { name: "Card", balance: 10000, minimum: 500, apr: 24 },
+    { name: "Loan", balance: 1000, minimum: 100, apr: 5 },
+  ];
+  const snow = payoff(debts, 500, "Snowball"),
+    high = payoff(debts, 500, "Avalanche");
+  assert.equal(snow.first, "Loan");
+  assert.equal(high.first, "Card");
+  assert.ok(high.interest < snow.interest);
+  assert.equal(payoff([{ ...debts[0], apr: 0 }], 500, "Snowball").months, 10);
+  assert.equal(payoff([{ ...debts[0], minimum: 1 }], 0, "Snowball"), null);
+});
+test("CSV mapping excludes invalid, future and repeated rows", () => {
+  const item = { day: today, store: "Fresh Market", cost: "-42" };
+  const r = preview(
+    [
+      item,
+      { ...item, store: "Test" },
+      { ...item, store: "Test" },
+      { ...item, day: "2026-02-30" },
+      { ...item, day: "2027-01-01" },
+      { ...item, cost: "10" },
+    ],
+    ["day", "store", "cost"],
+    example(),
+    "Cash",
+    1,
+    today,
+  );
+  assert.deepEqual(
+    [r.invalid, r.duplicates, r.accepted.map((t) => t.cat)],
+    [2, 2, [1, -1]],
+  );
+});
+test("unpaid commitments carry across month-end and settle only for the selected period", () => {
+  const db = { ...example(), confirmedFrom: m };
+  const jan = "2027-01-01";
+  assert.equal(forecast(db, jan).due, 500);
+  db.rows.push({
+    id: "late",
+    bill: "b0",
+    period: m,
+    day: jan,
+    cat: 3,
+    amount: 60,
+    method: "Cash",
+  });
+  assert.equal(forecast(db, jan).due, 440);
+  assert.equal(ledger(db, "2027-01", jan).due, 250);
+  assert.equal(ledger(db, m, jan).due, 190);
 });

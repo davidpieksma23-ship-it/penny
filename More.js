@@ -1,3 +1,5 @@
+import Papa from "papaparse";
+import { Penny } from "./Penny";
 import React, { useState } from "react";
 import { View, Switch, Platform, TextInput } from "react-native";
 import { File, Paths } from "expo-file-system";
@@ -34,7 +36,6 @@ import {
   Field,
   Action,
   Link,
-  Art,
   Shell,
   Section,
   Notice,
@@ -134,12 +135,17 @@ export function Goals() {
     <Shell top tab={3}>
       <View>
         <H>Savings goals</H>
-        <Art id="goals" h={145} />
-        <Summary
-          title="Total saved"
-          amount={sum(db.goals.map(saved))}
-          target={sum(db.goals.map((g) => g.target))}
-        />
+        <View style={{ height: 16 }} />
+        {!db.goals.length && db.showPenny !== false && (
+          <Penny size={180} mood="encouraging" still={db.still} />
+        )}
+        {!!db.goals.length && (
+          <Summary
+            title="Total saved"
+            amount={sum(db.goals.map(saved))}
+            target={sum(db.goals.map((g) => g.target))}
+          />
+        )}
       </View>
       {db.goals.map((g) => (
         <Row
@@ -159,6 +165,7 @@ export function Goals() {
       {!db.goals.length && (
         <T>Set a target and decide how much to save each month.</T>
       )}
+      <Row title="Debt planner" icon={Wallet} press={() => go("Debts")} />
       <Action title="New goal" icon={PlusCircle} press={() => go("GoalForm")} />
     </Shell>
   );
@@ -190,7 +197,7 @@ export function GoalForm() {
     <Shell brand setup footer={<Action title="Create goal" press={submit} />}>
       <H>Create goal</H>
       <T>Set a savings goal and plan how to reach it.</T>
-      <Art id="laptop" h={168} />
+
       <Field
         label="Goal name"
         icon={Laptop}
@@ -245,6 +252,9 @@ export function Goal() {
           ? "Your safety net for unexpected expenses."
           : "Target date · " + monthName(g.deadline, true)}
       </T>
+      {left <= 0 && db.showPenny !== false && (
+        <Penny mood="happy" size={155} still={db.still} />
+      )}
       <Summary amount={saved(g)} target={g.target} />
       <View style={s.row}>
         <Icon size={45} color={ink} />
@@ -321,7 +331,10 @@ export function Deposit() {
     >
       <H>Add savings</H>
       <T>Contribute to your {g.name}.</T>
-      <Art id="save" h={136} />
+      <T c={gray}>
+        Contributions track progress. Update protected savings in Accounts if
+        the money is still held in spendable funds.
+      </T>
       <Field
         label="Amount"
         icon={Coins}
@@ -371,7 +384,7 @@ export function Insights() {
   return (
     <Shell top tab={4}>
       <View>
-        <Jump title="Insights" art="insights">
+        <Jump title="Insights">
           <Month />
         </Jump>
         <View style={[s.dark, s.split]}>
@@ -385,6 +398,17 @@ export function Insights() {
         </View>
       </View>
       <Chart rows={L.spentRows} />
+      <Row
+        title="Income received"
+        sub={"Expected pay · " + money(L.expected)}
+        value={money(L.income)}
+        icon={Banknote}
+      />
+      <Row
+        title="Payday forecast"
+        icon={CalendarDays}
+        press={() => go("Forecast")}
+      />
       <View>
         <Section title="Top categories" press={() => go("Budget")} />
         {L.used
@@ -459,7 +483,7 @@ export function Report() {
   }
   return (
     <Shell top tab={4}>
-      <Jump title="Monthly report" art="report">
+      <Jump title="Monthly report">
         <Month />
       </Jump>
       <T c={gray}>
@@ -526,7 +550,7 @@ export function Notifications() {
   }, []);
   return (
     <Shell title="Penny" brand>
-      <Jump title="Notifications" art="alerts" />
+      <Jump title="Notifications" />
       {db.alerts[0] && (
         <Row
           box
@@ -580,6 +604,7 @@ export function Notifications() {
 export function Settings() {
   const { db, p, save, go, choose, reset, demo, begin } = useApp(),
     [section, open] = useState(p.section || ""),
+    [nickname, call] = useState(db.nickname || ""),
     [name, setName] = useState(db.name),
     [email, setEmail] = useState(db.email),
     [items, set] = useState([]),
@@ -604,11 +629,50 @@ export function Settings() {
       warn("Data export could not start.");
     }
   }
+  async function transactions() {
+    const data = db.rows.map((t) => [
+      t.day,
+      t.name,
+      t.amount * (t.cat === -1 || t.refund ? 1 : -1),
+      t.to ? "Transfer" : t.refund ? "Refund" : db.names[t.cat] || "Income",
+      t.method,
+      t.to || "",
+      t.note || "",
+    ]);
+    try {
+      await exportText(
+        "Penny-transactions.csv",
+        Papa.unparse(
+          [
+            [
+              "Date",
+              "Name",
+              "Amount",
+              "Category",
+              "Account",
+              "Destination",
+              "Note",
+            ],
+            ...data,
+          ],
+          { escapeFormulae: true },
+        ),
+        "text/csv",
+      );
+      close();
+    } catch {
+      warn("Could not export transactions.");
+    }
+  }
   function submit() {
     if (section === "Profile") {
       if (!name.trim() || (email && !/^\S+@\S+\.\S+$/.test(email)))
         return warn("Enter your name and a valid email or leave email blank.");
-      save({ name: name.trim(), email: email.trim() });
+      save({
+        name: name.trim(),
+        email: email.trim(),
+        nickname: nickname.trim(),
+      });
     } else {
       const list = items.map((t) => t.trim());
       if (
@@ -627,6 +691,19 @@ export function Settings() {
   return (
     <Shell brand>
       <H>Settings</H>
+      <Row
+        title="Appearance & Penny"
+        icon={User}
+        press={() => go("Preferences")}
+      />
+      {!demo && (
+        <Row
+          title="Account & sync"
+          icon={ShieldCheck}
+          press={() => go("Auth")}
+        />
+      )}
+      <Row title="Import CSV" icon={Upload} press={() => go("ImportCSV")} />
       <Btn label="Profile" style={s.tile} onPress={() => open("Profile")}>
         <Avatar size={68} />
         <View style={s.fill}>
@@ -639,7 +716,7 @@ export function Settings() {
         <Row
           icon={CalendarDays}
           title="Budget cycle"
-          value="Monthly"
+          value={db.frequency}
           press={() => go("Income", { edit: true })}
         />
         <Row
@@ -662,11 +739,15 @@ export function Settings() {
           title="Categories"
           press={() => edit("Categories")}
         />
-        <Row icon={Wallet} title="Accounts" press={() => edit("Accounts")} />
+        <Row icon={Wallet} title="Accounts" press={() => go("Wallets")} />
         <Row icon={Bell} title="Reminders" press={() => open("Reminders")} />
       </View>
       <View style={{ backgroundColor: white, borderRadius: 20 }}>
-        <Row icon={ShieldCheck} title="Privacy" press={() => open("Privacy")} />
+        <Row
+          icon={ShieldCheck}
+          title="Privacy"
+          press={() => (demo ? open("Privacy") : go("Security"))}
+        />
         <Row
           icon={Download}
           title="Export data"
@@ -685,6 +766,7 @@ export function Settings() {
         <Sheet title={section} close={close}>
           {section === "Profile" && (
             <>
+              <Field label="Call me" value={nickname} set={call} icon={User} />
               <Field label="Name" value={name} set={setName} icon={User} />
               <Field
                 label="Email"
@@ -719,12 +801,7 @@ export function Settings() {
             </>
           )}
           {section === "Privacy" && (
-            <T>
-              Use sample data only. Personal entries stay on this device in
-              unencrypted storage. Anyone with device access can open the
-              budget. Sign-in is a visual preview. Passwords aren’t stored. Demo
-              changes disappear when you restart the demo.
-            </T>
+            <T>Demo changes are temporary and never sync.</T>
           )}
           {section === "Export data" && (
             <>
@@ -733,6 +810,11 @@ export function Settings() {
                 file. Keep the file private.
               </T>
               <Action title="Export JSON" press={download} />
+              <Action
+                light
+                title="Export transactions CSV"
+                press={transactions}
+              />
             </>
           )}
           {["Categories", "Accounts"].includes(section) &&

@@ -1,3 +1,4 @@
+import { Sun } from "lucide-react-native";
 import { Penny } from "./Penny";
 import { Balance, voice } from "./Tools";
 import { ChartNoAxesColumn, EyeOff } from "lucide-react-native";
@@ -209,7 +210,7 @@ function Remaining({ amount }) {
   );
 }
 export function Home() {
-  const { L, go, money, db, today, m, now, month, save } = useApp();
+  const { L, go, money, db, today, m, now, month, save, hour } = useApp();
   const f = forecast(db, today),
     tip = guidance(db, today, f);
   const [open, expand] = useState(false);
@@ -228,8 +229,14 @@ export function Home() {
       <View style={{ alignItems: "center", gap: 3 }}>
         {db.showPenny !== false && (
           <Penny
+            look={db.look}
+            onLongPress={() => navigate("Studio")}
             size={152}
-            mood={tip.mood}
+            mood={
+              (hour < 6 || hour >= 22) && tip.mood !== "concerned"
+                ? "resting"
+                : tip.mood
+            }
             still={db.still}
             onPress={() => navigate("Companion")}
           />
@@ -319,6 +326,10 @@ export function Home() {
           <ChevronRight size={19} color={ink} />
         </Btn>
       )}
+      <View style={s.split}>
+        <Link title="Penny’s world" press={() => navigate("Studio")} />
+        <Link title="Time machine" press={() => navigate("Timeline")} />
+      </View>
       <View style={[s.row, { gap: 8 }]}>
         {[
           ["Accounts", Wallet, "Wallets"],
@@ -387,6 +398,11 @@ export function Home() {
               )}
             </View>
           )}
+          <Row
+            title="Daily briefing"
+            icon={Sun}
+            press={() => navigate("Briefing")}
+          />
           <View>
             <Section
               title="Recent activity"
@@ -748,15 +764,15 @@ export function Entry() {
   const { db, p, m, L, save, nav, choose, when, reset } = useApp(),
     item = db.rows.find((t) => t.id === p.id);
   const [kind, toggle] = useState(
-      item?.to ? 2 : item?.refund ? 3 : item?.cat === -1 ? 1 : 0,
+      item?.to ? 2 : item?.refund ? 3 : item?.cat === -1 || p.income ? 1 : 0,
     ),
     [to, destination] = useState(item?.to || db.accounts[1]),
     income = kind === 1,
     transfer = kind === 2,
     refund = kind === 3,
     [cat, select] = useState(item && item.cat >= 0 ? item.cat : 1),
-    [name, merchant] = useState(item?.name || ""),
-    [amount, set] = useState(item ? item.amount.toFixed(2) : ""),
+    [name, merchant] = useState(item?.name || p.name || ""),
+    [amount, set] = useState(item ? item.amount.toFixed(2) : p.amount || ""),
     [day, date] = useState(item ? +item.day.slice(-2) : L.until),
     [method, pay] = useState(
       db.accounts.includes(item?.method) ? item.method : db.accounts[0],
@@ -792,7 +808,12 @@ export function Entry() {
       footer={<Action title={"Save " + what} press={submit} />}
     >
       {db.showPenny !== false && (
-        <Penny size={92} mood={amount ? "curious" : "idle"} still={db.still} />
+        <Penny
+          look={db.look}
+          size={92}
+          mood={amount ? "curious" : "idle"}
+          still={db.still}
+        />
       )}
       {!item?.bill && (
         <Chips

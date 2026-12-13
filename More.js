@@ -171,9 +171,9 @@ export function Goals() {
   );
 }
 export function GoalForm() {
-  const { db, save, now, nav, choose, money } = useApp(),
-    [name, setName] = useState(""),
-    [amount, setAmount] = useState(""),
+  const { db, save, now, nav, choose, money, p } = useApp(),
+    [name, setName] = useState(p.name || ""),
+    [amount, setAmount] = useState(p.amount || ""),
     [months, change] = useState(6),
     [error, warn] = useState("");
   const deadline = shift(now, months),
@@ -398,6 +398,11 @@ export function Insights() {
         </View>
       </View>
       <Chart rows={L.spentRows} />
+      <Row
+        title="Penny Wrapped"
+        icon={CalendarDays}
+        press={() => go("Wrapped")}
+      />
       <Row
         title="Income received"
         sub={"Expected pay · " + money(L.expected)}
@@ -691,6 +696,7 @@ export function Settings() {
   return (
     <Shell brand>
       <H>Settings</H>
+      <Row title="Penny’s world" icon={Target} press={() => go("Studio")} />
       <Row
         title="Appearance & Penny"
         icon={User}

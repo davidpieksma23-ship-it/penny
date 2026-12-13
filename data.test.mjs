@@ -205,3 +205,27 @@ test("unpaid commitments carry across month-end and settle only for the selected
   assert.equal(ledger(db, "2027-01", jan).due, 250);
   assert.equal(ledger(db, m, jan).due, 190);
 });
+import { outlook, recap, later, parseEntry } from "./projections.js";
+test("timeline deducts bills once, rolls pay forward and preserves ledger", () => {
+  const db = example(),
+    before = JSON.stringify(db);
+  const r = outlook(db, today, 365, 10, 50, -200);
+  assert.equal(r[18].baseline, 480);
+  assert.equal(r[19].scenario, 3420);
+  assert.equal(r[0].scenario, 860);
+  assert.equal(JSON.stringify(db), before);
+  assert.equal(later("2028-02-28", 1), "2028-02-29");
+});
+test("wrapped separates refunds, transfers, income and deposits", () => {
+  const db = example();
+  db.rows.push(
+    { day: today, to: "Cash", amount: 11, cat: -2 },
+    { day: today, name: "Refund", amount: 1, cat: 1, refund: true },
+    { day: today, amount: 18, cat: -1 },
+  );
+  const r = recap(db, m + "-01", today);
+  assert.deepEqual([r.count, r.spent, r.income, r.saved], [13, 1679, 18, 0]);
+  assert.equal(parseEntry("received 40 from Maya").income, true);
+  assert.equal(parseEntry("Spent 25 on lunch").name, "lunch");
+  assert.equal(parseEntry("spent 0 on tea"), null);
+});

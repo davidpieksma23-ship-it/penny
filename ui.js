@@ -716,7 +716,8 @@ export function Shell({
   right,
   noBack = false,
 }) {
-  const { go, reset, db, undo, restore, clearUndo, nav, dark, demo } = useApp(),
+  const { go, reset, db, undo, restore, clearUndo, nav, dark, demo, hour } =
+      useApp(),
     reduced = useMotionOff();
   const offset = useSharedValue(0),
     handle = useAnimatedScrollHandler((e) => {
@@ -739,7 +740,12 @@ export function Shell({
       <Avatar />
       <View style={{ flexShrink: 1 }}>
         <T b size={17} numberOfLines={1}>
-          Hi, {db.nickname || db.name.split(" ")[0]}
+          {hour < 12
+            ? "Good morning"
+            : hour < 17
+              ? "Good afternoon"
+              : "Good evening"}
+          , {db.nickname || db.name.split(" ")[0]}
         </T>
         <T size={13} c={gray}>
           {demo ? "Demo budget" : "My budget"}
@@ -756,7 +762,7 @@ export function Shell({
     />
   );
   return (
-    <Atmosphere dark={dark}>
+    <Atmosphere dark={dark} hour={hour} sky={db.sky} night={db.night}>
       <SafeAreaView style={s.fill} edges={["left", "right", "top"]}>
         <KeyboardAvoidingView
           style={s.main}

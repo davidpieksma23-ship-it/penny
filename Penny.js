@@ -1,3 +1,4 @@
+import { skies } from "./skies";
 import React, { useId, useState, useEffect } from "react";
 import { View, Pressable, StyleSheet } from "react-native";
 import Animated, { useReducedMotion } from "react-native-reanimated";
@@ -14,15 +15,30 @@ import Svg, {
 } from "react-native-svg";
 import { LinearGradient as Sky } from "expo-linear-gradient";
 
-export function Atmosphere({ dark, children, full = false }) {
+export function Atmosphere({
+  dark,
+  children,
+  full = false,
+  sky,
+  night,
+  hour = 12,
+}) {
   return (
     <Sky
       colors={
-        dark
-          ? ["#242843", "#373047", "#201f30", "#191925"]
-          : full
-            ? ["#c4d9fa", "#e2dffa", "#ffe2d3", "#fff8ea"]
-            : ["#d0dffa", "#eee6f6", "#fff0e2", "#faf8f7"]
+        dark && night === "Aurora"
+          ? ["#163843", "#283b54", "#292741", "#191925"]
+          : !dark && skies[sky]
+            ? skies[sky]
+            : !dark && !full && (hour < 6 || hour >= 20)
+              ? ["#c4c6ed", "#e3dcf6", "#eee7fc", "#faf8f7"]
+              : !dark && !full && hour >= 17
+                ? skies["Golden Hour"]
+                : dark
+                  ? ["#242843", "#373047", "#201f30", "#191925"]
+                  : full
+                    ? ["#c4d9fa", "#e2dffa", "#ffe2d3", "#fff8ea"]
+                    : ["#d0dffa", "#eee6f6", "#fff0e2", "#faf8f7"]
       }
       locations={full ? [0, 0.4, 0.73, 1] : [0, 0.24, 0.49, 0.82]}
       style={{ flex: 1 }}
@@ -44,7 +60,14 @@ const bounce = {
   "45%": { transform: [{ translateY: -12 }, { rotate: "-7deg" }] },
 };
 const star = "M0 -13 Q1 -2 10 0 Q1 2 0 13 Q-1 2 -10 0 Q-1 -2 0 -13";
-export function Penny({ size = 148, mood = "idle", onPress, still = false }) {
+export function Penny({
+  size = 148,
+  mood = "idle",
+  onPress,
+  still = false,
+  look,
+  onLongPress,
+}) {
   const id = "p" + useId().replace(/[^a-zA-Z0-9]/g, "");
   const paint = (n) => "url(#" + id + n + ")";
   const focused = useIsFocused(),
@@ -73,6 +96,7 @@ export function Penny({ size = 148, mood = "idle", onPress, still = false }) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={onPress ? "Talk to Penny" : "Say hello to Penny"}
+      onLongPress={onLongPress}
       onPress={onPress || (() => set(true))}
       style={{ width: size, height: size, alignSelf: "center" }}
     >
@@ -235,6 +259,30 @@ export function Penny({ size = 148, mood = "idle", onPress, still = false }) {
                 fill="#75689d"
               />
             ))}
+          {look === "Glasses" && (
+            <G stroke="#463955" fill="none" strokeWidth="3">
+              <Circle cx="98" cy="120" r="19" />
+              <Circle cx="162" cy="120" r="19" />
+              <Path d="M117 118Q130 111 143 118" />
+            </G>
+          )}
+          {look === "Crown" && (
+            <Path
+              d="M107 65L99 31L118 46L130 22L142 46L162 31L153 65Z"
+              fill={paint("gold")}
+              stroke="#fff5c3"
+              strokeWidth="2"
+            />
+          )}
+          {look === "Bow" && (
+            <G transform="translate(170 67) rotate(20)">
+              <Path
+                d="M0 0Q-37 -36 -23 12Q-20 22 0 4Q38 31 24 -12Q21 -20 0 0"
+                fill="#ed7290"
+              />
+              <Circle r="8" fill="#ffa9b9" />
+            </G>
+          )}
         </Svg>
         <Animated.View
           style={[
@@ -293,5 +341,91 @@ export function Penny({ size = 148, mood = "idle", onPress, still = false }) {
         </Animated.View>
       </Animated.View>
     </Pressable>
+  );
+}
+
+export function Habitat({ db, dark, hour, children }) {
+  const beach = db.habitat === "Coast",
+    mountains = db.habitat === "Alpine",
+    night = dark || hour >= 20 || hour < 6;
+  const count = Math.min(8, db.journal?.length || 0);
+  const id = "h" + useId().replace(/[^a-z0-9]/gi, "");
+  return (
+    <View
+      style={{
+        width: "100%",
+        alignItems: "center",
+        overflow: "hidden",
+        borderRadius: 26,
+      }}
+    >
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <Svg
+          width="100%"
+          height="100%"
+          viewBox="0 0 360 160"
+          preserveAspectRatio="xMidYMax slice"
+        >
+          <Defs>
+            <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+              <Stop stopColor={night ? "#484578" : "#abcef5"} />
+              <Stop offset="1" stopColor={night ? "#b695c4" : "#fff1dc"} />
+            </LinearGradient>
+          </Defs>
+          <Path fill={"url(#" + id + ")"} d="M0 0H360V160H0Z" />
+          {night ? (
+            <Path fill="#ffefcc" d="M300 18a21 21 0 1 0 20 31q-29 5-20-31" />
+          ) : (
+            <Circle cx="299" cy="47" r="22" fill="#fff1c6" />
+          )}
+          <Path
+            d="M0 60Q28 34 46 52Q55 12 82 46Q103 38 118 60Z"
+            fill="#fff"
+            opacity=".44"
+          />
+          {night &&
+            [32, 125, 202, 243, 336, 78, 263].map((x, i) => (
+              <Path
+                key={x}
+                d={star}
+                fill="#fff"
+                transform={`translate(${x} ${14 + ((i * 13) % 67)}) scale(.34)`}
+              />
+            ))}
+          <Path
+            fill={night ? "#666396" : "#95b9ce"}
+            d={
+              mountains
+                ? "M0 100L72 22L176 124L260 48L360 124V160H0Z"
+                : beach
+                  ? "M0 98H360V160H0Z"
+                  : "M0 82Q78 63 180 117Q321 51 360 89V160H0Z"
+            }
+          />
+          {mountains && (
+            <Path d="M44 52L72 22L109 58L82 49L68 60L60 46Z" fill="white" />
+          )}
+          <Path
+            fill={beach ? "#ffdbb2" : night ? "#42486d" : "#88b6aa"}
+            d="M0 117Q61 95 182 136Q315 90 360 111V160H0Z"
+          />
+          <Path
+            fill={beach ? "#fff0ce" : night ? "#36395f" : "#aed6be"}
+            d="M0 142Q159 115 360 146V160H0Z"
+          />
+          {Array.from({ length: count }, (_, i) => (
+            <G
+              key={i}
+              transform={`translate(${i % 2 === 0 ? 47 + i * 10 : 321 - i * 10} ${142 - i * 2})`}
+            >
+              <Path d="M0 8V-8" stroke="#508b79" strokeWidth="3" />
+              <Circle cy="-9" r="6" fill={i % 2 ? "#ffe2e8" : "white"} />
+              <Circle cy="-9" r="2.6" fill="#ffb354" />
+            </G>
+          ))}
+        </Svg>
+      </View>
+      {children}
+    </View>
   );
 }

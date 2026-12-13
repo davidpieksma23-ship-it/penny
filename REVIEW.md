@@ -36,3 +36,9 @@ Design and interaction notes for this milestone. Browser checks cover responsive
 | Notifications | Kept in-app preferences separate from optional native reminders. |
 | Settings | Added routes for sync, account balances, imports and privacy. |
 | Preferences | Supported system, light and dark appearance, motion, haptics, Home privacy and companion visibility. |
+| Penny’s world | Grouped tools below the scene and explained how check-ins grow the garden. |
+| Customise Penny | Paired accessory choices with a live preview. |
+| Daily briefing | Put the spending comparison beside the period it covers. |
+| Financial time machine | Separated hypothetical purchases from posted transactions and exposed forecast assumptions. |
+| Wish list | Showed the remaining balance before converting a wish into a goal. |
+| Penny Wrapped | Added an amount-free sharing option for privacy. |

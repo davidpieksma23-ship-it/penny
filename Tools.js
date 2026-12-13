@@ -377,10 +377,20 @@ export function Companion() {
     f = forecast(db, today),
     tip = guidance(db, today, f);
   const [query, type] = useState(""),
-    [answer, set] = useState(""),
+    [answer, setAnswer] = useState(""),
     [busy, wait] = useState(false),
     [consent, allow] = useState(false);
   const l = ledger(db, today.slice(0, 7), today);
+  function set(text) {
+    setAnswer(text);
+    if (db.memory)
+      save({
+        conversations: [
+          { question: query, answer: text, date: today },
+          ...(db.conversations || []),
+        ].slice(0, 20),
+      });
+  }
   async function send() {
     if (!query.trim() || !f) return;
     const amount = query.match(/\d+(?:\.\d{1,2})?/);
@@ -425,8 +435,9 @@ export function Companion() {
     }
   }
   return (
-    <Shell setup title="Talk to Penny">
+    <Shell setup title={"Talk to " + (db.buddy || "Penny")}>
       <Penny
+        look={db.look}
         mood={busy ? "thinking" : query ? "curious" : tip.mood}
         size={156}
         still={db.still}
@@ -457,6 +468,19 @@ export function Companion() {
       {f && (
         <>
           <Section title="Ask Penny" />
+          <Chips
+            items={["Savings", "Pace", "Purchase"]}
+            index={-1}
+            change={(i) =>
+              type(
+                [
+                  "How can I save more?",
+                  "How is my spending pace?",
+                  "Can I spend 100 today?",
+                ][i],
+              )
+            }
+          />
           <Field
             label="Question"
             icon={MessageCircle}
@@ -493,6 +517,28 @@ export function Companion() {
             <View style={s.panel}>
               <T accessibilityLiveRegion="polite">{answer}</T>
             </View>
+          )}
+          <Toggle
+            title="Remember last 20 exchanges"
+            value={db.memory}
+            set={(memory) => save({ memory })}
+          />
+          <T size={13} c={gray}>
+            Saved exchanges are included in budget backups.
+          </T>
+          {(db.conversations || []).map((c, i) => (
+            <View key={i} style={s.panel}>
+              <T b>
+                {short(c.date)} · {c.question}
+              </T>
+              <T>{c.answer}</T>
+            </View>
+          ))}
+          {!!db.conversations?.length && (
+            <Link
+              title="Clear conversations"
+              press={() => save({ conversations: [] })}
+            />
           )}
           <Link title="Try a purchase" press={() => go("Forecast")} />
         </>

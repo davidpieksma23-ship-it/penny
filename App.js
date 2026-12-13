@@ -1,3 +1,4 @@
+import { Briefing, Studio, Closet, Timeline, Wishes, Wrapped } from "./Life";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { reminders } from "./reminder";
 import { Debts } from "./Debts";
@@ -59,6 +60,12 @@ import {
   Settings,
 } from "./More";
 const pages = {
+  Briefing,
+  Studio,
+  Closet,
+  Timeline,
+  Wishes,
+  Wrapped,
   Welcome,
   Personal,
   Opening,
@@ -122,6 +129,7 @@ export default function App() {
     [undo, deleted] = useState(null);
   const reduced = useReducedMotion(),
     queue = useRef(Promise.resolve());
+  const [hour, setHour] = useState(new Date().getHours());
   const [draft, setDraft] = useState(null),
     [locked, lock] = useState(false),
     [guard, guarded] = useState(false),
@@ -142,7 +150,10 @@ export default function App() {
       );
   }, []);
   useEffect(() => {
-    const t = setInterval(() => setDate(iso()), 30000);
+    const t = setInterval(() => {
+      setDate(iso());
+      setHour(new Date().getHours());
+    }, 30000);
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "active") setDate(iso());
       if (state === "background" && guard) lock(true);
@@ -247,6 +258,7 @@ export default function App() {
         <Context.Provider
           value={{
             user,
+            hour,
             dark,
             resume,
             draft,

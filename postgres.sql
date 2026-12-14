@@ -1,0 +1,13 @@
+BEGIN;
+CREATE SCHEMA IF NOT EXISTS penny;
+CREATE TABLE IF NOT EXISTS penny.homes(owner TEXT PRIMARY KEY,cap BIGINT,currency TEXT);
+CREATE TABLE IF NOT EXISTS penny.members(owner TEXT,email TEXT,PRIMARY KEY(owner,email));
+CREATE TABLE IF NOT EXISTS penny.shared(id TEXT PRIMARY KEY,owner TEXT,payer TEXT,label TEXT,amount BIGINT,day TEXT,people TEXT,rowid BIGINT GENERATED ALWAYS AS IDENTITY);
+CREATE TABLE IF NOT EXISTS penny.clerk_users(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL);
+CREATE TABLE IF NOT EXISTS penny.users(email TEXT PRIMARY KEY,salt TEXT,verifier BYTEA,revision INTEGER DEFAULT 0,budget TEXT,updated BIGINT);
+CREATE TABLE IF NOT EXISTS penny.codes(email TEXT PRIMARY KEY,mode TEXT,digest TEXT,expires BIGINT,salt TEXT,verifier BYTEA);
+CREATE TABLE IF NOT EXISTS penny.sessions(digest TEXT PRIMARY KEY,email TEXT,expires BIGINT);
+CREATE INDEX IF NOT EXISTS shared_owner_date ON penny.shared(owner,day DESC,rowid DESC);
+CREATE INDEX IF NOT EXISTS sessions_email ON penny.sessions(email);
+CREATE INDEX IF NOT EXISTS sessions_expiry ON penny.sessions(expires);
+COMMIT;

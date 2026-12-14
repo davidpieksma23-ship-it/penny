@@ -3,7 +3,7 @@ import nodemailer from "nodemailer";
 import { createServer } from "node:http";
 import { randomBytes, scrypt, createHash, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
-import { DatabaseSync } from "node:sqlite";
+import { database } from "./database.mjs";
 import { pathToFileURL } from "node:url";
 import { isBudget } from "./cloud.js";
 
@@ -70,22 +70,7 @@ function clerkAdapter({
 }
 export function pennyServer(file, origin, send, coach, clerk) {
   const usage = new Map();
-  const db = new DatabaseSync(file);
-  db.exec(`PRAGMA journal_mode=WAL;
-    CREATE TABLE IF NOT EXISTS homes(owner TEXT PRIMARY KEY,cap INTEGER,currency TEXT);
-    CREATE TABLE IF NOT EXISTS members(owner TEXT,email TEXT,PRIMARY KEY(owner,email));
-    CREATE TABLE IF NOT EXISTS shared(id TEXT PRIMARY KEY,owner TEXT,payer TEXT,label TEXT,amount INTEGER,day TEXT);
-    CREATE TABLE IF NOT EXISTS clerk_users(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL);
-    CREATE TABLE IF NOT EXISTS users(email TEXT PRIMARY KEY,salt TEXT,verifier BLOB,revision INTEGER DEFAULT 0,budget TEXT,updated INTEGER);
-    CREATE TABLE IF NOT EXISTS codes(email TEXT PRIMARY KEY,mode TEXT,digest TEXT,expires INTEGER,salt TEXT,verifier BLOB);
-    CREATE TABLE IF NOT EXISTS sessions(digest TEXT PRIMARY KEY,email TEXT,expires INTEGER);`);
-  if (
-    !db
-      .prepare("PRAGMA table_info(shared)")
-      .all()
-      .some((c) => c.name === "people")
-  )
-    db.exec("ALTER TABLE shared ADD COLUMN people TEXT");
+  const db = database(file);
   let pending = 0;
   const attempts = new Map();
   const server = createServer(async (req, res) => {
@@ -106,8 +91,14 @@ export function pennyServer(file, origin, send, coach, clerk) {
       res.setHeader("access-control-allow-methods", "GET, POST");
     }
     if (req.method === "OPTIONS") return reply(200, {});
-    if (req.method === "GET" && req.url === "/health")
-      return reply(200, { ok: true });
+    if (req.method === "GET" && req.url === "/health") {
+      try {
+        await db.check();
+        return reply(200, { ok: true });
+      } catch {
+        return fail(503, "Database unavailable or schema missing.");
+      }
+    }
     try {
       const post = req.method === "POST";
       let data = {};
@@ -135,7 +126,7 @@ export function pennyServer(file, origin, send, coach, clerk) {
         const email = String(data.email).trim().toLowerCase(),
           password = data.password;
         const mode = req.url.slice(4);
-        if (db.prepare("SELECT 1 FROM clerk_users WHERE email=?").get(email))
+        if (await db.get("SELECT 1 FROM clerk_users WHERE email=?", email))
           return fail(403, "Use Clerk to manage this account.");
         const needsPass = ["login", "register", "recover"].includes(mode);
         if (
@@ -157,9 +148,10 @@ export function pennyServer(file, origin, send, coach, clerk) {
         if (++limit.count > 10 || pending >= 3 || attempts.size > 5000)
           return fail(429, "Please wait a minute before trying again.");
         attempts.set(email, limit);
-        const user = db
-          .prepare("SELECT salt,verifier FROM users WHERE email=?")
-          .get(email);
+        const user = await db.get(
+          "SELECT salt,verifier FROM users WHERE email=?",
+          email,
+        );
         const salt = mode === "login" && user ? user.salt : random();
         let verifier;
         if (needsPass) {
@@ -173,7 +165,8 @@ export function pennyServer(file, origin, send, coach, clerk) {
             return fail(409, "Account unavailable. Try signing in.");
           if (mode === "forgot" && !user) return reply(200, {});
           const code = randomBytes(5).toString("hex").toUpperCase();
-          db.prepare("INSERT OR REPLACE INTO codes VALUES (?,?,?,?,?,?)").run(
+          await db.run(
+            "INSERT INTO codes VALUES (?,?,?,?,?,?) ON CONFLICT(email) DO UPDATE SET mode=excluded.mode,digest=excluded.digest,expires=excluded.expires,salt=excluded.salt,verifier=excluded.verifier",
             email,
             mode,
             hash(code),
@@ -188,35 +181,37 @@ export function pennyServer(file, origin, send, coach, clerk) {
           if (!user || !timingSafeEqual(user.verifier, verifier))
             return fail(401, "Email or password didn’t match.");
         } else {
-          const row = db
-            .prepare(
-              "DELETE FROM codes WHERE email=? AND mode=? AND digest=? AND expires>? RETURNING *",
-            )
-            .get(
-              email,
-              mode === "verify" ? "register" : "forgot",
-              hash(String(data.code).trim().toUpperCase()),
-              Date.now(),
-            );
+          const row = await db.get(
+            "DELETE FROM codes WHERE email=? AND mode=? AND digest=? AND expires>? RETURNING *",
+            email,
+            mode === "verify" ? "register" : "forgot",
+            hash(String(data.code).trim().toUpperCase()),
+            Date.now(),
+          );
           if (!row)
             return fail(400, "Invalid or expired code. Request another one.");
           if (mode === "verify") {
-            db.prepare(
+            await db.run(
               "INSERT INTO users(email,salt,verifier) VALUES(?,?,?)",
-            ).run(email, row.salt, row.verifier);
+              email,
+              row.salt,
+              row.verifier,
+            );
           } else {
-            db.prepare("UPDATE users SET salt=?, verifier=? WHERE email=?").run(
+            await db.run(
+              "UPDATE users SET salt=?, verifier=? WHERE email=?",
               salt,
               verifier,
               email,
             );
-            db.prepare("DELETE FROM sessions WHERE email=?").run(email);
+            await db.run("DELETE FROM sessions WHERE email=?", email);
           }
         }
         const token = random(),
           expires = Date.now() + 30 * 86400000;
-        db.prepare("DELETE FROM sessions WHERE expires<=?").run(now);
-        db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(
+        await db.run("DELETE FROM sessions WHERE expires<=?", now);
+        await db.run(
+          "INSERT INTO sessions VALUES(?,?,?)",
           hash(token),
           email,
           expires,
@@ -224,9 +219,11 @@ export function pennyServer(file, origin, send, coach, clerk) {
         return reply(200, { email, token, expires });
       }
       const digest = hash(req.headers.authorization?.split("Bearer ")[1] || "");
-      let session = db
-        .prepare("SELECT email FROM sessions WHERE digest=? AND expires>?")
-        .get(digest, Date.now());
+      let session = await db.get(
+        "SELECT email FROM sessions WHERE digest=? AND expires>?",
+        digest,
+        Date.now(),
+      );
       const token = req.headers.authorization?.match(
         /^Bearer ([^. ]+\.[^. ]+\.[^. ]+)$/,
       )?.[1];
@@ -238,31 +235,24 @@ export function pennyServer(file, origin, send, coach, clerk) {
           return fail(401, "Sign in with a verified Clerk account.");
         }
         const { email, id, subject } = identity;
-        const mapped = db
-          .prepare("SELECT email FROM clerk_users WHERE id=?")
-          .get(id);
+        const mapped = await db.get(
+          "SELECT email FROM clerk_users WHERE id=?",
+          id,
+        );
         if (mapped?.email !== email) {
           if (
             mapped ||
-            db.prepare("SELECT 1 FROM users WHERE email=?").get(email)
+            (await db.get("SELECT 1 FROM users WHERE email=?", email))
           )
             return fail(
               409,
               "Account migration requires verification. Your data has not been linked.",
             );
-          db.exec("BEGIN");
-          try {
-            db.prepare("INSERT INTO users(email) VALUES(?)").run(email);
-            db.prepare("INSERT INTO clerk_users(id,email) VALUES(?,?)").run(
-              id,
-              email,
-            );
-            db.prepare("DELETE FROM codes WHERE email=?").run(email);
-            db.exec("COMMIT");
-          } catch (e) {
-            db.exec("ROLLBACK");
-            throw e;
-          }
+          await db.batch([
+            ["INSERT INTO users(email) VALUES(?)", email],
+            ["INSERT INTO clerk_users(id,email) VALUES(?,?)", id, email],
+            ["DELETE FROM codes WHERE email=?", email],
+          ]);
         }
         session = { email, subject, clerk: true };
       }
@@ -271,9 +261,7 @@ export function pennyServer(file, origin, send, coach, clerk) {
         const me = session.email,
           owner = data.owner || me;
         if (typeof owner !== "string") return fail(400, "Invalid owner.");
-        const board = db
-          .prepare("SELECT * FROM homes WHERE owner=?")
-          .get(owner);
+        const board = await db.get("SELECT * FROM homes WHERE owner=?", owner);
         if (data.action === "create" && owner === me) {
           if (board) return fail(409, "You already own a household.");
           if (
@@ -283,7 +271,8 @@ export function pennyServer(file, origin, send, coach, clerk) {
             !/^[A-Z]{3}$/.test(data.currency)
           )
             return fail(400, "Check your limit and currency.");
-          db.prepare("INSERT INTO homes VALUES(?,?,?)").run(
+          await db.run(
+            "INSERT INTO homes VALUES(?,?,?)",
             me,
             data.limit,
             data.currency,
@@ -291,9 +280,11 @@ export function pennyServer(file, origin, send, coach, clerk) {
         } else if (
           !board ||
           (owner !== me &&
-            !db
-              .prepare("SELECT 1 FROM members WHERE owner=? AND email=?")
-              .get(owner, me))
+            !(await db.get(
+              "SELECT 1 FROM members WHERE owner=? AND email=?",
+              owner,
+              me,
+            )))
         )
           return fail(403, "No access to this household.");
         if (data.action === "add" || data.action === "remove") {
@@ -302,14 +293,16 @@ export function pennyServer(file, origin, send, coach, clerk) {
           const email = String(data.email).trim().toLowerCase();
           if (
             email === me ||
-            !db.prepare("SELECT 1 FROM users WHERE email=?").get(email)
+            !(await db.get("SELECT 1 FROM users WHERE email=?", email))
           )
             return fail(400, "Enter another registered member’s email.");
-          db.prepare(
+          await db.run(
             data.action === "add"
-              ? "INSERT OR IGNORE INTO members VALUES(?,?)"
+              ? "INSERT INTO members VALUES(?,?) ON CONFLICT DO NOTHING"
               : "DELETE FROM members WHERE owner=? AND email=?",
-          ).run(owner, email);
+            owner,
+            email,
+          );
         }
         if (data.action === "spend") {
           if (
@@ -327,10 +320,9 @@ export function pennyServer(file, origin, send, coach, clerk) {
           if (people !== undefined) {
             const allowed = new Set([
               owner,
-              ...db
-                .prepare("SELECT email FROM members WHERE owner=?")
-                .all(owner)
-                .map((x) => x.email),
+              ...(
+                await db.all("SELECT email FROM members WHERE owner=?", owner)
+              ).map((x) => x.email),
             ]);
             if (
               !Array.isArray(people) ||
@@ -344,9 +336,8 @@ export function pennyServer(file, origin, send, coach, clerk) {
                 "Refresh members and select at least one other person.",
               );
           }
-          db.prepare(
+          await db.run(
             "INSERT INTO shared(id,owner,payer,label,amount,day,people) VALUES(?,?,?,?,?,?,?)",
-          ).run(
             random(),
             owner,
             me,
@@ -357,22 +348,25 @@ export function pennyServer(file, origin, send, coach, clerk) {
           );
         }
         if (data.action === "undo")
-          db.prepare(
+          await db.run(
             "DELETE FROM shared WHERE id=? AND owner=? AND (payer=? OR owner=?)",
-          ).run(data.id, owner, me, me);
+            data.id,
+            owner,
+            me,
+            me,
+          );
         return reply(200, {
-          ...db.prepare("SELECT * FROM homes WHERE owner=?").get(owner),
+          ...(await db.get("SELECT * FROM homes WHERE owner=?", owner)),
           supportsSplits: true,
-          members: db
-            .prepare("SELECT email FROM members WHERE owner=?")
-            .all(owner)
-            .map((x) => x.email),
-          entries: db
-            .prepare(
+          members: (
+            await db.all("SELECT email FROM members WHERE owner=?", owner)
+          ).map((x) => x.email),
+          entries: (
+            await db.all(
               "SELECT * FROM shared WHERE owner=? ORDER BY day DESC,rowid DESC",
+              owner,
             )
-            .all(owner)
-            .map((t) => ({ ...t, people: JSON.parse(t.people) })),
+          ).map((t) => ({ ...t, people: JSON.parse(t.people) })),
         });
       }
       if (post && req.url === "/v1/delete") {
@@ -381,9 +375,10 @@ export function pennyServer(file, origin, send, coach, clerk) {
             return fail(400, "Confirm deletion first.");
           await clerk.remove(session.subject);
         } else {
-          const user = db
-            .prepare("SELECT salt,verifier FROM users WHERE email=?")
-            .get(session.email);
+          const user = await db.get(
+            "SELECT salt,verifier FROM users WHERE email=?",
+            session.email,
+          );
           if (
             typeof data.password !== "string" ||
             data.password.length > 128 ||
@@ -397,28 +392,23 @@ export function pennyServer(file, origin, send, coach, clerk) {
           if (!timingSafeEqual(user.verifier, key))
             return fail(403, "Incorrect password.");
         }
-        db.exec("BEGIN");
-        try {
-          for (const table of ["members", "shared", "homes"])
-            db.prepare("DELETE FROM " + table + " WHERE owner=?").run(
-              session.email,
-            );
-          db.prepare("DELETE FROM members WHERE email=?").run(session.email);
-          // Preserve the expense, but remove its split when a participant deletes their account.
-          db.prepare(
+        await db.batch([
+          ...["members", "shared", "homes"].map((table) => [
+            "DELETE FROM " + table + " WHERE owner=?",
+            session.email,
+          ]),
+          ["DELETE FROM members WHERE email=?", session.email],
+          [
             "UPDATE shared SET people=NULL WHERE EXISTS(SELECT 1 FROM json_each(shared.people) WHERE value=?)",
-          ).run(session.email);
-          db.prepare("DELETE FROM shared WHERE payer=?").run(session.email);
-          for (const table of ["users", "sessions", "codes", "clerk_users"])
-            db.prepare("DELETE FROM " + table + " WHERE email=?").run(
-              session.email,
-            );
-          db.exec("COMMIT");
-          usage.delete(hash(session.email));
-        } catch (e) {
-          db.exec("ROLLBACK");
-          throw e;
-        }
+            session.email,
+          ],
+          ["DELETE FROM shared WHERE payer=?", session.email],
+          ...["users", "sessions", "codes", "clerk_users"].map((table) => [
+            "DELETE FROM " + table + " WHERE email=?",
+            session.email,
+          ]),
+        ]);
+        usage.delete(hash(session.email));
         return reply(200, {});
       }
       if (post && req.url === "/v1/guidance") {
@@ -462,29 +452,27 @@ export function pennyServer(file, origin, send, coach, clerk) {
         return reply(200, { answer });
       }
       if (post && req.url === "/v1/logout") {
-        db.prepare("DELETE FROM sessions WHERE digest=?").run(digest);
+        await db.run("DELETE FROM sessions WHERE digest=?", digest);
         return reply(200, {});
       }
       if (req.url === "/v1/budget" && req.method === "GET") {
-        const row = db
-          .prepare("SELECT revision,updated,budget FROM users WHERE email=?")
-          .get(session.email);
+        const row = await db.get(
+          "SELECT revision,updated,budget FROM users WHERE email=?",
+          session.email,
+        );
         return reply(200, { ...row, budget: JSON.parse(row.budget) });
       }
       if (req.url === "/v1/budget" && post) {
         if (!isBudget(data.budget) || !Number.isSafeInteger(data.revision))
           return fail(400, "Unsupported budget format.");
         const updated = Date.now();
-        const write = db
-          .prepare(
-            "UPDATE users SET revision=revision+1,budget=?,updated=? WHERE email=? AND revision=?",
-          )
-          .run(
-            JSON.stringify(data.budget),
-            updated,
-            session.email,
-            data.revision,
-          );
+        const write = await db.run(
+          "UPDATE users SET revision=revision+1,budget=?,updated=? WHERE email=? AND revision=?",
+          JSON.stringify(data.budget),
+          updated,
+          session.email,
+          data.revision,
+        );
         if (!write.changes)
           return fail(
             409,
@@ -561,6 +549,12 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
+  if (
+    process.env.DATABASE_URL !== undefined &&
+    !/^postgres(ql)?:\/\//.test(process.env.DATABASE_URL) &&
+    process.env.DATABASE_URL !== ""
+  )
+    throw Error("DATABASE_URL must be a PostgreSQL connection string.");
   const { SMTP_URL, MAIL_FROM } = process.env;
   const mail = SMTP_URL && MAIL_FROM && nodemailer.createTransport(SMTP_URL);
   const send =
@@ -575,13 +569,14 @@ if (
       }));
   const coach = createCoach(process.env);
   pennyServer(
-    process.env.PENNY_DB || "penny.sqlite",
+    process.env.DATABASE_URL || process.env.PENNY_DB || "penny.sqlite",
     process.env.WEB_ORIGIN,
     send,
     coach,
     clerkAdapter(process.env),
   ).listen(
     Number(process.env.PORT || 3030),
-    process.env.PENNY_BIND || "127.0.0.1",
+    process.env.PENNY_BIND ||
+      (process.env.RENDER === "true" ? "0.0.0.0" : "127.0.0.1"),
   );
 }

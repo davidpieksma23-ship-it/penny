@@ -16,9 +16,9 @@
 
 ## Data and rollout
 
-Native SQLCipher holds the local ledger. Penny Cloud uses SQLite in the persistent ledger volume, one writer deployment, with revision checks. Use encrypted disks and encrypted scheduled SQLite backups. Verify restoration on an isolated volume before rollout. Clerk manages identities. The API verifies the token, issuer, session and primary email. It maps issuer and subject to the existing database model. A conflicting email or changed address pauses access for manual review.
+Native SQLCipher holds the local ledger. Penny Cloud uses Neon Postgres when DATABASE_URL is set. Follow the Render setup in README.md first. Self-hosted deployments can also use SQLite with a persistent ledger volume and one writer. Use encrypted disks and encrypted scheduled SQLite backups. Verify restoration on an isolated volume before rollout. Clerk manages identities. The API verifies the token, issuer, session and primary email. It maps issuer and subject to the existing database model. A conflicting email or changed address pauses access for manual review.
 
-No live users have been imported. Keep existing sessions and password flows available. Before a future cutover, back up the database, verify ownership, preserve external IDs, check password hash compatibility and require a reset if necessary. Test a small cohort before retiring old sessions. A managed PostgreSQL migration would be a separate change for multiple replicas.
+No live users have been imported. Keep existing sessions and password flows available. Before a future cutover, back up the database, verify ownership, preserve external IDs, check password hash compatibility and require a reset if necessary. Test a small cohort before retiring old sessions. Existing SQLite data requires a separate verified import before switching stores.
 
 ## Penny guidance
 

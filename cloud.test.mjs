@@ -3,11 +3,18 @@ import assert from "node:assert/strict";
 import { createCoach, pennyServer } from "./server.mjs";
 import { example } from "./data.js";
 import { request, endpoint } from "./cloud.js";
+// Never select a deployment database implicitly. These tests write disposable users.
+const testDatabase = process.env.PENNY_TEST_DATABASE_URL || ":memory:";
+if (
+  testDatabase !== ":memory:" &&
+  !/^\/penny_test[_a-z0-9]*$/.test(new URL(testDatabase).pathname)
+)
+  throw Error("Use a disposable database named penny_test or penny_test_*");
 test("real account sessions isolate budgets, prevent stale writes and revoke on logout", async (t) => {
   const inbox = {};
   const prompts = [];
   const server = pennyServer(
-    ":memory:",
+    testDatabase,
     null,
     (email, code) => (inbox[email] = code),
     async (prompt) => {
@@ -147,7 +154,7 @@ test("Clerk sessions isolate budgets and never claim an existing email", async (
       email: "old@example.com",
     },
   };
-  const server = pennyServer(":memory:", null, (_, c) => (code = c), null, {
+  const server = pennyServer(testDatabase, null, (_, c) => (code = c), null, {
     identify(token) {
       if (!identities[token]) throw Error();
       return identities[token];

@@ -7,3 +7,5 @@ deploy/*
 
 !deploy/node_modules/
 !deploy/node_modules/**
+!database.mjs
+!postgres.sql

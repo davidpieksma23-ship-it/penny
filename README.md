@@ -35,6 +35,16 @@ Use Node 22.13 or newer and `npm ci`. Run `npm test` for TypeScript checks, fina
 
 Budget snapshots are stored in SQLCipher using a random key in SecureStore. Plans, balances, goals, debts and transaction values persist as integer hundredths. The legacy adapter reads Paytin and Penny records, preserves the originals in an encrypted backup and checks the saved snapshot before removing the old AsyncStorage keys. Confirm missing pay and cash details on first launch after upgrading. Export before uninstalling, which can remove the key. Optional device authentication uses the system biometric prompt with device credentials as fallback. Web preview uses browser storage. JSON and CSV exports are unencrypted.
 
+## Render with Neon Postgres
+
+Use Node 24. The Expo app contacts Penny Cloud over HTTPS. Only the backend connects to PostgreSQL. Never put a database URL or secret key in EXPO_PUBLIC variables.
+
+1. In the linked workspace run `neon login`, then `neon deploy`. On a fresh checkout first run `neon init -y --org-id org-misty-rice-24632124 --project-id solitary-brook-35456702 --branch production --services postgres` if unlinked. The generated config keeps Clerk as the identity provider. Keep the local .neon and environment files private.
+2. Run `npm run migrate` once from a trusted terminal. It uses DATABASE_URL_UNPOOLED and installs the versioned postgres.sql in the penny schema. A direct DATABASE_URL also works. This creates tables without copying any existing SQLite data. Back up and migrate existing server records separately before switching a populated deployment.
+3. On the existing Render Node web service use the repo root, Node 24, build command `npm ci`, start command `npm start`, and health path `/health`. Set DATABASE_URL to the pooled Neon URL including its TLS parameters in Render Environment. The automatic RENDER=true flag selects the API on 0.0.0.0 and PORT. Missing DATABASE_URL stops startup to protect financial data from ephemeral disk loss. Health returns 503 when the schema is absent or unavailable.
+4. Configure Clerk and the optional Dahl API as described in [CLERK.md](CLERK.md). Set EXPO_PUBLIC_PENNY_SERVER on the mobile build host to the published HTTPS service origin. Local `npm start` still runs Expo. For local backend testing use `npm run server`.
+5. Run `npm test` and `npm run build`. For PostgreSQL integration tests use a fresh disposable database named penny_test_* only. Apply the migration to that database and set PENNY_TEST_DATABASE_URL to its connection string before running `node --test cloud.test.mjs`. Tests write synthetic accounts and expect an empty database.
+
 ## Optional server
 
 The app can use a self-hosted Node service. No production host or provider credentials are included. This implementation uses Node SQLite and SMTP. Supabase remains a possible later deployment choice. Set the following on the **server only**.

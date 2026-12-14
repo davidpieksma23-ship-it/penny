@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { pennyServer } from "./server.mjs";
+import { createCoach, pennyServer } from "./server.mjs";
 import { example } from "./data.js";
 import { request, endpoint } from "./cloud.js";
 test("real account sessions isolate budgets, prevent stale writes and revoke on logout", async (t) => {
@@ -178,4 +178,60 @@ test("Clerk sessions isolate budgets and never claim an existing email", async (
   await assert.rejects(api("delete", {}, "test.two.jwt"), { status: 400 });
   await api("delete", { confirm: true }, "test.two.jwt");
   assert.equal(removed, "two");
+});
+
+test("Dahl routes only to the intended MiniMax endpoint and returns the final answer", async () => {
+  const mock = {
+    DAHL_API_KEY: "synthetic",
+    AI_ENDPOINT: "https://invalid.example",
+    AI_MODEL: "other",
+  };
+  const calls = [];
+  const coach = createCoach(mock, async (url, options) => {
+    calls.push({ url, ...options });
+    return Response.json({
+      choices: [
+        {
+          finish_reason: "stop",
+          message: { content: "<think>internal</think>\nSave a small buffer." },
+        },
+      ],
+    });
+  });
+  const input = JSON.stringify({ question: "How should I plan?" });
+  assert.equal(await coach(input), "Save a small buffer.");
+  const [r] = calls;
+  assert.equal(r.url, "https://inference.dahl.global/v1/chat/completions");
+  assert.equal(r.headers.Authorization, "Bearer synthetic");
+  assert.equal(r.redirect, "error");
+  const body = JSON.parse(r.body);
+  assert.equal(body.model, "MiniMaxAI/MiniMax-M2.7");
+  assert.deepEqual(body.messages[1], { role: "user", content: input });
+  assert.ok(!createCoach({}));
+  assert.throws(() => createCoach({ ...mock, AI_KEY: "another" }));
+});
+
+test("Dahl fails closed when unavailable or returning partial output", async () => {
+  for (const reply of [
+    () => new Response(null, { status: 429 }),
+    () => {
+      throw new Error("offline");
+    },
+    () =>
+      Response.json({
+        choices: [{ message: { content: "<think>incomplete" } }],
+      }),
+    () =>
+      Response.json({
+        choices: [{ message: { content: "partial" }, finish_reason: "length" }],
+      }),
+    () =>
+      Response.json({
+        choices: [{ message: { reasoning_content: "private" } }],
+      }),
+  ])
+    assert.equal(
+      await createCoach({ DAHL_API_KEY: "synthetic" }, reply)("{}"),
+      null,
+    );
 });

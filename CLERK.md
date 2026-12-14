@@ -22,4 +22,6 @@ No live users have been imported. Keep existing sessions and password flows avai
 
 ## Penny guidance
 
-AI_ENDPOINT, AI_MODEL and AI_KEY belong on the server. The current adapter expects OpenAI-compatible chat completions. The app can use offline calculations without these settings. Test consent and inspect synthetic requests for only the approved summary before enabling an external provider. Keep external factual research disabled until sources are supported. The model cannot authorize ledger changes.
+Set DAHL_API_KEY only in the hosting secret manager. Restart Penny Cloud after rotating keys. This selects MiniMaxAI/MiniMax-M2.7 at https://inference.dahl.global/v1/chat/completions. The server rejects simultaneous DAHL_API_KEY and AI_KEY configuration. With a disposable budget, sign in, enable online guidance for the visit and ask a question. Confirm the answer appears under Online guidance and that disabling consent keeps the next question offline.
+
+For a different provider, unset DAHL_API_KEY. AI_ENDPOINT, AI_MODEL and AI_KEY belong on the server. The current adapter expects OpenAI-compatible chat completions. The app can use offline calculations without these settings. Test consent and inspect synthetic requests for only the approved summary before enabling an external provider. Keep external factual research disabled until sources are supported. The model cannot authorize ledger changes.

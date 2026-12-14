@@ -57,8 +57,29 @@ jobs:
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
-  publish:
+  launch:
     needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned
+      - name: Fetch previous APK for upgrade regression
+        if: (inputs.tag || github.ref_name) == 'v2.7.1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v2.7.0 --pattern 'Penny-v2.7.0.apk*'
+          sha256sum -c Penny-v2.7.0.apk.sha256
+      - name: Verify two offline launches on Android
+        run: bash scripts/android-launch.sh
+  publish:
+    needs: launch
     runs-on: ubuntu-latest
     permissions:
       contents: write

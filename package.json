@@ -1,6 +1,6 @@
 {
   "name": "paytin",
-  "version": "2.7.0",
+  "version": "2.7.1",
   "private": true,
   "main": "expo/AppEntry.js",
   "scripts": {
@@ -49,8 +49,8 @@
     "nodemailer": "^10.6.7",
     "papaparse": "^5.7.1",
     "pg": "^8.23.1",
-    "react": "^19.1.0",
-    "react-dom": "^19.1.0",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
     "react-native": "^0.81.5",
     "react-native-android-widget": "^0.26.1",
     "react-native-gesture-handler": "~2.28.0",
@@ -64,5 +64,19 @@
   "devDependencies": {
     "@types/react": "~19.1.10",
     "typescript": "~5.9.2"
+  },
+  "overrides": {
+    "@clerk/react": {
+      "react": "$react",
+      "react-dom": "$react-dom"
+    },
+    "@clerk/shared": {
+      "react": "$react",
+      "react-dom": "$react-dom"
+    },
+    "@clerk/mosaic": {
+      "react": "$react",
+      "react-dom": "$react-dom"
+    }
   }
 }

@@ -1,3 +1,4 @@
+import { Trends } from "./Trends";
 import { Region } from "./Region";
 import { updateWidgets } from "./Widget";
 import { Household } from "./Household";
@@ -70,6 +71,7 @@ const pages = {
   Briefing,
   Studio,
   Coach,
+  Trends,
   Household,
   Region,
   Memories,

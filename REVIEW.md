@@ -49,3 +49,7 @@ Design and interaction notes for this milestone. Browser checks cover responsive
 | Currency and region | Kept the pair, rate date and source on screen with a review step before recording a purchase. |
 | Account sync | Required identical snapshots before opt-in and paused conflicting edits. |
 | Android widgets | Defaulted to a private launcher prompt. App lock and hidden balances suppress figures. |
+| Spending changes | Added period labels, selectable chart bars, refund signs and category details that reconcile with net spending. Kept the recurring-cost simulation separate from cancellations. |
+| Debt schedule | Showed each payment, its interest portion and remaining balance. Paged the schedule in six-month groups to keep long plans manageable. |
+| Household splits | Made splitting optional, previewed each share and distinguished estimates from actual transfers. Historical entries retain their original participants. |
+| Recovery mode | Separated essentials still to buy from reserved bills. Showed the uncovered amount whenever a weekly plan would be unaffordable. |

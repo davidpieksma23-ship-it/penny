@@ -26,6 +26,13 @@ export function pennyServer(file, origin, send, coach) {
     CREATE TABLE IF NOT EXISTS users(email TEXT PRIMARY KEY,salt TEXT,verifier BLOB,revision INTEGER DEFAULT 0,budget TEXT,updated INTEGER);
     CREATE TABLE IF NOT EXISTS codes(email TEXT PRIMARY KEY,mode TEXT,digest TEXT,expires INTEGER,salt TEXT,verifier BLOB);
     CREATE TABLE IF NOT EXISTS sessions(digest TEXT PRIMARY KEY,email TEXT,expires INTEGER);`);
+  if (
+    !db
+      .prepare("PRAGMA table_info(shared)")
+      .all()
+      .some((c) => c.name === "people")
+  )
+    db.exec("ALTER TABLE shared ADD COLUMN people TEXT");
   let pending = 0;
   const attempts = new Map();
   const server = createServer(async (req, res) => {
@@ -220,13 +227,37 @@ export function pennyServer(file, origin, send, coach) {
             !Number.isFinite(Date.parse(data.day))
           )
             return fail(400, "Check amount, date and description.");
-          db.prepare("INSERT INTO shared VALUES(?,?,?,?,?,?)").run(
+          const people = data.people;
+          if (people !== undefined) {
+            const allowed = new Set([
+              owner,
+              ...db
+                .prepare("SELECT email FROM members WHERE owner=?")
+                .all(owner)
+                .map((x) => x.email),
+            ]);
+            if (
+              !Array.isArray(people) ||
+              people.length < 2 ||
+              !people.includes(me) ||
+              new Set(people).size !== people.length ||
+              people.some((p) => !allowed.has(p))
+            )
+              return fail(
+                400,
+                "Refresh members and select at least one other person.",
+              );
+          }
+          db.prepare(
+            "INSERT INTO shared(id,owner,payer,label,amount,day,people) VALUES(?,?,?,?,?,?,?)",
+          ).run(
             random(),
             owner,
             me,
             data.label.trim(),
             data.amount,
             data.day,
+            people ? JSON.stringify(people) : null,
           );
         }
         if (data.action === "undo")
@@ -235,6 +266,7 @@ export function pennyServer(file, origin, send, coach) {
           ).run(data.id, owner, me, me);
         return reply(200, {
           ...db.prepare("SELECT * FROM homes WHERE owner=?").get(owner),
+          supportsSplits: true,
           members: db
             .prepare("SELECT email FROM members WHERE owner=?")
             .all(owner)
@@ -243,7 +275,8 @@ export function pennyServer(file, origin, send, coach) {
             .prepare(
               "SELECT * FROM shared WHERE owner=? ORDER BY day DESC,rowid DESC",
             )
-            .all(owner),
+            .all(owner)
+            .map((t) => ({ ...t, people: JSON.parse(t.people) })),
         });
       }
       if (post && req.url === "/v1/delete") {
@@ -269,6 +302,10 @@ export function pennyServer(file, origin, send, coach) {
               session.email,
             );
           db.prepare("DELETE FROM members WHERE email=?").run(session.email);
+          // Preserve the expense, but remove its split when a participant deletes their account.
+          db.prepare(
+            "UPDATE shared SET people=NULL WHERE EXISTS(SELECT 1 FROM json_each(shared.people) WHERE value=?)",
+          ).run(session.email);
           db.prepare("DELETE FROM shared WHERE payer=?").run(session.email);
           for (const table of ["users", "sessions", "codes"])
             db.prepare("DELETE FROM " + table + " WHERE email=?").run(

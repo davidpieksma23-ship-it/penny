@@ -22,6 +22,8 @@ import { cents, major } from "./wallet";
 export function Debts() {
   const { db, now, save, money } = useApp(),
     loans = db.debts || [];
+  const [expanded, expand] = useState(""),
+    [page, turn] = useState(0);
   const [draft, edit] = useState(),
     [extra, set] = useState("0"),
     [error, warn] = useState("");
@@ -53,6 +55,8 @@ export function Debts() {
         },
       ],
     });
+    expand("");
+    turn(0);
     edit(null);
     warn("");
   }
@@ -80,6 +84,8 @@ export function Debts() {
             title="Remove from planner"
             press={() => {
               save({ debts: loans.filter((d) => d.id !== draft.id) });
+              expand("");
+              turn(0);
               edit(null);
             }}
           />
@@ -119,10 +125,14 @@ export function Debts() {
             number
             icon={Coins}
             value={extra}
-            set={set}
+            set={(v) => {
+              turn(0);
+              set(v);
+            }}
           />
           {valid(extra, true) ? (
             ["Snowball", "Avalanche"].map((method) => {
+              const baseline = payoff(loans, 0, method);
               const result = payoff(loans, cents(+extra), method);
               return (
                 <View style={s.panel} key={method}>
@@ -137,6 +147,64 @@ export function Debts() {
                       ? `Start with ${result.first}. Estimated payoff by ${monthName(shift(now, result.months), true)} with ${money(major(result.interest))} interest.`
                       : "Not paid within 50 years. Try a higher payment."}
                   </T>
+                  {result && baseline && +extra > 0 && (
+                    <T>
+                      Compared with no extra payment, save{" "}
+                      {money(major(baseline.interest - result.interest))} in
+                      interest
+                      {baseline.months === result.months
+                        ? " with the same payoff month"
+                        : " and finish " +
+                          (baseline.months - result.months) +
+                          (baseline.months - result.months === 1
+                            ? " month"
+                            : " months") +
+                          " earlier"}
+                      .
+                    </T>
+                  )}
+                  {result && (
+                    <Link
+                      title={
+                        expanded === method
+                          ? "Hide schedule"
+                          : "View " + method + " schedule"
+                      }
+                      press={() => {
+                        expand(expanded === method ? "" : method);
+                        turn(0);
+                      }}
+                    />
+                  )}
+                  {result && expanded === method && (
+                    <>
+                      {result.schedule.slice(page, page + 6).map((r) => (
+                        <Row
+                          key={r.month}
+                          title={monthName(shift(now, r.month), true)}
+                          value={money(major(r.remaining)) + " left"}
+                          sub={
+                            money(major(r.payment)) +
+                            " payment · " +
+                            money(major(r.charge)) +
+                            " interest"
+                          }
+                        />
+                      ))}
+                      {page > 0 && (
+                        <Link
+                          title="Previous six months"
+                          press={() => turn(page - 6)}
+                        />
+                      )}
+                      {page + 6 < result.months && (
+                        <Link
+                          title="Next six months"
+                          press={() => turn(page + 6)}
+                        />
+                      )}
+                    </>
+                  )}
                 </View>
               );
             })

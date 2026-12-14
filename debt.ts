@@ -16,8 +16,15 @@ export function payoff(debts: Debt[], extra: number, strategy: Strategy) {
       strategy === "Snowball" ? a.balance - b.balance : b.apr - a.apr,
     );
   const payment = loans.reduce((total, d) => total + d.minimum, extra);
+  const schedule: {
+    month: number;
+    payment: number;
+    charge: number;
+    remaining: number;
+  }[] = [];
   let interest = 0;
   for (let month = 1; month <= 600; month++) {
+    const previousInterest = interest;
     let pool = payment;
     for (const d of loans) {
       const charge = Math.round((d.balance * d.apr) / 1200);
@@ -32,8 +39,14 @@ export function payoff(debts: Debt[], extra: number, strategy: Strategy) {
       d.balance -= pay;
       pool -= pay;
     }
+    schedule.push({
+      month,
+      payment: payment - pool,
+      charge: interest - previousInterest,
+      remaining: loans.reduce((total, d) => total + d.balance, 0),
+    });
     if (loans.every((d) => d.balance === 0))
-      return { months: month, interest, first: loans[0]?.name };
+      return { months: month, interest, schedule, first: loans[0]?.name };
   }
   return null;
 }

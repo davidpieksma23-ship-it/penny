@@ -56,11 +56,32 @@ test("real account sessions isolate budgets, prevent stale writes and revoke on 
   });
   assert.equal(shared.entries[0].amount, 425);
   assert.equal(shared.budget, undefined);
+  const purchase = {
+    action: "spend",
+    amount: 701,
+    day: "2026-12-13",
+    label: "Dinner",
+  };
+  await assert.rejects(
+    household({
+      ...purchase,
+      people: ["b@example.com", "unknown@example.com"],
+    }),
+    { status: 400 },
+  );
+  const people = [a.email, "b@example.com"];
+  const split = await household({ ...purchase, people });
+  assert.deepEqual(split.entries[0].people, people);
+  assert.equal(split.entries[1].people, null);
   await assert.rejects(household({ action: "remove", email: a.email }), {
     status: 403,
   });
   await household({ action: "remove", email: "b@example.com" }, token);
   await assert.rejects(household({ action: "read" }), { status: 403 });
+  assert.deepEqual(
+    (await household({ action: "read" }, token)).entries[0].people,
+    people,
+  );
   const question = {
     question: "How can I save?",
     summary: {

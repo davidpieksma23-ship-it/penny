@@ -6,6 +6,13 @@ Penny is a native Expo SDK 54 budget companion. **Get started** opens guest setu
 Open **Penny’s world** from Home to personalise your companion, record a check-in, review spending or explore a purchase. Saved scenarios leave your ledger untouched. In the companion chat, try “Spent 25 on lunch” and review the proposed entry before saving.
 
 
+## Changes awaiting release
+
+- **Insights → Spending changes** compares the last 7, 30, 90 or 365 days with the preceding interval. Tap a bar to inspect a time range or a category to inspect the entries. Recurring cost review uses three monthly charges with the same name. Selecting a candidate estimates a full year at its latest price.
+- **Goals → Debt planner** shows the effect of extra payments and six months of the projected schedule at a time. Estimates assume the total monthly payment stays fixed as individual balances reach zero.
+- **Penny’s world → Financial weather** excludes linked bills from the daily spending average. Enter the remaining cost of essentials under Recovery mode to see a shortfall or weekly spending limits. This simulation never writes to the ledger.
+- **Account & sync → Shared household** can split a purchase between its payer and selected members. Deploy the updated server to enable the controls. Back up the server database before upgrading. On startup the server adds the participants column if missing. Existing purchases remain unsplit. The payer takes the first remainder cent and subsequent cents go in email order. Repayment estimates use only the selected month's split expenses and do not track completed repayments. Removing a member revokes access and keeps past splits. Deleting an account removes that payer’s purchases and clears splits containing their email.
+
 ## Run and test
 
 Use Node 22.13 or newer and `npm ci`. Run `npm test` for TypeScript checks, financial tests and a local server integration test. Use `npm run android` or `npm run ios` with the platform SDK. SQLCipher requires a native build. Expo Go cannot open the encrypted budget. Run `npm run web` for an unencrypted browser preview with sample data. Export with `npx expo export --platform all`.

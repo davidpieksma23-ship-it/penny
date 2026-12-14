@@ -13,13 +13,14 @@ import {
   gray,
 } from "./ui";
 import { Coins, Sun, Cloud, CloudRain } from "lucide-react-native";
-import { weather, detect, reserve } from "./advice";
+import { weather, detect, reserve, recoveryPlan } from "./advice";
 import { valid, short, round } from "./data";
 export function Coach() {
   const { p, db, save, today, money, go } = useApp();
   const [v, set] = useState(p.price || ""),
     [cut, trim] = useState("5"),
     [msg, say] = useState("");
+  const [essential, plan] = useState("0");
   const f = weather(db, today, valid(cut) ? +cut : 0);
   if (!f)
     return (
@@ -30,6 +31,7 @@ export function Coach() {
       </Shell>
     );
   const change = valid(v) && reserve(db, today, +v);
+  const recovery = valid(essential, true) && recoveryPlan(f, today, +essential);
   const Icon = f.free < 0 ? CloudRain : f.sky === "Clear" ? Sun : Cloud;
   return (
     <Shell setup title="Financial weather">
@@ -40,15 +42,16 @@ export function Coach() {
         </H>
         <T>
           Recorded spending averages {money(f.daily)} a day over seven days,
-          including bills. Your daily guide is {money(f.perDay)}.
+          excluding payments linked to bills. Your daily guide is{" "}
+          {money(f.perDay)}.
         </T>
       </View>
       <Section title="Tomorrow’s balance" />
       <H>{money(f.tomorrow)}</H>
       <T c={gray}>
         Estimated spendable cash after today’s bills, protected funds and
-        another average day of spending. Recorded bills in the average can make
-        estimates conservative.
+        another average day of everyday spending. Missing entries can affect
+        this estimate.
       </T>
       <Section title="Payday ritual" />
       <Row
@@ -123,6 +126,39 @@ export function Coach() {
               money(f.due) +
               " available for commitments."}
       </T>
+      <Field
+        icon={Coins}
+        label="Essentials still to buy before payday"
+        number
+        value={essential}
+        set={plan}
+      />
+      <T c={gray}>
+        Include groceries or transport still to buy. Leave out bills already
+        reserved. This plan is a simulation.
+      </T>
+      {!recovery ? (
+        <T>Enter zero or a positive amount.</T>
+      ) : recovery.gap ? (
+        <T>
+          After essentials, the shortfall is {money(recovery.gap)}. Review the
+          nearest payments below before committing any more cash.
+        </T>
+      ) : (
+        <>
+          <T>
+            After essentials, aim for {money(recovery.daily)} a day in other
+            spending.
+          </T>
+          {recovery.weekly.map((w) => (
+            <Row
+              key={w.start}
+              title={short(w.start) + " – " + short(w.end)}
+              value={money(w.limit)}
+            />
+          ))}
+        </>
+      )}
       {f.bills.map((b, i) => (
         <Row
           key={i}

@@ -406,6 +406,12 @@ export function Insights() {
       </View>
       <Chart rows={L.spentRows} />
       <Row
+        title="Spending changes"
+        sub="Compare periods and review recurring costs"
+        icon={ChartNoAxesColumn}
+        press={() => go("Trends")}
+      />
+      <Row
         title="Penny Wrapped"
         icon={CalendarDays}
         press={() => go("Wrapped")}

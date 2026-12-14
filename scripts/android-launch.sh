@@ -6,7 +6,13 @@ export PATH="$sdk/cmdline-tools/latest/bin:$sdk/platform-tools:$sdk/emulator:$PA
 tools=$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
 keytool -genkeypair -keystore "$RUNNER_TEMP/check.p12" -alias test -storepass localtest -keypass localtest -keyalg RSA -validity 2 -dname CN=Test
 "$tools/apksigner" sign --ks "$RUNNER_TEMP/check.p12" --ks-pass pass:localtest --out "$RUNNER_TEMP/check.apk" app-release-unsigned.apk
-image='system-images;android-33;google_apis;x86_64'
+# The disposable launch runner does not compile code. Recover space for emulator images.
+for dir in "$sdk"/ndk/*; do
+  [[ -d "$dir" ]] || continue
+  sdkmanager --uninstall "ndk;${dir##*/}" >/dev/null
+done
+df -h "$HOME"
+image='system-images;android-33;default;x86_64'
 sdkmanager "$image" 'emulator' >/dev/null
 export ANDROID_AVD_HOME="$HOME/.android/avd"
 mkdir -p "$ANDROID_AVD_HOME"

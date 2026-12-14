@@ -15,9 +15,11 @@ test -s "$ANDROID_AVD_HOME/launch.avd/config.ini"
 if [[ ! -s "$ANDROID_AVD_HOME/launch.ini" ]]; then
   printf 'avd.ini.encoding=UTF-8\npath=%s/launch.avd\ntarget=android-33\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/launch.ini"
 fi
+sed -i '/^disk.dataPartition.size/d' "$ANDROID_AVD_HOME/launch.avd/config.ini"
+echo 'disk.dataPartition.size=2048M' >> "$ANDROID_AVD_HOME/launch.avd/config.ini"
 emulator -list-avds
 sudo chmod 666 /dev/kvm
-emulator -avd launch -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -memory 2048 >"$RUNNER_TEMP/boot.log" 2>&1 &
+emulator -avd launch -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -partition-size 2048 -memory 2048 >"$RUNNER_TEMP/boot.log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 for i in {1..120}; do

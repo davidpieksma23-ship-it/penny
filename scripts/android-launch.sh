@@ -8,9 +8,16 @@ keytool -genkeypair -keystore "$RUNNER_TEMP/check.p12" -alias test -storepass lo
 "$tools/apksigner" sign --ks "$RUNNER_TEMP/check.p12" --ks-pass pass:localtest --out "$RUNNER_TEMP/check.apk" app-release-unsigned.apk
 image='system-images;android-33;google_apis;x86_64'
 sdkmanager "$image" 'emulator' >/dev/null
-echo no | avdmanager create avd -n launch -k "$image" --force
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$ANDROID_AVD_HOME"
+avdmanager create avd -n launch -k "$image" --device pixel --path "$ANDROID_AVD_HOME/launch.avd" --force
+test -s "$ANDROID_AVD_HOME/launch.avd/config.ini"
+if [[ ! -s "$ANDROID_AVD_HOME/launch.ini" ]]; then
+  printf 'avd.ini.encoding=UTF-8\npath=%s/launch.avd\ntarget=android-33\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/launch.ini"
+fi
+emulator -list-avds
 sudo chmod 666 /dev/kvm
-emulator -avd launch -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 >"$RUNNER_TEMP/boot.log" 2>&1 &
+emulator -avd launch -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -memory 2048 >"$RUNNER_TEMP/boot.log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 for i in {1..120}; do

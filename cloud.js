@@ -15,6 +15,16 @@ export function isBudget(db) {
   return !!(
     db &&
     (!db.rollFrom || (month(db.rollFrom) && db.rollFrom >= "2000-01")) &&
+    (!db.reflections ||
+      list(db.reflections, (r) => r && date(r.date) && text(r.note))) &&
+    (!db.challenge ||
+      (["save", "check"].includes(db.challenge.type) &&
+        date(db.challenge.start) &&
+        amount(db.challenge.target) &&
+        db.challenge.target > 0)) &&
+    (db.threshold == null || [50, 75, 80, 90, 100].includes(db.threshold)) &&
+    (db.hour == null ||
+      (Number.isInteger(db.hour) && db.hour >= 0 && db.hour < 24)) &&
     (!db.memories ||
       list(
         db.memories,

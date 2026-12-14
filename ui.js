@@ -740,11 +740,13 @@ export function Shell({
       <Avatar />
       <View style={{ flexShrink: 1 }}>
         <T b size={17} numberOfLines={1}>
-          {hour < 12
-            ? "Good morning"
-            : hour < 17
-              ? "Good afternoon"
-              : "Good evening"}
+          {hour < 5
+            ? "Hello"
+            : hour < 12
+              ? "Good morning"
+              : hour < 17
+                ? "Good afternoon"
+                : "Good evening"}
           , {db.nickname || db.name.split(" ")[0]}
         </T>
         <T size={13} c={gray}>

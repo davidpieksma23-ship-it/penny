@@ -53,6 +53,8 @@ export function pennyServer(file, origin, send, coach) {
       res.setHeader("access-control-allow-methods", "GET, POST");
     }
     if (req.method === "OPTIONS") return reply(200, {});
+    if (req.method === "GET" && req.url === "/health")
+      return reply(200, { ok: true });
     try {
       const post = req.method === "POST";
       let data = {};
@@ -450,5 +452,8 @@ if (
     process.env.WEB_ORIGIN,
     send,
     coach,
-  ).listen(Number(process.env.PORT || 3030), "127.0.0.1");
+  ).listen(
+    Number(process.env.PORT || 3030),
+    process.env.PENNY_BIND || "127.0.0.1",
+  );
 }

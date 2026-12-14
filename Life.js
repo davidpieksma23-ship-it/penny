@@ -64,7 +64,15 @@ export function Studio() {
         <Penny
           personality={db.personality}
           size={154}
-          mood={mood === 2 ? "encouraging" : "happy"}
+          mood={
+            line
+              ? "curious"
+              : mood === 2
+                ? "encouraging"
+                : mood === 1
+                  ? "thinking"
+                  : "happy"
+          }
           look={db.look}
           still={db.still}
         />
@@ -92,6 +100,12 @@ export function Studio() {
         icon={CalendarDays}
         title="Daily briefing"
         press={() => go("Briefing")}
+      />
+      <Row
+        icon={BookOpen}
+        title="Weekly reflection"
+        sub={db.challenge ? "View your challenge" : "Try a seven-day challenge"}
+        press={() => go("Reflection")}
       />
       <Row icon={Heart} title="Money memories" press={() => go("Memories")} />
       <Row icon={Sun} title="Customise Penny" press={() => go("Closet")} />
@@ -142,7 +156,7 @@ export function Studio() {
       </T>
       <Field label="Reflection" icon={Heart} value={note} set={write} />
       <T size={13} c={gray}>
-        Reflections are included in manual budget backups. They stay out of AI
+        Reflections are included in budget backups. They stay out of AI
         requests.
       </T>
       <Action

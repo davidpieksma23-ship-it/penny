@@ -1,4 +1,4 @@
-# Penny 2.5
+# Penny 2.5.1
 
 [Android releases](https://github.com/keeystanley-ops/budget-app/releases) · [Screen review](REVIEW.md) · [Visual system](DESIGN.md)
 
@@ -6,7 +6,11 @@ Penny is a native Expo SDK 54 budget companion. **Get started** opens guest setu
 Open **Penny’s world** from Home to personalise your companion, record a check-in, review spending or explore a purchase. Saved scenarios leave your ledger untouched. In the companion chat, try “Spent 25 on lunch” and review the proposed entry before saving.
 
 
-## Changes awaiting release
+## Penny 2.5.1
+
+- **Penny’s world → Weekly reflection** compares spending with the previous seven days and tracks an optional challenge. Check in on three distinct days or choose a savings contribution target.
+- **Settings → Appearance & Penny** selects the category threshold and native reminder types. Choose bill, payday, Sunday or wish-list reminders. Penny combines events on the same date. The app schedules up to 60 dates ahead and refreshes them when you open it.
+- **Settings → Restore budget** reviews a trusted JSON export before replacing the local copy. A previous copy stays on the device for recovery. Restore pauses automatic sync and device reminders. Exported JSON files are plaintext and include notes. Keep them private.
 
 - **Insights → Spending changes** compares the last 7, 30, 90 or 365 days with the preceding interval. Tap a bar to inspect a time range or a category to inspect the entries. Recurring cost review uses three monthly charges with the same name. Selecting a candidate estimates a full year at its latest price.
 - **Goals → Debt planner** shows the effect of extra payments and six months of the projected schedule at a time. Estimates assume the total monthly payment stays fixed as individual balances reach zero.
@@ -59,6 +63,18 @@ Email codes expire in ten minutes. Passwords are salted and hashed with scrypt. 
 - Android launchers can add Daily guide and Until payday widgets. Amounts are hidden by default. Enable figures on this device in Settings and open Penny to refresh. A launcher can retain a rendered snapshot. Avoid enabling figures on a shared phone.
 
 Online guidance is off by default. When enabled for a visit, a question and summary go to the configured server. The AI request excludes transaction lists, merchants, notes and account identifiers. Avoid including identifying details in the question. The server limits each account to ten uncached requests per UTC day per running process. Local calculations remain visible when the provider is unavailable. The assistant has no tools to change a budget or retrieve external facts.
+
+## Optional container deployment
+
+Run these from the repository root with the server environment variables above configured on the host. The installer verifies the pinned mail dependency on the host before the image is built. The image contains the server and its mail dependency. Credentials stay outside the build context.
+
+```sh
+npm ci --prefix deploy --omit=dev --ignore-scripts --no-audit --no-fund
+docker compose -p penny -f deploy/compose.yaml up --build -d
+curl --fail http://127.0.0.1:3030/health
+```
+
+The compose service listens on host loopback. Put it behind a rate-limited HTTPS reverse proxy before connecting the app. The health endpoint checks service availability only. Verify mail delivery and coaching separately. Keep the named database volume on encrypted storage, back it up before upgrades and test recovery. Use a dedicated deployment location and restrict access to the Docker host.
 
 ## Android release
 

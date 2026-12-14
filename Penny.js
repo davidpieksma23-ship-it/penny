@@ -51,6 +51,18 @@ const breath = {
   from: { transform: [{ translateY: 2 }, { scale: 1 }] },
   to: { transform: [{ translateY: -5 }, { scale: 1.025 }] },
 };
+const consider = {
+  from: { transform: [{ rotate: "-4deg" }, { translateY: 1 }] },
+  to: { transform: [{ rotate: "4deg" }, { translateY: -3 }] },
+};
+const lean = {
+  from: { transform: [{ rotate: "0deg" }, { scale: 1 }] },
+  to: { transform: [{ rotate: "5deg" }, { scale: 1.035 }] },
+};
+const doze = {
+  from: { transform: [{ translateY: 1 }, { scaleY: 1 }] },
+  to: { transform: [{ translateY: 3 }, { scaleY: 0.976 }] },
+};
 const blink = {
   "0%, 91%, 100%": { transform: [{ scaleY: 1 }] },
   "95%": { transform: [{ scaleY: 0.08 }] },
@@ -75,7 +87,8 @@ export function Penny({
   const focused = useIsFocused(),
     reduced = useReducedMotion();
   const [play, set] = useState(celebrate),
-    [rest, sleep] = useState(false);
+    [rest, sleep] = useState(false),
+    [touch, aim] = useState(null);
   useEffect(() => {
     sleep(false);
     const t = setTimeout(() => sleep(true), 45000);
@@ -110,6 +123,11 @@ export function Penny({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={onPress ? "Talk to Penny" : "Say hello to Penny"}
+      accessibilityHint={
+        onLongPress ? "Hold to open Penny’s world." : undefined
+      }
+      onPressIn={(e) => aim(e.nativeEvent.locationX < size / 2 ? -1 : 1)}
+      onPressOut={() => aim(null)}
       onLongPress={onLongPress}
       onPress={() => {
         set(true);
@@ -175,14 +193,29 @@ export function Penny({
       <Animated.View
         style={[
           layers,
-          motion &&
-            !resting && {
-              animationName: play ? reaction : breath,
-              animationDuration: play ? 460 : 2100,
-              animationTimingFunction: "ease-in-out",
-              animationIterationCount: play ? 2 : "infinite",
-              animationDirection: play ? "normal" : "alternate",
-            },
+          motion && {
+            animationName: play
+              ? reaction
+              : resting
+                ? doze
+                : thinking
+                  ? consider
+                  : curious
+                    ? lean
+                    : breath,
+            animationDuration: play
+              ? 460
+              : resting
+                ? 3200
+                : thinking
+                  ? 1150
+                  : curious
+                    ? 1450
+                    : 2100,
+            animationTimingFunction: "ease-in-out",
+            animationIterationCount: play ? 2 : "infinite",
+            animationDirection: play ? "normal" : "alternate",
+          },
         ]}
       >
         <Svg width={size} height={size} viewBox="0 0 260 260">
@@ -297,6 +330,18 @@ export function Penny({
             transform="translate(130 181) scale(.85)"
             fill="#fff9d4"
           />
+          {resting && (
+            <G
+              stroke="#79699a"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              fill="none"
+              strokeWidth="3"
+            >
+              <Path d="M197 67h9l-9 9h9" />
+              <Path d="M211 45h13l-13 13h13" />
+            </G>
+          )}
           {thinking &&
             [0, 1, 2].map((i) => (
               <Circle
@@ -352,7 +397,7 @@ export function Penny({
           <Svg width="100%" height="100%" viewBox="0 0 260 34">
             {[98, 162].map((x, i) => (
               <G key={x} transform={`translate(${x} 18)`}>
-                {happy || resting ? (
+                {!touch && (happy || resting) ? (
                   <Path
                     d={resting ? "M-8 2 Q0 9 8 2" : "M-8 2 Q0 -11 8 2"}
                     stroke="#362737"
@@ -363,11 +408,13 @@ export function Penny({
                 ) : (
                   <G
                     transform={
-                      thinking
-                        ? "translate(4 -3)"
-                        : curious
-                          ? "translate(3 4)"
-                          : ""
+                      touch
+                        ? "translate(" + touch * 4 + " 0)"
+                        : thinking
+                          ? "translate(4 -3)"
+                          : curious
+                            ? "translate(3 4)"
+                            : ""
                     }
                   >
                     <Ellipse rx="8.2" ry="11" fill="#35273a" />

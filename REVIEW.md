@@ -53,3 +53,7 @@ Design and interaction notes for this milestone. Browser checks cover responsive
 | Debt schedule | Showed each payment, its interest portion and remaining balance. Paged the schedule in six-month groups to keep long plans manageable. |
 | Household splits | Made splitting optional, previewed each share and distinguished estimates from actual transfers. Historical entries retain their original participants. |
 | Recovery mode | Separated essentials still to buy from reserved bills. Showed the uncovered amount whenever a weekly plan would be unaffordable. |
+| Weekly reflection | Added a seven-day comparison with a missing-history explanation. Check-in and contribution challenges are optional and have a visible stop action. |
+| Notifications | Replaced the fixed groceries row with all categories at the selected threshold. Combined reminders on the same day and removed amounts and names from device messages. |
+| Restore budget | Added a summary before replacement, validation and a previous-copy recovery path. Restoring pauses sync and reminders and hides Home amounts. |
+| Companion | Added gaze on touch, quieter sleeping motion, a thinking tilt and curious lean. Full motion remains conditional on app and system settings. |

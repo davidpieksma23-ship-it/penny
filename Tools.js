@@ -119,6 +119,12 @@ export function Preferences() {
         ]}
         {...pref("locale", "en-US")}
       />
+      <Select
+        label="Category alert threshold"
+        items={["50%", "75%", "80%", "90%", "100%"]}
+        value={(db.threshold ?? 80) + "%"}
+        set={(v) => save({ threshold: parseInt(v) })}
+      />
       <View style={s.panel}>
         <Toggle title="Show Penny" {...pref("showPenny", true)} />
         <Toggle title="Reduce motion" {...pref("still", false)} />
@@ -127,23 +133,32 @@ export function Preferences() {
       </View>
       {!demo && Platform.OS !== "web" && (
         <>
-          <Toggle
-            title="On-device bill reminders"
-            value={db.remind}
-            set={async (on) => {
-              try {
-                if (on && !(await permit()))
-                  return warn("Allow notifications in device settings.");
-                save({ remind: on });
-                warn("");
-              } catch {
-                warn("Notifications unavailable.");
-              }
-            }}
-          />
-          {db.remind && (
+          <T b>Device reminders</T>
+          {Object.entries({
+            remind: "Bills due today",
+            payPing: "Expected payday",
+            wishPing: "Wish list review",
+            weekPing: "Sunday reflection",
+          }).map(([key, title]) => (
+            <Toggle
+              key={key}
+              title={title}
+              value={!!db[key]}
+              set={async (on) => {
+                try {
+                  if (on && !(await permit()))
+                    return warn("Allow notifications in device settings.");
+                  save({ [key]: on });
+                  warn("");
+                } catch {
+                  warn("Notifications unavailable.");
+                }
+              }}
+            />
+          ))}
+          {(db.remind || db.payPing || db.wishPing || db.weekPing) && (
             <Select
-              label="Remind on due dates"
+              label="Reminder time"
               items={["8:00", "9:00", "12:00", "17:00", "19:00"]}
               value={(db.hour ?? 9) + ":00"}
               set={(v) => save({ hour: parseInt(v) })}

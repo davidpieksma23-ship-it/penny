@@ -1,3 +1,4 @@
+import { thresholds } from "./routines";
 import Papa from "papaparse";
 import { Penny } from "./Penny";
 import React, { useState } from "react";
@@ -561,27 +562,42 @@ export function Report() {
 }
 export function Notifications() {
   const { db, L, go, m, money, save } = useApp(),
-    i = 1,
-    rate = L.limits[i] ? L.used[i] / L.limits[i] : 0;
+    alerts = thresholds(L, db.threshold ?? 80);
   React.useEffect(() => {
     if (!db.read) save({ read: true });
   }, []);
   return (
     <Shell title="Penny" brand>
       <Jump title="Notifications" />
-      {db.alerts[0] && (
-        <Row
-          box
-          title={db.names[i] + " " + Math.round(rate * 100) + "% used"}
-          sub={money(L.used[i]) + " of " + money(L.limits[i])}
-          icon={catIcon(i)}
-          press={() => go("Category", { i })}
-        >
-          <View style={{ marginTop: 8 }}>
-            <Bar value={rate} />
-          </View>
-        </Row>
-      )}
+      <Row
+        title="Weekly reflection"
+        icon={CalendarDays}
+        press={() => go("Reflection")}
+      />
+      {db.alerts[0] &&
+        (alerts.length ? (
+          alerts.map(({ i, ratio, spent, limit }) => (
+            <Row
+              key={i}
+              box
+              title={
+                db.names[i] +
+                (limit
+                  ? " · " + Math.round(ratio * 100) + "% used"
+                  : " · No allocation")
+              }
+              sub={money(spent) + " of " + money(limit)}
+              icon={catIcon(i)}
+              press={() => go("Category", { i })}
+            >
+              <View style={{ marginTop: 8 }}>
+                <Bar value={Math.min(1, ratio)} />
+              </View>
+            </Row>
+          ))
+        ) : (
+          <T>All categories are below your {db.threshold ?? 80}% threshold.</T>
+        ))}
       {db.alerts[1] &&
         L.pending.map((b) => (
           <Row
@@ -610,7 +626,12 @@ export function Notifications() {
           press={() => go("Budget")}
         />
       )}
-      {!db.alerts.some(Boolean) && <T>Reminders are off.</T>}
+      {!db.alerts.some(Boolean) && <T>In-app notifications are off.</T>}
+      <Row
+        icon={Bell}
+        title="Threshold and device reminders"
+        press={() => go("Preferences")}
+      />
       <Row
         icon={Bell}
         title="Notification preferences"
@@ -752,6 +773,9 @@ export function Settings() {
         />
       )}
       <Row title="Import CSV" icon={Upload} press={() => go("ImportCSV")} />
+      {!demo && (
+        <Row title="Restore budget" icon={Folder} press={() => go("Backup")} />
+      )}
       <Btn label="Profile" style={s.tile} onPress={() => open("Profile")}>
         <Avatar size={68} />
         <View style={s.fill}>

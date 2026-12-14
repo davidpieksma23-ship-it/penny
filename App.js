@@ -1,3 +1,6 @@
+import { Backup } from "./Backup";
+import { Reflection } from "./Reflection";
+import { remindersFor } from "./routines";
 import { Trends } from "./Trends";
 import { Region } from "./Region";
 import { updateWidgets } from "./Widget";
@@ -37,7 +40,6 @@ import { Check } from "lucide-react-native";
 import { Context, theme, T, Row, Sheet, s, mint, Calendar, white } from "./ui";
 import {
   blank,
-  upcoming,
   example,
   iso,
   fmt,
@@ -72,6 +74,8 @@ const pages = {
   Studio,
   Coach,
   Trends,
+  Reflection,
+  Backup,
   Household,
   Region,
   Memories,
@@ -217,11 +221,26 @@ export default function App() {
     now = today.slice(0, 7),
     L = ledger(db, m, today);
   useEffect(() => {
-    if (!user || user.remind === undefined) return;
-    reminders(user.remind ? upcoming(user, date, 6) : [], user.hour ?? 9).catch(
-      () => warn("Couldn’t schedule bill reminders. Check device permissions."),
+    if (!user || Platform.OS === "web") return;
+    reminders(remindersFor(user, date), user.hour ?? 9).catch(() =>
+      warn("Couldn’t schedule reminders. Check device permissions."),
     );
-  }, [user?.remind, user?.hour, user?.bills, user?.rows, date]);
+  }, [
+    user?.remind,
+    user?.payPing,
+    user?.weekPing,
+    user?.wishPing,
+    user?.hour,
+    user?.bills,
+    user?.rows,
+    user?.wishes,
+    user?.frequency,
+    user?.payday,
+    user?.secondDay,
+    user?.anchor,
+    user?.planned,
+    date,
+  ]);
   useEffect(() => {
     month(now);
   }, [now]);

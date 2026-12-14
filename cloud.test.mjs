@@ -1,7 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createCoach, pennyServer } from "./server.mjs";
-import { example } from "./data.js";
+import { pennyServer } from "./server.mjs";
+function example() {
+  return {
+    name: "Test",
+    email: "",
+    currency: "USD",
+    started: "2026-01",
+    payday: 15,
+    frequency: "monthly",
+    names: ["A", "B", "C", "D", "E", "F"],
+    accounts: ["Cash"],
+    alerts: [],
+    base: [1, 2, 3, 4, 5, 6],
+    plans: {},
+    rows: [],
+    bills: [],
+    goals: [],
+  };
+}
 import { request, endpoint } from "./cloud.js";
 // Never select a deployment database implicitly. These tests write disposable users.
 const testDatabase = process.env.PENNY_TEST_DATABASE_URL || ":memory:";
@@ -12,15 +29,10 @@ if (
   throw Error("Use a disposable database named penny_test or penny_test_*");
 test("real account sessions isolate budgets, prevent stale writes and revoke on logout", async (t) => {
   const inbox = {};
-  const prompts = [];
   const server = pennyServer(
     testDatabase,
     null,
     (email, code) => (inbox[email] = code),
-    async (prompt) => {
-      prompts.push(prompt);
-      return "Set aside the upcoming bill.";
-    },
   );
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => server.close());
@@ -89,30 +101,6 @@ test("real account sessions isolate budgets, prevent stale writes and revoke on 
     (await household({ action: "read" }, token)).entries[0].people,
     people,
   );
-  const question = {
-    question: "How can I save?",
-    summary: {
-      available: 670,
-      daily: 35.26,
-      days: 19,
-      protected: 600,
-      bills: 250,
-      spent: 1680,
-      budget: 2600,
-      currency: "USD",
-      personality: "Direct",
-      country: "US",
-      focus: "Save more",
-      rows: body.budget.rows,
-      note: "private",
-    },
-  };
-  await api("guidance", question, token);
-  await api("guidance", question, token);
-  assert.equal(prompts.length, 1);
-  assert.ok(
-    !prompts[0].includes("Fresh Market") && !prompts[0].includes("private"),
-  );
   await api("logout", {}, token);
   await assert.rejects(api("budget", null, token), { status: 401 });
   await api("forgot", { email: a.email });
@@ -126,15 +114,6 @@ test("real account sessions isolate budgets, prevent stale writes and revoke on 
   await assert.rejects(api("budget", null, reset.token), { status: 401 });
   assert.throws(() => endpoint("http://example.com"));
 });
-import { direction } from "./syncLogic.js";
-test("sync refuses ambiguous replacement after offline edits", () => {
-  assert.equal(direction("a", "b", "c"), "conflict");
-  assert.equal(direction("a", "a", "b"), "download");
-  assert.equal(direction("a", "b", "a"), "upload");
-  assert.equal(direction("a", "b", "b"), "clean");
-  assert.equal(direction(null, "b", "c"), "conflict");
-});
-
 test("Clerk sessions isolate budgets and never claim an existing email", async (t) => {
   let removed, code;
   const identities = {
@@ -154,7 +133,7 @@ test("Clerk sessions isolate budgets and never claim an existing email", async (
       email: "old@example.com",
     },
   };
-  const server = pennyServer(testDatabase, null, (_, c) => (code = c), null, {
+  const server = pennyServer(testDatabase, null, (_, c) => (code = c), {
     identify(token) {
       if (!identities[token]) throw Error();
       return identities[token];
@@ -187,58 +166,28 @@ test("Clerk sessions isolate budgets and never claim an existing email", async (
   assert.equal(removed, "two");
 });
 
-test("Dahl routes only to the intended MiniMax endpoint and returns the final answer", async () => {
-  const mock = {
-    DAHL_API_KEY: "synthetic",
-    AI_ENDPOINT: "https://invalid.example",
-    AI_MODEL: "other",
-  };
+import { clerkAuth } from "./clerkAuth.js";
+test("Clerk signup activates only after email verification", async () => {
   const calls = [];
-  const coach = createCoach(mock, async (url, options) => {
-    calls.push({ url, ...options });
-    return Response.json({
-      choices: [
-        {
-          finish_reason: "stop",
-          message: { content: "<think>internal</think>\nSave a small buffer." },
-        },
-      ],
-    });
-  });
-  const input = JSON.stringify({ question: "How should I plan?" });
-  assert.equal(await coach(input), "Save a small buffer.");
-  const [r] = calls;
-  assert.equal(r.url, "https://inference.dahl.global/v1/chat/completions");
-  assert.equal(r.headers.Authorization, "Bearer synthetic");
-  assert.equal(r.redirect, "error");
-  const body = JSON.parse(r.body);
-  assert.equal(body.model, "MiniMaxAI/MiniMax-M2.7");
-  assert.deepEqual(body.messages[1], { role: "user", content: input });
-  assert.ok(!createCoach({}));
-  assert.throws(() => createCoach({ ...mock, AI_KEY: "another" }));
-});
-
-test("Dahl fails closed when unavailable or returning partial output", async () => {
-  for (const reply of [
-    () => new Response(null, { status: 429 }),
-    () => {
-      throw new Error("offline");
+  const signup = {
+    isLoaded: true,
+    signUp: {
+      create: async () => ({ status: "missing_requirements" }),
+      prepareEmailAddressVerification: async ({ strategy }) =>
+        calls.push(strategy),
+      attemptEmailAddressVerification: async () => ({
+        status: "complete",
+        createdSessionId: "verified",
+      }),
     },
-    () =>
-      Response.json({
-        choices: [{ message: { content: "<think>incomplete" } }],
-      }),
-    () =>
-      Response.json({
-        choices: [{ message: { content: "partial" }, finish_reason: "length" }],
-      }),
-    () =>
-      Response.json({
-        choices: [{ message: { reasoning_content: "private" } }],
-      }),
-  ])
-    assert.equal(
-      await createCoach({ DAHL_API_KEY: "synthetic" }, reply)("{}"),
-      null,
-    );
+    setActive: async ({ session }) => calls.push(session),
+  };
+  const submit = clerkAuth({ isLoaded: true }, signup);
+  assert.equal(
+    await submit("register", "test@example.com", "synthetic"),
+    "verify",
+  );
+  assert.deepEqual(calls, ["email_code"]);
+  await submit("verify", null, null, "123456");
+  assert.deepEqual(calls, ["email_code", "verified"]);
 });

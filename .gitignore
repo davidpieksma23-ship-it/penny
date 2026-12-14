@@ -6,3 +6,7 @@ dist/
 *.sqlite*
 android/
 ios/
+
+.env.*
+!.env.example
+.clerk/

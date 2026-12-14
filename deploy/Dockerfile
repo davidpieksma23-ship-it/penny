@@ -3,7 +3,7 @@ WORKDIR /srv/penny
 RUN mkdir /data && chown node:node /data /srv/penny
 USER node
 COPY --chown=node:node deploy/package*.json ./
-COPY --chown=node:node deploy/node_modules/nodemailer ./node_modules/nodemailer
+COPY --chown=node:node deploy/node_modules ./node_modules
 COPY --chown=node:node cloud.js server.mjs ./
 ENV PENNY_DB=/data/penny.sqlite PENNY_BIND=0.0.0.0 PORT=3030
 EXPOSE 3030

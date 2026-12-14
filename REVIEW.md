@@ -1,3 +1,17 @@
+# Penny 2.6 visual review
+
+| Screen | Issue and change |
+| --- | --- |
+| Welcome | Account entry was hard to find. Sign up and Sign in now appear with Guest and Demo. |
+| Account | Server configuration competed with sign-in. It now expands when needed in the original provider flow. |
+| Home | Crowded forecast details now open on demand. The fourth shortcut was truncated at 340px and now reads Timeline. |
+| Accounts | The net worth figure blended into the list. Its card now includes currency and account count. |
+| Budget | The gold balance panel competed with primary actions. A forest panel separates the amount from category controls. |
+| Details | Removed a decorative barcode that could suggest a real payment receipt. |
+| Goals | The overview now uses the forest surface with progress and amount. |
+| Insights | The summary now combines the chart, spending and allocation. |
+| Remaining screens | Shared typography, theme, navigation and controls updated. Individual device review remains pending. |
+
 # Penny 2.0 screen review
 
 Design and interaction notes for this milestone. Browser checks cover responsive Expo layouts and example flows. Device authentication, notification delivery, motion performance, and encrypted upgrade behaviour need physical checks.

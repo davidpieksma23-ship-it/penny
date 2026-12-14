@@ -19,6 +19,8 @@ jobs:
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
       EXPO_NO_TELEMETRY: "1"
+      EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+      EXPO_PUBLIC_PENNY_SERVER: ${{ vars.EXPO_PUBLIC_PENNY_SERVER }}
     steps:
       - name: Validate release tag
         run: '[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'

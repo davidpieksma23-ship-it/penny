@@ -127,3 +127,55 @@ test("sync refuses ambiguous replacement after offline edits", () => {
   assert.equal(direction("a", "b", "b"), "clean");
   assert.equal(direction(null, "b", "c"), "conflict");
 });
+
+test("Clerk sessions isolate budgets and never claim an existing email", async (t) => {
+  let removed, code;
+  const identities = {
+    "test.one.jwt": {
+      id: "issuer|one",
+      subject: "one",
+      email: "one@example.com",
+    },
+    "test.two.jwt": {
+      id: "issuer|two",
+      subject: "two",
+      email: "two@example.com",
+    },
+    "test.bad.jwt": {
+      id: "issuer|bad",
+      subject: "bad",
+      email: "old@example.com",
+    },
+  };
+  const server = pennyServer(":memory:", null, (_, c) => (code = c), null, {
+    identify(token) {
+      if (!identities[token]) throw Error();
+      return identities[token];
+    },
+    remove(id) {
+      removed = id;
+    },
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  t.after(() => server.close());
+  const api = (...args) =>
+    request("http://127.0.0.1:" + server.address().port, ...args);
+  const email = "old@example.com",
+    password = "test password phrase";
+  await api("register", { email, password });
+  const old = await api("verify", { email, code });
+  await assert.rejects(api("budget", null, "test.bad.jwt"), { status: 409 });
+  await assert.rejects(api("budget", null, "test.expired.jwt"), {
+    status: 401,
+  });
+  await api("budget", { budget: example(), revision: 0 }, "test.one.jwt");
+  assert.equal((await api("budget", null, "test.one.jwt")).revision, 1);
+  for (const token of [old.token, "test.two.jwt"])
+    assert.equal((await api("budget", null, token)).revision, 0);
+  await assert.rejects(api("forgot", { email: "one@example.com" }), {
+    status: 403,
+  });
+  await assert.rejects(api("delete", {}, "test.two.jwt"), { status: 400 });
+  await api("delete", { confirm: true }, "test.two.jwt");
+  assert.equal(removed, "two");
+});

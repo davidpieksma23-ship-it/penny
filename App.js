@@ -1,3 +1,4 @@
+import { Identity } from "./Identity";
 import { Backup } from "./Backup";
 import { Reflection } from "./Reflection";
 import { remindersFor } from "./routines";
@@ -134,6 +135,13 @@ function Screen({ route, navigation }) {
   );
 }
 export default function App() {
+  return (
+    <Identity>
+      <BudgetApp />
+    </Identity>
+  );
+}
+function BudgetApp() {
   const [fonts, fontError] = useFonts({
     Title: Manrope_800ExtraBold,
     Body: Manrope_500Medium,

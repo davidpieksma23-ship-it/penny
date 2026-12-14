@@ -68,28 +68,28 @@ export function theme(dark) {
   last = dark;
   [ink, mint, lime, white, gray, line, red, green, pale, cover] = dark
     ? [
-        "#faf6ff",
-        "#242335",
-        "#655c9b",
-        "#302e43",
-        "#d1ccdf",
-        "#514c65",
-        "#ff9da2",
-        "#9be6cb",
-        "#474563",
-        "#28263e",
+        "#fff9e9",
+        "#082d24",
+        "#846029",
+        "#113f33",
+        "#c2d4c7",
+        "#31594a",
+        "#ffa695",
+        "#9ee3bc",
+        "#245444",
+        "#12372d",
       ]
     : [
-        "#242032",
-        "#f5f3fa",
-        "#c5c7fa",
-        "#ffffff",
-        "#5d586b",
-        "#e8e5ef",
-        "#a32741",
-        "#196958",
-        "#eeedff",
-        "#d7e6ff",
+        "#10392e",
+        "#f5efe3",
+        "#f1bb50",
+        "#fffbf3",
+        "#59675c",
+        "#e6decf",
+        "#a2372b",
+        "#196145",
+        "#e5eddd",
+        "#e5ead6",
       ];
   s = StyleSheet.create({
     row: { flexDirection: "row", alignItems: "center", gap: 12 },
@@ -103,10 +103,10 @@ export function theme(dark) {
     fill: { flex: 1 },
     stack: { gap: 10 },
     wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-    panel: { padding: 16, borderRadius: 21, backgroundColor: white, gap: 12 },
+    panel: { padding: 16, borderRadius: 19, backgroundColor: white, gap: 12 },
     dark: { backgroundColor: ink, padding: 21, borderRadius: 24, gap: 10 },
     tile: {
-      minHeight: 62,
+      minHeight: 60,
       borderRadius: 18,
       backgroundColor: white,
       flexDirection: "row",
@@ -118,14 +118,14 @@ export function theme(dark) {
     round: {
       width: 46,
       height: 46,
-      borderRadius: 25,
+      borderRadius: 15,
       backgroundColor: white,
       alignItems: "center",
       justifyContent: "center",
     },
     pill: {
       minHeight: 54,
-      borderRadius: 50,
+      borderRadius: 15,
       paddingHorizontal: 18,
       paddingVertical: 10,
       gap: 10,
@@ -139,7 +139,7 @@ export function theme(dark) {
       minWidth: 0,
       color: ink,
       fontFamily: "Title",
-      fontSize: 18,
+      fontSize: 17,
       padding: 0,
     },
     box: {
@@ -236,17 +236,17 @@ export function Action({
       onPress={press}
       style={[
         s.pill,
-        { backgroundColor: ink },
+        { backgroundColor: "#F3BC51" },
         light && { backgroundColor: white, borderWidth: 1, borderColor: ink },
         style,
       ]}
     >
-      {Icon && <Icon color={light ? ink : white} size={22} />}
+      {Icon && <Icon color={light ? ink : "#11382C"} size={22} />}
       <T
         b
         size={17}
         style={{ flexShrink: 1, textAlign: "center" }}
-        c={light ? ink : white}
+        c={light ? ink : "#11382C"}
       >
         {title}
       </T>
@@ -363,7 +363,7 @@ export function Row({
         <T
           b
           c={accent || ink}
-          size={18}
+          size={16}
           style={{ maxWidth: "55%", textAlign: "right" }}
         >
           {value}
@@ -472,7 +472,7 @@ export function Bar({ value, dark }) {
   return (
     <View
       style={{
-        backgroundColor: dark ? "#817c91" : line,
+        backgroundColor: dark ? "#709687" : line,
         borderRadius: 12,
         height: dark ? 10 : 8,
         overflow: "hidden",
@@ -485,7 +485,7 @@ export function Bar({ value, dark }) {
           height: "100%",
           width: Math.max(0, Math.min(1, value || 0)) * 100 + "%",
           borderRadius: 12,
-          backgroundColor: dark ? lime : "#8074cd",
+          backgroundColor: dark ? lime : "#257258",
         }}
       />
     </View>
@@ -739,18 +739,12 @@ export function Shell({
     >
       <Avatar />
       <View style={{ flexShrink: 1 }}>
-        <T b size={17} numberOfLines={1}>
-          {hour < 5
-            ? "Hello"
-            : hour < 12
-              ? "Good morning"
-              : hour < 17
-                ? "Good afternoon"
-                : "Good evening"}
-          , {db.nickname || db.name.split(" ")[0]}
+        <T b size={10} c={gray} style={{ letterSpacing: 1.35 }}>
+          WELCOME BACK
         </T>
-        <T size={13} c={gray}>
-          {demo ? "Demo budget" : "My budget"}
+        <T b size={17} numberOfLines={1}>
+          {db.nickname || db.name}
+          {demo ? " · Demo" : ""}
         </T>
       </View>
     </Btn>
@@ -850,7 +844,7 @@ export function Shell({
               <View
                 style={[
                   s.split,
-                  { paddingVertical: 9, paddingHorizontal: 12, gap: 2 },
+                  { paddingVertical: 5, paddingHorizontal: 12, gap: 2 },
                 ]}
               >
                 {[House, ChartPie, Plus, Target, ChartNoAxesColumn].map(
@@ -866,21 +860,29 @@ export function Shell({
                         {
                           alignSelf: "center",
                           gap: 3,
-                          minHeight: 56,
+                          minHeight: 52,
                           borderRadius: i === 2 ? 30 : 16,
                           width: i === 2 ? 52 : "100%",
                           backgroundColor:
-                            i === 2 ? ink : tab === i ? pale : white,
+                            i === 2 ? (dark ? "#F3BC51" : "#103F31") : white,
                         },
                       ]}
                     >
                       <Icon
-                        color={i === 2 ? white : ink}
+                        color={
+                          i === 2
+                            ? dark
+                              ? "#103F31"
+                              : "#F3BC51"
+                            : tab === i
+                              ? ink
+                              : gray
+                        }
                         size={i === 2 ? 30 : 23}
                         strokeWidth={tab === i ? 2.5 : 1.8}
                       />
                       {i !== 2 && (
-                        <T b size={12}>
+                        <T b={tab === i} c={tab === i ? ink : gray} size={11}>
                           {tabs[i]}
                         </T>
                       )}

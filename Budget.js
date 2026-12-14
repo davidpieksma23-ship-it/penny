@@ -1,3 +1,5 @@
+import { Surface, Caption } from "./Surface";
+import { Dashboard } from "./Finance";
 import { Capture } from "./Capture";
 import { Sun } from "lucide-react-native";
 import { Penny } from "./Penny";
@@ -212,13 +214,8 @@ function Remaining({ amount }) {
 }
 export function Home() {
   const { L, go, money, db, today, m, now, month, save, hour } = useApp();
-  const f = forecast(db, today),
-    tip = guidance(db, today, f);
   const [open, expand] = useState(false);
   const hide = db.hidden;
-  const visible = (n) => (hide ? "••••" : money(n, true));
-  const label =
-    f?.free < 0 ? "Shortfall before payday" : "Available until payday";
   const current = m === now;
   const records = current ? L : ledger(db, now, today);
   const navigate = (name) => {
@@ -227,210 +224,38 @@ export function Home() {
   };
   return (
     <Shell top tab={0}>
-      <View style={{ alignItems: "center", gap: 3 }}>
-        {db.showPenny !== false && (
-          <Penny
-            personality={db.personality}
-            look={db.look}
-            onLongPress={() => navigate("Studio")}
-            size={152}
-            mood={
-              (hour < 6 || hour >= 22) && tip.mood !== "concerned"
-                ? "resting"
-                : tip.mood
-            }
-            still={db.still}
-            onPress={() => navigate("Companion")}
-          />
-        )}
-        {f ? (
-          <>
-            <Btn
-              label="Explain available balance"
-              outer={{ width: "100%" }}
-              onPress={() => expand(!open)}
-              style={{ alignItems: "center", gap: 2 }}
-            >
-              <View style={[s.row, { gap: 5 }]}>
-                <T size={15} c={gray}>
-                  {label}
-                </T>
-                <ChevronDown color={gray} size={16} />
-              </View>
-              <Balance value={visible(f.free)} negative={f.free < 0} />
-            </Btn>
-            <Btn
-              label="Payday forecast"
-              onPress={() => navigate("Forecast")}
-              style={[s.row, { minHeight: 44, gap: 7 }]}
-            >
-              <CalendarDays size={17} color={ink} />
-              <T b size={15} style={{ flexShrink: 1, textAlign: "center" }}>
-                {f.count} {f.count === 1 ? "day" : "days"} to{" "}
-                {short(f.next.day)} · {visible(f.perDay)}/day
-              </T>
-              <ChevronRight color={ink} size={16} />
-            </Btn>
-          </>
-        ) : (
-          <>
-            <H size={26}>Confirm your payday</H>
-            <T style={{ textAlign: "center", marginBottom: 12 }}>
-              I need a pay schedule and your current balance to calculate what’s
-              available.
-            </T>
-            <Action
-              title="Confirm details"
-              press={() => {
-                month(now);
-                go("Income", { edit: true });
-              }}
-            />
-          </>
-        )}
-      </View>
-      {open && f && !hide && (
-        <View style={s.panel}>
-          {[
-            ["Spendable balances", f.balances],
-            ["Unpaid before payday", -f.due],
-            ["Protected savings", -f.protected],
-            ["Available", f.free],
-          ].map(([title, v]) => (
-            <View style={s.split} key={title}>
-              <T>{title}</T>
-              <T b>{visible(v)}</T>
-            </View>
-          ))}
-          <T size={14} c={gray}>
-            I divide positive funds by {f.count} days, including today. Expected
-            pay stays out until you record it.
-          </T>
+      <Dashboard
+        navigate={navigate}
+        hide={hide}
+        toggle={() => save({ hidden: !hide })}
+        open={open}
+        expand={expand}
+      />
+      {!hide && (
+        <View>
+          <Section title="Recent activity" press={() => navigate("Activity")} />
+          <TxList recent rows={records.rows.slice(0, 4)} />
         </View>
       )}
-      {f && !hide && !open && (
-        <Btn
-          label="Penny’s suggestion"
-          onPress={() => navigate("Companion")}
-          style={[
-            s.row,
-            {
-              backgroundColor: "#ffffff22",
-              borderRadius: 18,
-              paddingHorizontal: 14,
-              paddingVertical: 12,
-            },
-          ]}
+      <Row
+        title="Penny’s world"
+        icon={Sun}
+        sub="Companion, check-ins and more"
+        press={() => navigate("Studio")}
+      />
+      <Row
+        title="Daily briefing"
+        icon={CalendarDays}
+        press={() => navigate("Briefing")}
+      />
+      {!hide && (
+        <Row
+          title={monthName(now) + " spending"}
+          sub={money(records.spent) + " spent of " + money(records.budget)}
+          press={() => navigate("Budget")}
         >
-          <View style={s.fill}>
-            <T style={{ lineHeight: 23 }}>{voice(db, tip.text)}</T>
-          </View>
-          <ChevronRight size={19} color={ink} />
-        </Btn>
-      )}
-      <View style={s.split}>
-        <Link title="Penny’s world" press={() => navigate("Studio")} />
-        <Link title="Time machine" press={() => navigate("Timeline")} />
-      </View>
-      <View style={[s.row, { gap: 8 }]}>
-        {[
-          ["Accounts", Wallet, "Wallets"],
-          ["Bills", CalendarDays, "Bills"],
-          ["Forecast", ChartNoAxesColumn, "Forecast"],
-        ].map(([title, Icon, page]) => (
-          <Btn
-            key={page}
-            label={title}
-            outer={s.fill}
-            onPress={() => navigate(page)}
-            style={[
-              s.center,
-              {
-                backgroundColor: white,
-                borderRadius: 19,
-                gap: 6,
-                minHeight: 76,
-              },
-            ]}
-          >
-            <Icon size={22} color={ink} />
-            <T size={14} b>
-              {title}
-            </T>
-          </Btn>
-        ))}
-      </View>
-      {hide ? (
-        <Action title="Show balances" press={() => save({ hidden: false })} />
-      ) : (
-        <>
-          {f && (
-            <View style={{ gap: 1 }}>
-              <Btn
-                onPress={() => navigate("Wallets")}
-                style={[s.split, { paddingHorizontal: 5, minHeight: 46 }]}
-              >
-                <T c={gray} style={s.fill}>
-                  Spendable accounts
-                </T>
-                <T b>{money(f.balances, true)}</T>
-              </Btn>
-              {f.bills.length > 0 && (
-                <Btn
-                  onPress={() => navigate("Bills")}
-                  style={[s.split, { paddingHorizontal: 5, minHeight: 46 }]}
-                >
-                  <T c={gray} style={s.fill}>
-                    {f.bills.length} unpaid{" "}
-                    {f.bills.length === 1 ? "bill" : "bills"} before payday
-                  </T>
-                  <T b>{money(-f.due, true)}</T>
-                </Btn>
-              )}
-              {f.protected > 0 && (
-                <Btn
-                  onPress={() => navigate("Wallets")}
-                  style={[s.split, { paddingHorizontal: 5, minHeight: 46 }]}
-                >
-                  <T c={gray} style={s.fill}>
-                    Protected savings
-                  </T>
-                  <T b>{money(-f.protected, true)}</T>
-                </Btn>
-              )}
-            </View>
-          )}
-          <Row
-            title="Daily briefing"
-            icon={Sun}
-            press={() => navigate("Briefing")}
-          />
-          <View>
-            <Section
-              title="Recent activity"
-              press={() => navigate("Activity")}
-            />
-            <TxList recent rows={records.rows.slice(0, 4)} />
-          </View>
-          <Row
-            title={monthName(now) + " spending"}
-            sub={money(records.spent) + " spent of " + money(records.budget)}
-            value={
-              money(Math.abs(records.remaining)) +
-              (records.remaining < 0 ? " over" : " left")
-            }
-            press={() => navigate("Budget")}
-          >
-            <View style={{ marginTop: 9 }}>
-              <Bar value={records.spent / records.budget} />
-            </View>
-          </Row>
-          <Row
-            title="Hide Home amounts"
-            icon={EyeOff}
-            press={() => save({ hidden: true })}
-          />
-        </>
+          <Bar value={records.budget ? records.spent / records.budget : 0} />
+        </Row>
       )}
     </Shell>
   );
@@ -487,20 +312,14 @@ export function Budget() {
         icon={CalendarDays}
         press={() => go("Envelopes")}
       />
-      <View
-        style={[
-          s.split,
-          {
-            padding: 20,
-            borderRadius: 20,
-            backgroundColor: lime,
-            overflow: "hidden",
-          },
-        ]}
-      >
-        <H size={24} style={s.fill}>
-          {money(L.remaining)} left of {money(L.budget)}
-        </H>
+      <Surface style={s.split}>
+        <View style={s.fill}>
+          <Caption color="#CCE6D8">BUDGET LEFT</Caption>
+          <H size={30} c="#FFF9EE">
+            {money(L.remaining)}
+          </H>
+          <T c="#D7E8D7">of {money(L.budget)}</T>
+        </View>
         {db.showPenny !== false && (
           <Penny
             personality={db.personality}
@@ -509,7 +328,7 @@ export function Budget() {
             still={db.still}
           />
         )}
-      </View>
+      </Surface>
       <Categories />
       <Action
         icon={ArrowLeftRight}
@@ -778,7 +597,13 @@ export function Entry() {
   const { db, p, m, L, save, nav, choose, when, reset } = useApp(),
     item = db.rows.find((t) => t.id === p.id);
   const [kind, toggle] = useState(
-      item?.to ? 2 : item?.refund ? 3 : item?.cat === -1 || p.income ? 1 : 0,
+      item?.to || p.transfer
+        ? 2
+        : item?.refund
+          ? 3
+          : item?.cat === -1 || p.income
+            ? 1
+            : 0,
     ),
     [part, splitAmount] = useState(""),
     [second, splitCategory] = useState(4),
@@ -1006,39 +831,19 @@ export function Details() {
       auto ? go("Income", { edit: true }) : go("Entry", { id: t.id });
   return (
     <Shell title={kind[0].toUpperCase() + kind.slice(1) + " details"} setup>
-      <View style={s.dark}>
-        <View style={s.split}>
-          <View style={s.fill}>
-            <H size={26} c={white}>
-              {t.name}
-            </H>
-            <T c={white}>{auto ? "Planned income" : "Receipt"}</T>
-            <H size={38} c={white}>
-              {money(t.amount, true)}
-            </H>
-          </View>
-          <Spark />
-        </View>
-        <View
-          style={{
-            borderTopWidth: 1,
-            borderStyle: "dashed",
-            borderColor: white,
-          }}
-        />
-        <View style={{ flexDirection: "row", alignSelf: "flex-end", gap: 3 }}>
-          {Array.from({ length: 24 }, (_, i) => (
-            <View
-              key={i}
-              style={{
-                width: i % 4 === 0 ? 3 : 1,
-                height: 22,
-                backgroundColor: white,
-              }}
-            />
-          ))}
-        </View>
-      </View>
+      <Surface style={{ alignItems: "center", paddingVertical: 30 }}>
+        <Banknote size={35} color="#F3BC51" />
+        <Caption color="#CEE6D8">
+          {auto ? "PLANNED INCOME" : kind.toUpperCase()}
+        </Caption>
+        <H size={24} c="#FFF9EE">
+          {t.name}
+        </H>
+        <H size={38} c="#FFF9EE">
+          {money(t.amount, true)}
+        </H>
+        <T c="#D7E8D7">{short(t.day)}</T>
+      </Surface>
       <View style={{ backgroundColor: white, borderRadius: 20 }}>
         {[
           ["Category", Tag, t.to ? "Transfer" : db.names[t.cat] || "Income"],

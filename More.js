@@ -1,3 +1,5 @@
+import { Surface } from "./Surface";
+import { Breakdown } from "./Finance";
 import { thresholds } from "./routines";
 import Papa from "papaparse";
 import { Penny } from "./Penny";
@@ -81,21 +83,21 @@ import { currencies } from "./Setup";
 function Summary({ amount, target, title }) {
   const { money } = useApp();
   return (
-    <View style={s.dark}>
+    <Surface>
       <View style={s.split}>
         <View style={s.fill}>
-          {title && <T c={white}>{title}</T>}
-          <H size={39} c={white}>
+          {title && <T c="#FFF9EE">{title}</T>}
+          <H size={39} c="#FFF9EE">
             {money(amount)}
           </H>
-          <T size={19} c={white}>
+          <T size={19} c="#FFF9EE">
             of {money(target)}
           </T>
         </View>
         {title ? <Spark /> : <Ring ratio={amount / target} />}
       </View>
       <Progress n={amount} total={target} />
-    </View>
+    </Surface>
   );
 }
 function Ring({ ratio }) {
@@ -395,16 +397,8 @@ export function Insights() {
         <Jump title="Insights">
           <Month />
         </Jump>
-        <View style={[s.dark, s.split]}>
-          <View style={s.fill}>
-            <T c={white}>Total spent</T>
-            <H c={white} size={40}>
-              {money(L.spent)}
-            </H>
-          </View>
-          <ChartNoAxesColumn color={lime} size={64} strokeWidth={3} />
-        </View>
       </View>
+      <Breakdown />
       <Chart rows={L.spentRows} />
       <Row
         title="Spending changes"

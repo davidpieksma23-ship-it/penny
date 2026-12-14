@@ -26,19 +26,9 @@ export function Atmosphere({
   return (
     <Sky
       colors={
-        dark && night === "Aurora"
-          ? ["#163843", "#283b54", "#292741", "#191925"]
-          : !dark && skies[sky]
-            ? skies[sky]
-            : !dark && !full && (hour < 6 || hour >= 20)
-              ? ["#c4c6ed", "#e3dcf6", "#eee7fc", "#faf8f7"]
-              : !dark && !full && hour >= 17
-                ? skies["Golden Hour"]
-                : dark
-                  ? ["#242843", "#373047", "#201f30", "#191925"]
-                  : full
-                    ? ["#c4d9fa", "#e2dffa", "#ffe2d3", "#fff8ea"]
-                    : ["#d0dffa", "#eee6f6", "#fff0e2", "#faf8f7"]
+        dark
+          ? ["#082D24", "#0B3127", "#092B23", "#06271F"]
+          : ["#F4EDDF", "#F5EFE3", "#F7F1E6", "#F1E9D9"]
       }
       locations={full ? [0, 0.4, 0.73, 1] : [0, 0.24, 0.49, 0.82]}
       style={{ flex: 1 }}
@@ -465,8 +455,25 @@ export function Habitat({ db, dark, hour, children }) {
         >
           <Defs>
             <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-              <Stop stopColor={night ? "#484578" : "#abcef5"} />
-              <Stop offset="1" stopColor={night ? "#b695c4" : "#fff1dc"} />
+              <Stop
+                stopColor={
+                  night && db.night === "Aurora"
+                    ? "#173E3B"
+                    : night
+                      ? "#484578"
+                      : skies[db.sky]?.[0] || "#abcef5"
+                }
+              />
+              <Stop
+                offset="1"
+                stopColor={
+                  night && db.night === "Aurora"
+                    ? "#74BDB3"
+                    : night
+                      ? "#b695c4"
+                      : skies[db.sky]?.[2] || "#fff1dc"
+                }
+              />
             </LinearGradient>
           </Defs>
           <Path fill={"url(#" + id + ")"} d="M0 0H360V160H0Z" />

@@ -6,6 +6,4 @@ deploy/*
 !cloud.js
 
 !deploy/node_modules/
-deploy/node_modules/*
-!deploy/node_modules/nodemailer/
-!deploy/node_modules/nodemailer/**
+!deploy/node_modules/**

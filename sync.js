@@ -11,7 +11,12 @@ const digest = (db) =>
     JSON.stringify(encode(db)),
   );
 export async function enableSync(a, user) {
-  await put("sync", { base: a.base, email: a.email, hash: await digest(user) });
+  await put("sync", {
+    base: a.base,
+    subject: a.clerk ? a.token : undefined,
+    email: a.email,
+    hash: await digest(user),
+  });
 }
 export function useSync(user, active, apply) {
   const [status, report] = useState("");
@@ -28,7 +33,13 @@ export function useSync(user, active, apply) {
         if (!config) return;
         const raw = await session.get();
         const a = JSON.parse(raw);
-        if (!a || config.email !== a.email || config.base !== a.base) return;
+        if (
+          !a ||
+          config.subject !== (a.clerk ? a.token : undefined) ||
+          config.email !== a.email ||
+          config.base !== a.base
+        )
+          return;
         const api = (body) => request(a.base, "budget", body, a.token);
         const r = await api();
         if (!r.budget || !isBudget(r.budget)) throw Error();

@@ -16,13 +16,66 @@ const derive = (password, salt) =>
     p: 3,
     maxmem: 64 * 1024 * 1024,
   });
-export function pennyServer(file, origin, send, coach) {
+import { createClerkClient, verifyToken } from "@clerk/backend";
+function clerkAdapter({
+  CLERK_SECRET_KEY: secretKey,
+  CLERK_ISSUER: issuer,
+  WEB_ORIGIN: origin,
+}) {
+  if (!secretKey && !issuer) return;
+  if (
+    !secretKey ||
+    !issuer ||
+    !issuer.startsWith("https://") ||
+    new URL(issuer).origin !== issuer
+  )
+    throw Error(
+      "Configure Clerk secret and exact HTTPS issuer origin together",
+    );
+  const client = createClerkClient({ secretKey });
+  return {
+    async identify(token) {
+      const claims = await verifyToken(token, { secretKey });
+      if (
+        claims.iss !== issuer ||
+        !claims.sid ||
+        !claims.sub ||
+        (claims.azp && claims.azp !== origin)
+      )
+        throw Error("Invalid session");
+      const [user, session] = await Promise.all([
+        client.users.getUser(claims.sub),
+        client.sessions.getSession(claims.sid),
+      ]);
+      if (
+        session.status !== "active" ||
+        session.userId !== user.id ||
+        user.banned ||
+        user.locked
+      )
+        throw Error("Inactive");
+      const address = user.emailAddresses.find(
+        (a) => a.id === user.primaryEmailAddressId,
+      );
+      if (address?.verification?.status !== "verified")
+        throw Error("Unverified");
+      return {
+        id: issuer + "|" + user.id,
+        email: address.emailAddress.trim().toLowerCase(),
+        subject: user.id,
+      };
+    },
+    remove: (subject) => client.users.deleteUser(subject),
+  };
+}
+export function pennyServer(file, origin, send, coach, clerk) {
   const usage = new Map();
   const db = new DatabaseSync(file);
   db.exec(`PRAGMA journal_mode=WAL;
     CREATE TABLE IF NOT EXISTS homes(owner TEXT PRIMARY KEY,cap INTEGER,currency TEXT);
     CREATE TABLE IF NOT EXISTS members(owner TEXT,email TEXT,PRIMARY KEY(owner,email));
     CREATE TABLE IF NOT EXISTS shared(id TEXT PRIMARY KEY,owner TEXT,payer TEXT,label TEXT,amount INTEGER,day TEXT);
+    CREATE TABLE IF NOT EXISTS clerk_users(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL);
     CREATE TABLE IF NOT EXISTS users(email TEXT PRIMARY KEY,salt TEXT,verifier BLOB,revision INTEGER DEFAULT 0,budget TEXT,updated INTEGER);
     CREATE TABLE IF NOT EXISTS codes(email TEXT PRIMARY KEY,mode TEXT,digest TEXT,expires INTEGER,salt TEXT,verifier BLOB);
     CREATE TABLE IF NOT EXISTS sessions(digest TEXT PRIMARY KEY,email TEXT,expires INTEGER);`);
@@ -82,6 +135,8 @@ export function pennyServer(file, origin, send, coach) {
         const email = String(data.email).trim().toLowerCase(),
           password = data.password;
         const mode = req.url.slice(4);
+        if (db.prepare("SELECT 1 FROM clerk_users WHERE email=?").get(email))
+          return fail(403, "Use Clerk to manage this account.");
         const needsPass = ["login", "register", "recover"].includes(mode);
         if (
           !/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email) ||
@@ -169,9 +224,48 @@ export function pennyServer(file, origin, send, coach) {
         return reply(200, { email, token, expires });
       }
       const digest = hash(req.headers.authorization?.split("Bearer ")[1] || "");
-      const session = db
+      let session = db
         .prepare("SELECT email FROM sessions WHERE digest=? AND expires>?")
         .get(digest, Date.now());
+      const token = req.headers.authorization?.match(
+        /^Bearer ([^. ]+\.[^. ]+\.[^. ]+)$/,
+      )?.[1];
+      if (!session && clerk && token) {
+        let identity;
+        try {
+          identity = await clerk.identify(token);
+        } catch {
+          return fail(401, "Sign in with a verified Clerk account.");
+        }
+        const { email, id, subject } = identity;
+        const mapped = db
+          .prepare("SELECT email FROM clerk_users WHERE id=?")
+          .get(id);
+        if (mapped?.email !== email) {
+          if (
+            mapped ||
+            db.prepare("SELECT 1 FROM users WHERE email=?").get(email)
+          )
+            return fail(
+              409,
+              "Account migration requires verification. Your data has not been linked.",
+            );
+          db.exec("BEGIN");
+          try {
+            db.prepare("INSERT INTO users(email) VALUES(?)").run(email);
+            db.prepare("INSERT INTO clerk_users(id,email) VALUES(?,?)").run(
+              id,
+              email,
+            );
+            db.prepare("DELETE FROM codes WHERE email=?").run(email);
+            db.exec("COMMIT");
+          } catch (e) {
+            db.exec("ROLLBACK");
+            throw e;
+          }
+        }
+        session = { email, subject, clerk: true };
+      }
       if (!session) return fail(401, "Session expired. Sign in again.");
       if (post && req.url === "/v1/household") {
         const me = session.email,
@@ -282,21 +376,27 @@ export function pennyServer(file, origin, send, coach) {
         });
       }
       if (post && req.url === "/v1/delete") {
-        const user = db
-          .prepare("SELECT salt,verifier FROM users WHERE email=?")
-          .get(session.email);
-        if (
-          typeof data.password !== "string" ||
-          data.password.length > 128 ||
-          pending >= 3
-        )
-          return fail(400, "Check your password and try again.");
-        pending++;
-        const key = await derive(data.password, user.salt).finally(
-          () => pending--,
-        );
-        if (!timingSafeEqual(user.verifier, key))
-          return fail(403, "Incorrect password.");
+        if (session.clerk) {
+          if (data.confirm !== true)
+            return fail(400, "Confirm deletion first.");
+          await clerk.remove(session.subject);
+        } else {
+          const user = db
+            .prepare("SELECT salt,verifier FROM users WHERE email=?")
+            .get(session.email);
+          if (
+            typeof data.password !== "string" ||
+            data.password.length > 128 ||
+            pending >= 3
+          )
+            return fail(400, "Check your password and try again.");
+          pending++;
+          const key = await derive(data.password, user.salt).finally(
+            () => pending--,
+          );
+          if (!timingSafeEqual(user.verifier, key))
+            return fail(403, "Incorrect password.");
+        }
         db.exec("BEGIN");
         try {
           for (const table of ["members", "shared", "homes"])
@@ -309,7 +409,7 @@ export function pennyServer(file, origin, send, coach) {
             "UPDATE shared SET people=NULL WHERE EXISTS(SELECT 1 FROM json_each(shared.people) WHERE value=?)",
           ).run(session.email);
           db.prepare("DELETE FROM shared WHERE payer=?").run(session.email);
-          for (const table of ["users", "sessions", "codes"])
+          for (const table of ["users", "sessions", "codes", "clerk_users"])
             db.prepare("DELETE FROM " + table + " WHERE email=?").run(
               session.email,
             );
@@ -452,6 +552,7 @@ if (
     process.env.WEB_ORIGIN,
     send,
     coach,
+    clerkAdapter(process.env),
   ).listen(
     Number(process.env.PORT || 3030),
     process.env.PENNY_BIND || "127.0.0.1",

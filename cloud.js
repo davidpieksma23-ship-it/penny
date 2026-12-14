@@ -142,7 +142,25 @@ export function endpoint(value) {
   return base;
 }
 
+let clerk;
+export function bindClerk(base, marker, getToken) {
+  const binding = { base, marker, getToken };
+  clerk = binding;
+  return () => {
+    if (clerk === binding) clerk = undefined;
+  };
+}
 export async function request(base, action, body, token) {
+  if (token?.startsWith("clerk:")) {
+    if (
+      !clerk?.base ||
+      endpoint(base) !== endpoint(clerk.base) ||
+      token !== clerk.marker
+    )
+      throw Error("Sign in to the configured Penny account first.");
+    token = await clerk.getToken();
+    if (!token) throw Error("Please sign in again.");
+  }
   const url = endpoint(base) + "/v1/" + action;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15000);

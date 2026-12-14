@@ -1,3 +1,4 @@
+import { Surface, Caption } from "./Surface";
 import { permit } from "./reminder";
 import React, { useState, useEffect } from "react";
 import { View, Switch, Platform } from "react-native";
@@ -42,7 +43,7 @@ import Papa from "papaparse";
 import { session } from "./storage";
 import { request } from "./cloud";
 
-export function Balance({ value, negative }) {
+export function Balance({ value, negative, compact }) {
   const reduce = useMotionOff();
   return (
     <Animated.View
@@ -51,14 +52,18 @@ export function Balance({ value, negative }) {
       entering={reduce ? undefined : FadeInDown.duration(220)}
     >
       <H
-        size={Math.min(54, 410 / value.length)}
+        size={compact ? 37 : Math.min(54, 410 / value.length)}
         numberOfLines={1}
         adjustsFontSizeToFit
         style={{
-          textAlign: "center",
+          textAlign: compact ? "left" : "center",
           letterSpacing: -1.25,
           fontFamily: "Body",
-          ...(negative ? { color: red } : {}),
+          ...(compact
+            ? { color: negative ? "#FFC6AE" : "#FFFBEF" }
+            : negative
+              ? { color: red }
+              : {}),
         }}
       >
         {value}
@@ -259,8 +264,32 @@ export function Wallets() {
     );
   return (
     <Shell setup title="Accounts">
-      <T c={gray}>Net worth across accounts</T>
-      <H size={39}>{money(major(accounts.net), true)}</H>
+      <Surface>
+        <View style={s.split}>
+          <Caption color="#F8EFDC">NET WORTH</Caption>
+          <View style={s.row}>
+            {["#F3BC51", "#FEF5CC99"].map((backgroundColor) => (
+              <View
+                key={backgroundColor}
+                style={{
+                  backgroundColor,
+                  width: 28,
+                  height: 28,
+                  borderRadius: 14,
+                  marginLeft: -19,
+                }}
+              />
+            ))}
+          </View>
+        </View>
+        <H size={36} c="#FFF9EE">
+          {money(major(accounts.net), true)}
+        </H>
+        <View style={s.split}>
+          <T c="#D7E8D7">{accounts.values.length} accounts</T>
+          <Caption color="#F8EFDC">{db.currency}</Caption>
+        </View>
+      </Surface>
       {accounts.values.map((w) => (
         <Row
           key={w.id}

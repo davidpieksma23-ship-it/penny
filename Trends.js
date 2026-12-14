@@ -81,7 +81,7 @@ function HistoryChart({ bars, money }) {
                 left: 2,
                 right: 2,
                 backgroundColor:
-                  i === active ? ink : b.value < 0 ? "#D18876" : "#A39DD9",
+                  i === active ? ink : b.value < 0 ? "#D57552" : "#73A58B",
                 borderRadius: 5,
                 height: Math.max(
                   2,

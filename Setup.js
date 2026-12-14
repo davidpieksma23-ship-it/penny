@@ -1,3 +1,4 @@
+import { LinearGradient } from "expo-linear-gradient";
 import { Penny, Atmosphere } from "./Penny";
 import { cents, reconcile } from "./wallet";
 import React, { useState } from "react";
@@ -117,10 +118,35 @@ export function Welcome() {
             }}
           >
             <Logo size={28} />
-            <Penny size={Math.min(364, width * 0.88, height * 0.43)} />
+            <LinearGradient
+              colors={["#114F3B", "#0B382B", "#365738"]}
+              style={{
+                width: "100%",
+                borderRadius: 30,
+                paddingVertical: 12,
+                overflow: "hidden",
+              }}
+            >
+              {[220, 260, 300].map((d) => (
+                <View
+                  key={d}
+                  style={{
+                    position: "absolute",
+                    width: d,
+                    height: d,
+                    right: -d * 0.45,
+                    bottom: -d * 0.6,
+                    borderRadius: d / 2,
+                    borderWidth: 1,
+                    borderColor: "#eac96740",
+                  }}
+                />
+              ))}
+              <Penny size={Math.min(285, width * 0.72, height * 0.31)} />
+            </LinearGradient>
             <View style={{ alignItems: "center", gap: 12 }}>
               <H
-                size={Math.min(width * 0.117, 50)}
+                size={Math.min(width * 0.1, 42)}
                 style={{ letterSpacing: -1.7 }}
               >
                 {user ? "Welcome back" : "Hi, I’m Penny"}
@@ -134,26 +160,28 @@ export function Welcome() {
               </T>
             </View>
             <View style={{ width: "100%", gap: 12 }}>
-              <Btn
-                label={title}
-                onPress={() => {
+              <Action
+                title="Sign up"
+                press={() => {
                   begin(false);
-                  if (user) reset("Home");
-                  else go(draft?.step || "Personal", draft?.params);
+                  go("Auth", { mode: "register" });
                 }}
-                style={[s.pill, { backgroundColor: ink, minHeight: 60 }]}
-              >
-                <T c={white} b size={18}>
-                  {title}
-                </T>
-                <ArrowRight color={white} size={22} />
-              </Btn>
-              <View style={[s.split, { paddingHorizontal: 14 }]}>
+              />
+              <Action
+                light
+                title="Sign in"
+                press={() => {
+                  begin(false);
+                  go("Auth", { mode: "login" });
+                }}
+              />
+              <View style={[s.split, { paddingHorizontal: 6 }]}>
                 <Link
-                  title="Sign in"
+                  title={user || draft ? title : "Continue as guest"}
                   press={() => {
                     begin(false);
-                    go("Auth");
+                    if (user) reset("Home");
+                    else go(draft?.step || "Personal", draft?.params);
                   }}
                 />
                 <Link

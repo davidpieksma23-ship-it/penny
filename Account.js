@@ -1,3 +1,5 @@
+import { useIdentity } from "./Identity";
+import { Surface, Caption } from "./Surface";
 import { enableSync } from "./sync";
 import React, { useState, useEffect } from "react";
 import { View, Modal, Platform } from "react-native";
@@ -97,24 +99,46 @@ export function Security() {
 }
 export function Auth() {
   const [automatic, auto] = useState(false);
-  const { syncStatus, user, replaceBudget, reset, go, nav } = useApp();
+  const provider = useIdentity();
+  const [legacy, setLegacy] = useState(false);
+  const clerk = legacy ? null : provider;
+  const [advanced, showServer] = useState(false);
+  const { p, syncStatus, user, replaceBudget, reset, go, nav } = useApp();
   const [base, address] = useState(process.env.EXPO_PUBLIC_PENNY_SERVER || ""),
     [email, type] = useState(""),
     [password, secret] = useState(""),
     [code, enter] = useState("");
   const [account, connect] = useState(),
-    [mode, change] = useState("login"),
+    [mode, change] = useState(p.mode || "login"),
     [busy, wait] = useState(false),
     [error, warn] = useState(""),
     [note, say] = useState(""),
     [remote, review] = useState(),
     [confirm, ask] = useState("");
   useEffect(() => {
+    if (clerk) {
+      if (!clerk.ready) {
+        connect(null);
+        return;
+      }
+      connect(clerk.account);
+      if (clerk.account)
+        get("sync")
+          .then((x) =>
+            auto(
+              x?.base === clerk.account.base &&
+                x?.subject === clerk.account.token &&
+                x?.email === clerk.account.email,
+            ),
+          )
+          .catch(() => auto(false));
+      return;
+    }
     session
       .get()
       .then((raw) => {
         const a = JSON.parse(raw);
-        if (a) {
+        if (a && !a.clerk) {
           get("sync")
             .then((x) => auto(x?.base === a.base && x?.email === a.email))
             .catch(() => auto(false));
@@ -124,7 +148,7 @@ export function Auth() {
         connect(a?.expires > Date.now() ? a : null);
       })
       .catch(() => connect(null));
-  }, []);
+  }, [legacy, clerk?.ready, clerk?.account?.token, clerk?.account?.email]);
   function switchMode(next) {
     change(next);
     warn("");
@@ -146,7 +170,31 @@ export function Auth() {
     warn("");
     say("");
     try {
+      if (clerk && !account) {
+        const next = await clerk.submit(
+          mode,
+          email.trim(),
+          password,
+          code.trim(),
+        );
+        if (next) {
+          switchMode(next);
+          say("Enter the verification code sent to your email.");
+        } else {
+          secret("");
+          enter("");
+          say(
+            "Signed in. Your local budget stays on this device until you choose to sync.",
+          );
+        }
+        return;
+      }
       if (account) {
+        if (clerk && action === "logout") {
+          await clerk.logout();
+          await clear();
+          return;
+        }
         const api = (path, body) =>
           request(account.base, path, body, account.token);
         if (action === "logout") {
@@ -161,7 +209,8 @@ export function Auth() {
           return;
         }
         if (action === "delete") {
-          await api("delete", { password });
+          await api("delete", clerk ? { confirm: true } : { password });
+          if (clerk) await clerk.logout().catch(() => {});
           await clear();
           say("Cloud account deleted. Your local copy remains.");
           return;
@@ -221,12 +270,12 @@ export function Auth() {
         say("Signed in. Your budget stays local until you choose to sync.");
       }
     } catch (e) {
-      if (account && e.status === 401) await clear();
+      if (!clerk && account && e.status === 401) await clear();
       if (e.status === 409) {
         review(undefined);
         ask("");
       }
-      warn(e.message);
+      warn(e.errors?.[0]?.longMessage || e.message);
     } finally {
       wait(false);
     }
@@ -237,6 +286,7 @@ export function Auth() {
     forgot: "Send reset code",
     recover: "Reset password",
     verify: "Verify email",
+    second: "Verify sign in",
   };
   const pass = (
     <Field
@@ -257,120 +307,157 @@ export function Auth() {
       ) : account ? (
         <>
           <H size={22}>{account.email}</H>
-          <T c={gray}>{account.base}</T>
-          <T>
-            Uploading shares the whole budget, including notes, with your
-            server. Downloading replaces your device budget.
+          <T c={gray}>
+            {account.base ||
+              "Signed in with Clerk. Connect a Penny server to enable cloud tools."}
           </T>
-          <T>
-            Automatic sync checks every 30 seconds on Home. It replaces an
-            unchanged copy and pauses if both copies changed. Enable after
-            confirming identical copies.
-          </T>
-          {automatic ? (
+          {!account.base && (
             <>
-              <T>{syncStatus || "Automatic sync enabled"}</T>
               <Action
-                title="Disable automatic sync"
-                press={async () => {
-                  await put("sync", null);
-                  auto(false);
-                }}
+                title={user ? "Open budget" : "Start a budget"}
+                press={() => (user ? reset("Home") : nav.replace("Personal"))}
               />
+              <Link title="Sign out" press={() => run("logout")} />
             </>
-          ) : user &&
-            remote?.budget &&
-            JSON.stringify(user) === JSON.stringify(remote.budget) ? (
-            <Action
-              title="Enable automatic sync"
-              press={async () => {
-                try {
-                  await enableSync(account, user);
-                  auto(true);
-                } catch {
-                  warn("Could not enable sync.");
-                }
-              }}
-            />
-          ) : null}
-          <Action title="Shared household" press={() => go("Household")} />
-          <Action
-            title="Check cloud copy"
-            disabled={busy}
-            press={() => run("check")}
-          />
-          {remote && (
+          )}
+          {account.base && (
             <>
               <T>
-                {remote.budget
-                  ? "Cloud · " +
-                    remote.budget.name +
-                    " · " +
-                    remote.budget.rows.length +
-                    " entries · " +
-                    new Date(remote.updated).toLocaleString()
-                  : "No cloud budget yet."}
+                Uploading shares the whole budget, including notes, with your
+                server. Downloading replaces your device budget.
               </T>
-              {!!user && (
-                <Action
-                  light
-                  title="Upload device budget"
-                  press={() => ask("upload")}
-                />
-              )}
-              {!!remote.budget && (
-                <Action
-                  light
-                  title="Download cloud budget"
-                  press={() => ask("download")}
-                />
-              )}
-            </>
-          )}
-          {!user && (
-            <Link
-              title="Start a new budget"
-              press={() => nav.replace("Personal")}
-            />
-          )}
-          <Link title="Sign out" press={() => !busy && run("logout")} />
-          <Link title="Delete account" press={() => ask("delete")} />
-          {confirm && (
-            <View style={s.panel}>
               <T>
-                {confirm === "delete"
-                  ? "Delete this account and all cloud data permanently?"
-                  : confirm === "upload"
-                    ? "Replace the cloud copy with this device’s data?"
-                    : "Replace this device’s budget with the cloud copy? Export any changes first."}
+                Automatic sync checks every 30 seconds on Home. It replaces an
+                unchanged copy and pauses if both copies changed. Enable after
+                confirming identical copies.
               </T>
-              {confirm === "delete" && pass}
+              {automatic ? (
+                <>
+                  <T>{syncStatus || "Automatic sync enabled"}</T>
+                  <Action
+                    title="Disable automatic sync"
+                    press={async () => {
+                      await put("sync", null);
+                      auto(false);
+                    }}
+                  />
+                </>
+              ) : user &&
+                remote?.budget &&
+                JSON.stringify(user) === JSON.stringify(remote.budget) ? (
+                <Action
+                  title="Enable automatic sync"
+                  press={async () => {
+                    try {
+                      await enableSync(account, user);
+                      auto(true);
+                    } catch {
+                      warn("Could not enable sync.");
+                    }
+                  }}
+                />
+              ) : null}
+              <Action title="Shared household" press={() => go("Household")} />
               <Action
-                title={"Confirm " + confirm}
+                title="Check cloud copy"
                 disabled={busy}
-                press={() => run(confirm)}
+                press={() => run("check")}
               />
-              <Link title="Cancel" press={() => ask("")} />
-            </View>
+              {remote && (
+                <>
+                  <T>
+                    {remote.budget
+                      ? "Cloud · " +
+                        remote.budget.name +
+                        " · " +
+                        remote.budget.rows.length +
+                        " entries · " +
+                        new Date(remote.updated).toLocaleString()
+                      : "No cloud budget yet."}
+                  </T>
+                  {!!user && (
+                    <Action
+                      light
+                      title="Upload device budget"
+                      press={() => ask("upload")}
+                    />
+                  )}
+                  {!!remote.budget && (
+                    <Action
+                      light
+                      title="Download cloud budget"
+                      press={() => ask("download")}
+                    />
+                  )}
+                </>
+              )}
+              {!user && (
+                <Link
+                  title="Start a new budget"
+                  press={() => nav.replace("Personal")}
+                />
+              )}
+              <Link title="Sign out" press={() => !busy && run("logout")} />
+              <Link title="Delete account" press={() => ask("delete")} />
+              {confirm && (
+                <View style={s.panel}>
+                  <T>
+                    {confirm === "delete"
+                      ? "Delete this account and all cloud data permanently?"
+                      : confirm === "upload"
+                        ? "Replace the cloud copy with this device’s data?"
+                        : "Replace this device’s budget with the cloud copy? Export any changes first."}
+                  </T>
+                  {confirm === "delete" && !clerk && pass}
+                  <Action
+                    title={"Confirm " + confirm}
+                    disabled={busy}
+                    press={() => run(confirm)}
+                  />
+                  <Link title="Cancel" press={() => ask("")} />
+                </View>
+              )}
+            </>
           )}
         </>
       ) : (
         <>
-          <Penny size={118} mood={busy ? "thinking" : "calm"} />
-          <T>
-            Accounts are optional. Only connect to a Penny Cloud server you
-            trust.
-          </T>
-          <Field
-            label="Penny server"
-            icon={Server}
-            placeholder="https://your-server.example"
-            value={base}
-            set={address}
-            autoCorrect={false}
-            autoCapitalize="none"
-            keyboardType="url"
-          />
+          <Surface>
+            <View style={s.split}>
+              <View style={[s.fill, { gap: 7 }]}>
+                <Caption color="#F2C367">PENNY ACCOUNT</Caption>
+                <H c="#FFF9EA" size={26}>
+                  {mode === "register"
+                    ? "Let’s get started"
+                    : mode === "login"
+                      ? "Welcome back"
+                      : "Check your email"}
+                </H>
+                <T c="#D6E9DC" size={14}>
+                  {mode === "login"
+                    ? "Sign in to access your cloud budget."
+                    : mode === "register"
+                      ? "Keep your budget with you across devices."
+                      : "Recover or verify your account."}
+                </T>
+              </View>
+              <Penny size={94} mood={busy ? "thinking" : "happy"} />
+            </View>
+          </Surface>
+          {!clerk && advanced && (
+            <>
+              <Field
+                label="Penny server"
+                icon={Server}
+                placeholder="https://your-server.example"
+                value={base}
+                set={address}
+                autoCorrect={false}
+                autoCapitalize="none"
+                keyboardType="url"
+              />
+            </>
+          )}
           <Field
             label="Email address"
             icon={Mail}
@@ -380,14 +467,21 @@ export function Auth() {
             keyboardType="email-address"
             autoCorrect={false}
           />
-          {["verify", "recover"].includes(mode) && (
+          {["verify", "recover", "second"].includes(mode) && (
             <Field label="Email code" icon={Mail} value={code} set={enter} />
           )}
-          {!["forgot", "verify"].includes(mode) && pass}
+          {!["forgot", "verify", "second"].includes(mode) && pass}
           <Action
             title={labels[mode]}
             disabled={busy}
-            press={() => run(mode)}
+            press={() => {
+              if (!clerk && !base.trim()) {
+                showServer(true);
+                warn("Enter the address of your Penny server to continue.");
+                return;
+              }
+              run(mode);
+            }}
           />
           {mode === "login" ? (
             <View style={s.split}>
@@ -402,6 +496,21 @@ export function Auth() {
             </View>
           ) : (
             <Link title="Back to sign in" press={() => switchMode("login")} />
+          )}
+          {provider && !busy && (
+            <Link
+              title={legacy ? "Use Clerk" : "Use an existing Penny account"}
+              press={() => {
+                switchMode("login");
+                setLegacy(!legacy);
+              }}
+            />
+          )}
+          {!clerk && (
+            <Link
+              title={advanced ? "Hide server settings" : "Server settings"}
+              press={() => showServer(!advanced)}
+            />
           )}
           {!user && (
             <Link

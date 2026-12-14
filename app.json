@@ -2,7 +2,7 @@
   "expo": {
     "name": "Penny",
     "slug": "paytin",
-    "version": "2.4.0",
+    "version": "2.5.0",
     "userInterfaceStyle": "automatic",
     "plugins": [
       "expo-font",
@@ -27,6 +27,29 @@
           "cameraPermission": "Photograph receipts to draft transactions.",
           "photosPermission": "Select receipts to draft transactions."
         }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "PennyDay",
+              "label": "Penny daily guide",
+              "minWidth": "160dp",
+              "minHeight": "92dp",
+              "resizeMode": "horizontal|vertical",
+              "description": "Open Penny for an updated amount. Figures are optional."
+            },
+            {
+              "name": "PennyPay",
+              "label": "Penny until payday",
+              "minWidth": "160dp",
+              "minHeight": "92dp",
+              "resizeMode": "horizontal|vertical",
+              "description": "Open Penny for an updated amount. Figures are optional."
+            }
+          ]
+        }
       ]
     ],
     "web": {
@@ -35,12 +58,12 @@
     },
     "android": {
       "package": "com.paytin.budget",
-      "versionCode": 7,
+      "versionCode": 10,
       "allowBackup": false
     },
     "ios": {
       "bundleIdentifier": "com.paytin.budget",
-      "buildNumber": "7"
+      "buildNumber": "10"
     },
     "icon": "./assets/penny.png"
   }

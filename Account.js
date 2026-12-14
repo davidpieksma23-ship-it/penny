@@ -1,3 +1,4 @@
+import { enableSync } from "./sync";
 import React, { useState, useEffect } from "react";
 import { View, Modal, Platform } from "react-native";
 import { Mail, LockKeyhole, Server, ShieldCheck } from "lucide-react-native";
@@ -17,7 +18,7 @@ import {
   useApp,
 } from "./ui";
 import { Penny } from "./Penny";
-import { session, put } from "./storage";
+import { get, session, put } from "./storage";
 import { endpoint, request, isBudget } from "./cloud";
 
 async function authenticate() {
@@ -95,7 +96,8 @@ export function Security() {
   );
 }
 export function Auth() {
-  const { user, replaceBudget, reset, go, nav } = useApp();
+  const [automatic, auto] = useState(false);
+  const { syncStatus, user, replaceBudget, reset, go, nav } = useApp();
   const [base, address] = useState(process.env.EXPO_PUBLIC_PENNY_SERVER || ""),
     [email, type] = useState(""),
     [password, secret] = useState(""),
@@ -113,6 +115,9 @@ export function Auth() {
       .then((raw) => {
         const a = JSON.parse(raw);
         if (a) {
+          get("sync")
+            .then((x) => auto(x?.base === a.base && x?.email === a.email))
+            .catch(() => auto(false));
           address(a.base);
           type(a.email);
         }
@@ -128,6 +133,8 @@ export function Auth() {
     enter("");
   }
   async function clear() {
+    await put("sync", null);
+    auto(false);
     await session.save(null);
     connect(null);
     review(undefined);
@@ -175,12 +182,14 @@ export function Auth() {
             budget: user,
             revision: remote.revision,
           });
+          if (automatic) await enableSync(account, user);
           review({ ...result, budget: user });
           ask("");
           say("Device budget uploaded.");
           return;
         }
         if (action === "download") {
+          if (automatic) await enableSync(account, remote.budget);
           await replaceBudget(remote.budget);
           reset("Home");
           return;
@@ -250,9 +259,41 @@ export function Auth() {
           <H size={22}>{account.email}</H>
           <T c={gray}>{account.base}</T>
           <T>
-            Sync is manual. Uploading shares the whole budget, including notes,
-            with your server. Downloading replaces your device budget.
+            Uploading shares the whole budget, including notes, with your
+            server. Downloading replaces your device budget.
           </T>
+          <T>
+            Automatic sync checks every 30 seconds on Home. It replaces an
+            unchanged copy and pauses if both copies changed. Enable after
+            confirming identical copies.
+          </T>
+          {automatic ? (
+            <>
+              <T>{syncStatus || "Automatic sync enabled"}</T>
+              <Action
+                title="Disable automatic sync"
+                press={async () => {
+                  await put("sync", null);
+                  auto(false);
+                }}
+              />
+            </>
+          ) : user &&
+            remote?.budget &&
+            JSON.stringify(user) === JSON.stringify(remote.budget) ? (
+            <Action
+              title="Enable automatic sync"
+              press={async () => {
+                try {
+                  await enableSync(account, user);
+                  auto(true);
+                } catch {
+                  warn("Could not enable sync.");
+                }
+              }}
+            />
+          ) : null}
+          <Action title="Shared household" press={() => go("Household")} />
           <Action
             title="Check cloud copy"
             disabled={busy}

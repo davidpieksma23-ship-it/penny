@@ -1,4 +1,4 @@
-# Penny 2.1
+# Penny 2.5
 
 [Android releases](https://github.com/keeystanley-ops/budget-app/releases) · [Screen review](REVIEW.md) · [Visual system](DESIGN.md)
 
@@ -38,7 +38,18 @@ The app can use a self-hosted Node service. No production host or provider crede
 
 Run `npm run server` behind a TLS reverse proxy with rate limits. Protect the database and backups with encrypted disk storage and restricted access. Cloud snapshots are readable by the server operator. Use a trusted server. Set its origin in Sign in or build with `EXPO_PUBLIC_PENNY_SERVER` containing the public HTTPS origin only. Loopback HTTP is supported for local browser tests. Deployments need independent security and recovery review before handling real financial information.
 
-Email codes expire in ten minutes. Passwords are salted and hashed with scrypt. Sessions last 30 days and are revoked on logout or password reset. Deleting an account removes the server copy and leaves the device copy. **Check cloud copy** retrieves the signed-in account’s snapshot. Uploading or downloading requires confirmation. Uploads include the checked revision. Conflicting edits require another check. Offline edits stay local until the next manual upload. There is no background merge.
+Email codes expire in ten minutes. Passwords are salted and hashed with scrypt. Sessions last 30 days and are revoked on logout or password reset. Deleting an account removes the server copy and leaves the device copy. **Check cloud copy** retrieves the signed-in account’s snapshot. Uploading or downloading requires confirmation. Uploads include the checked revision. Conflicting edits require another check. After a confirmed upload or a check showing identical copies, you can enable automatic sync. While Home is active, it checks every 30 seconds, retries after interruptions and pauses on conflicting edits. Compare the snapshots and export local changes before explicitly replacing a copy. Automatic sync does not merge individual entries or run while the app is closed.
+
+**Shared household** uses an independent monthly limit and spending ledger. Owners grant access to registered email addresses. Members open the board using the owner’s email, post purchases and refresh to see changes. Participants see shared entries and member emails. Revocation prevents future access. Account deletion removes the owned board and the deleted member’s shared purchases.
+
+## New tools since 2.1
+
+- **Penny’s world → Financial weather** shows the daily pace, reserve controls, recovery guidance and a hypothetical spending twin. Save Instead protects funds within a spendable account.
+- **Budget → Envelopes and calendar** shows planned and actual events. Rollover applies to unused spending allocations from the activation month. It never increases income. Subscription suggestions need three similar monthly charges.
+- **Add** supports a two-category split into independently editable entries. On native devices you can scan a receipt, select a photo or dictate an English expense. Review the draft before saving. Speech recognition can use an online device service. The Android scanner uses bundled Latin text recognition.
+- **Money memories** links journal entries to purchases. Check-ins and memories unlock scenes. Personality affects tap reactions.
+- **Settings → Currency and region** converts a purchase into the primary currency using a manual rate or a dated Frankfurter reference rate. Regional resources follow the primary currency.
+- Android launchers can add Daily guide and Until payday widgets. Amounts are hidden by default. Enable figures on this device in Settings and open Penny to refresh. A launcher can retain a rendered snapshot. Avoid enabling figures on a shared phone.
 
 Online guidance is off by default. When enabled for a visit, a question and summary go to the configured server. The AI request excludes transaction lists, merchants, notes and account identifiers. Avoid including identifying details in the question. The server limits each account to ten uncached requests per UTC day per running process. Local calculations remain visible when the provider is unavailable. The assistant has no tools to change a budget or retrieve external facts.
 

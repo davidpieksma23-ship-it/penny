@@ -1,3 +1,7 @@
+import { Region } from "./Region";
+import { updateWidgets } from "./Widget";
+import { Household } from "./Household";
+import { useSync } from "./sync";
 import { Memories } from "./Memories";
 import { Envelopes } from "./Envelopes";
 import { Coach } from "./Coach";
@@ -66,6 +70,8 @@ const pages = {
   Briefing,
   Studio,
   Coach,
+  Household,
+  Region,
   Memories,
   Envelopes,
   Closet,
@@ -140,6 +146,26 @@ export default function App() {
     [locked, lock] = useState(false),
     [guard, guarded] = useState(false),
     [date, setDate] = useState(iso());
+  const [home, atHome] = useState(true);
+  const syncStatus = useSync(
+    user,
+    home && !demo && !locked && !modal && !undo && !error,
+    async (value) => {
+      setUser(value);
+      await persist("budget", encode(value));
+    },
+  );
+  const [widgetFigures, showWidgets] = useState(false);
+  useEffect(() => {
+    get("widgetFigures")
+      .then((x) => showWidgets(!!x))
+      .catch(() => {});
+  }, []);
+  useEffect(() => {
+    updateWidgets(
+      widgetFigures && !guard && !demo && !user?.hidden ? user : null,
+    );
+  }, [widgetFigures, guard, demo, user, date, home]);
   const system = useColorScheme();
   useEffect(() => {
     Promise.all([loadBudget(), get("draft"), get("guard")])
@@ -263,6 +289,12 @@ export default function App() {
         <StatusBar barStyle={dark ? "light-content" : "dark-content"} />
         <Context.Provider
           value={{
+            widgetFigures,
+            toggleWidgets: async () => {
+              await put("widgetFigures", !widgetFigures);
+              showWidgets(!widgetFigures);
+            },
+            syncStatus,
             user,
             hour,
             dark,
@@ -297,7 +329,11 @@ export default function App() {
           }}
         >
           {error && <T>{error}</T>}
-          <NavigationContainer>
+          <NavigationContainer
+            onStateChange={(state) =>
+              atHome(state.routes[state.index]?.name === "Home")
+            }
+          >
             <Stack.Navigator
               initialRouteName={user ? "Home" : "Welcome"}
               screenOptions={{

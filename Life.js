@@ -446,6 +446,10 @@ export function Wishes() {
               </T>
             )}
             <Link
+              title="Save instead"
+              press={() => go("Coach", { price: String(amount), wish: w.id })}
+            />
+            <Link
               title="Make a savings goal"
               press={() =>
                 go("GoalForm", { name: w.name, amount: String(amount) })

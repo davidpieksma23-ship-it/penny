@@ -614,7 +614,19 @@ export function Notifications() {
   );
 }
 export function Settings() {
-  const { db, p, save, go, choose, reset, demo, begin } = useApp(),
+  const {
+      widgetFigures,
+      toggleWidgets,
+      guard,
+      db,
+      p,
+      save,
+      go,
+      choose,
+      reset,
+      demo,
+      begin,
+    } = useApp(),
     [section, open] = useState(p.section || ""),
     [nickname, call] = useState(db.nickname || ""),
     [name, setName] = useState(db.name),
@@ -714,6 +726,23 @@ export function Settings() {
           title="Account & sync"
           icon={ShieldCheck}
           press={() => go("Auth")}
+        />
+      )}
+      <Row
+        title="Currency and region"
+        icon={Coins}
+        press={() => go("Region")}
+      />
+      {Platform.OS === "android" && !demo && (
+        <Row
+          title={widgetFigures ? "Hide widget amounts" : "Show widget amounts"}
+          icon={Wallet}
+          sub={
+            guard || db.hidden
+              ? "Lock or privacy mode hides figures."
+              : "Visible on this launcher after opening Penny. Tap a widget to refresh."
+          }
+          press={toggleWidgets}
         />
       )}
       <Row title="Import CSV" icon={Upload} press={() => go("ImportCSV")} />

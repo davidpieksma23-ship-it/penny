@@ -793,7 +793,7 @@ export function Entry() {
     [method, pay] = useState(
       db.accounts.includes(item?.method) ? item.method : db.accounts[0],
     ),
-    [note, write] = useState(item?.note || ""),
+    [note, write] = useState(item?.note || p.note || ""),
     [error, warn] = useState("");
   function submit() {
     if (transfer && (!to || to === method))

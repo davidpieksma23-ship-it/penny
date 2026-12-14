@@ -20,6 +20,9 @@ export function pennyServer(file, origin, send, coach) {
   const usage = new Map();
   const db = new DatabaseSync(file);
   db.exec(`PRAGMA journal_mode=WAL;
+    CREATE TABLE IF NOT EXISTS homes(owner TEXT PRIMARY KEY,cap INTEGER,currency TEXT);
+    CREATE TABLE IF NOT EXISTS members(owner TEXT,email TEXT,PRIMARY KEY(owner,email));
+    CREATE TABLE IF NOT EXISTS shared(id TEXT PRIMARY KEY,owner TEXT,payer TEXT,label TEXT,amount INTEGER,day TEXT);
     CREATE TABLE IF NOT EXISTS users(email TEXT PRIMARY KEY,salt TEXT,verifier BLOB,revision INTEGER DEFAULT 0,budget TEXT,updated INTEGER);
     CREATE TABLE IF NOT EXISTS codes(email TEXT PRIMARY KEY,mode TEXT,digest TEXT,expires INTEGER,salt TEXT,verifier BLOB);
     CREATE TABLE IF NOT EXISTS sessions(digest TEXT PRIMARY KEY,email TEXT,expires INTEGER);`);
@@ -161,6 +164,88 @@ export function pennyServer(file, origin, send, coach) {
         .prepare("SELECT email FROM sessions WHERE digest=? AND expires>?")
         .get(digest, Date.now());
       if (!session) return fail(401, "Session expired. Sign in again.");
+      if (post && req.url === "/v1/household") {
+        const me = session.email,
+          owner = data.owner || me;
+        if (typeof owner !== "string") return fail(400, "Invalid owner.");
+        const board = db
+          .prepare("SELECT * FROM homes WHERE owner=?")
+          .get(owner);
+        if (data.action === "create" && owner === me) {
+          if (board) return fail(409, "You already own a household.");
+          if (
+            !Number.isSafeInteger(data.limit) ||
+            data.limit < 1 ||
+            data.limit > 1e11 ||
+            !/^[A-Z]{3}$/.test(data.currency)
+          )
+            return fail(400, "Check your limit and currency.");
+          db.prepare("INSERT INTO homes VALUES(?,?,?)").run(
+            me,
+            data.limit,
+            data.currency,
+          );
+        } else if (
+          !board ||
+          (owner !== me &&
+            !db
+              .prepare("SELECT 1 FROM members WHERE owner=? AND email=?")
+              .get(owner, me))
+        )
+          return fail(403, "No access to this household.");
+        if (data.action === "add" || data.action === "remove") {
+          if (owner !== me)
+            return fail(403, "Only the owner can change access.");
+          const email = String(data.email).trim().toLowerCase();
+          if (
+            email === me ||
+            !db.prepare("SELECT 1 FROM users WHERE email=?").get(email)
+          )
+            return fail(400, "Enter another registered member’s email.");
+          db.prepare(
+            data.action === "add"
+              ? "INSERT OR IGNORE INTO members VALUES(?,?)"
+              : "DELETE FROM members WHERE owner=? AND email=?",
+          ).run(owner, email);
+        }
+        if (data.action === "spend") {
+          if (
+            !Number.isSafeInteger(data.amount) ||
+            data.amount < 1 ||
+            data.amount > 1e11 ||
+            typeof data.label !== "string" ||
+            !data.label.trim() ||
+            data.label.length > 120 ||
+            !/^\d{4}-\d\d-\d\d$/.test(data.day) ||
+            !Number.isFinite(Date.parse(data.day))
+          )
+            return fail(400, "Check amount, date and description.");
+          db.prepare("INSERT INTO shared VALUES(?,?,?,?,?,?)").run(
+            random(),
+            owner,
+            me,
+            data.label.trim(),
+            data.amount,
+            data.day,
+          );
+        }
+        if (data.action === "undo")
+          db.prepare(
+            "DELETE FROM shared WHERE id=? AND owner=? AND (payer=? OR owner=?)",
+          ).run(data.id, owner, me, me);
+        return reply(200, {
+          ...db.prepare("SELECT * FROM homes WHERE owner=?").get(owner),
+          members: db
+            .prepare("SELECT email FROM members WHERE owner=?")
+            .all(owner)
+            .map((x) => x.email),
+          entries: db
+            .prepare(
+              "SELECT * FROM shared WHERE owner=? ORDER BY day DESC,rowid DESC",
+            )
+            .all(owner),
+        });
+      }
       if (post && req.url === "/v1/delete") {
         const user = db
           .prepare("SELECT salt,verifier FROM users WHERE email=?")
@@ -179,6 +264,12 @@ export function pennyServer(file, origin, send, coach) {
           return fail(403, "Incorrect password.");
         db.exec("BEGIN");
         try {
+          for (const table of ["members", "shared", "homes"])
+            db.prepare("DELETE FROM " + table + " WHERE owner=?").run(
+              session.email,
+            );
+          db.prepare("DELETE FROM members WHERE email=?").run(session.email);
+          db.prepare("DELETE FROM shared WHERE payer=?").run(session.email);
           for (const table of ["users", "sessions", "codes"])
             db.prepare("DELETE FROM " + table + " WHERE email=?").run(
               session.email,

@@ -16,8 +16,8 @@ import { Coins, Sun, Cloud, CloudRain } from "lucide-react-native";
 import { weather, detect, reserve } from "./advice";
 import { valid, short, round } from "./data";
 export function Coach() {
-  const { db, save, today, money, go } = useApp();
-  const [v, set] = useState(""),
+  const { p, db, save, today, money, go } = useApp();
+  const [v, set] = useState(p.price || ""),
     [cut, trim] = useState("5"),
     [msg, say] = useState("");
   const f = weather(db, today, valid(cut) ? +cut : 0);
@@ -68,6 +68,9 @@ export function Coach() {
       />
       <Row title="4. Adjust allocations" press={() => go("Budget")} />
       <Section title="Save instead" />
+      {p.wish && !msg && (
+        <T>Reserving the full price removes the item from your wish list.</T>
+      )}
       <Field
         number
         icon={Coins}
@@ -92,7 +95,14 @@ export function Coach() {
         disabled={!change}
         press={() => {
           if (change) {
-            save(change);
+            save(
+              p.wish && +v === +p.price
+                ? {
+                    ...change,
+                    wishes: (db.wishes || []).filter((w) => w.id !== p.wish),
+                  }
+                : change,
+            );
             say(money(+v) + " protected");
             set("");
           }

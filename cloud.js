@@ -14,6 +14,30 @@ export function isBudget(db) {
   const entity = (v) => v && text(v.id) && text(v.name);
   return !!(
     db &&
+    (!db.rollFrom || (month(db.rollFrom) && db.rollFrom >= "2000-01")) &&
+    (!db.memories ||
+      list(
+        db.memories,
+        (m) => m && text(m.id) && date(m.date) && text(m.note),
+      )) &&
+    (!db.wishes ||
+      list(
+        db.wishes,
+        (w) =>
+          entity(w) &&
+          date(w.date) &&
+          Number.isSafeInteger(w.price) &&
+          w.price > 0,
+      )) &&
+    (!db.journal ||
+      list(
+        db.journal,
+        (j) => j && date(j.date) && text(j.mood) && text(j.note),
+      )) &&
+    (!db.rates ||
+      Object.values(db.rates).every(
+        (r) => r && text(r.rate) && date(r.date) && text(r.source),
+      )) &&
     text(db.name) &&
     text(db.email) &&
     /^[A-Z]{3}$/.test(db.currency) &&

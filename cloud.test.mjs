@@ -43,6 +43,24 @@ test("real account sessions isolate budgets, prevent stale writes and revoke on 
   );
   assert.equal((await api("budget", null, other.token)).budget, null);
   await assert.rejects(api("budget", body, device.token), { status: 409 });
+  const household = (data, t = other.token) =>
+    api("household", { owner: a.email, ...data }, t);
+  await household({ action: "create", limit: 20000, currency: "USD" }, token);
+  await assert.rejects(household({ action: "read" }), { status: 403 });
+  await household({ action: "add", email: "b@example.com" }, token);
+  const shared = await household({
+    action: "spend",
+    amount: 425,
+    label: "Milk",
+    day: "2026-12-13",
+  });
+  assert.equal(shared.entries[0].amount, 425);
+  assert.equal(shared.budget, undefined);
+  await assert.rejects(household({ action: "remove", email: a.email }), {
+    status: 403,
+  });
+  await household({ action: "remove", email: "b@example.com" }, token);
+  await assert.rejects(household({ action: "read" }), { status: 403 });
   const question = {
     question: "How can I save?",
     summary: {
@@ -79,4 +97,12 @@ test("real account sessions isolate budgets, prevent stale writes and revoke on 
   await api("delete", { password: "new password 123" }, reset.token);
   await assert.rejects(api("budget", null, reset.token), { status: 401 });
   assert.throws(() => endpoint("http://example.com"));
+});
+import { direction } from "./syncLogic.js";
+test("sync refuses ambiguous replacement after offline edits", () => {
+  assert.equal(direction("a", "b", "c"), "conflict");
+  assert.equal(direction("a", "a", "b"), "download");
+  assert.equal(direction("a", "b", "a"), "upload");
+  assert.equal(direction("a", "b", "b"), "clean");
+  assert.equal(direction(null, "b", "c"), "conflict");
 });

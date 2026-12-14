@@ -1,3 +1,4 @@
+import { pennyServer } from "./publicConfig";
 import { useIdentity } from "./Identity";
 import { Surface, Caption } from "./Surface";
 import { enableSync } from "./sync";
@@ -104,7 +105,7 @@ export function Auth() {
   const clerk = legacy ? null : provider;
   const [advanced, showServer] = useState(false);
   const { p, syncStatus, user, replaceBudget, reset, go, nav } = useApp();
-  const [base, address] = useState(process.env.EXPO_PUBLIC_PENNY_SERVER || ""),
+  const [base, address] = useState(pennyServer),
     [email, type] = useState(""),
     [password, secret] = useState(""),
     [code, enter] = useState("");

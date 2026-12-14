@@ -6,8 +6,7 @@ import { bindClerk } from "./cloud";
 import { session, put } from "./storage";
 const identity = createContext(null);
 export const useIdentity = () => useContext(identity);
-const key = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY;
-const server = process.env.EXPO_PUBLIC_PENNY_SERVER?.replace(/\/+$/, "");
+import { pennyServer as server, clerkPublishableKey as key } from "./publicConfig";
 export function Identity({ children }) {
   if (!key) return children;
   return (

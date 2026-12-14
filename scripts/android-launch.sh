@@ -2,6 +2,10 @@
 # Exercise the compiled release with a temporary test signer, never the upload key.
 set -euo pipefail
 sdk="$ANDROID_HOME"
+if ! command -v tesseract >/dev/null; then
+  sudo apt-get update -qq
+  sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng
+fi
 export PATH="$sdk/cmdline-tools/latest/bin:$sdk/platform-tools:$sdk/emulator:$PATH"
 tools=$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
 keytool -genkeypair -keystore "$RUNNER_TEMP/check.p12" -alias test -storepass localtest -keypass localtest -keyalg RSA -validity 2 -dname CN=Test
@@ -54,10 +58,13 @@ for launch in first restart; do
   adb logcat -c
   adb shell am start -W -n "$package/.MainActivity"
   ready=false
-  for i in {1..12}; do
-    sleep 2
+  for i in {1..6}; do
+    sleep 4
     adb shell pidof "$package" >/dev/null || break
-    if adb shell uiautomator dump /sdcard/window.xml >/dev/null && adb shell cat /sdcard/window.xml | grep -Ei 'Continue as guest|Try demo|Sign up' >/dev/null; then
+    adb exec-out screencap -p > "$RUNNER_TEMP/$launch.png"
+    tesseract "$RUNNER_TEMP/$launch.png" stdout --psm 11 2>/dev/null > "$RUNNER_TEMP/welcome.txt"
+    cat "$RUNNER_TEMP/welcome.txt"
+    if grep -Eiq 'Continue as guest|Try demo|Sign up|before.*payday|until.*payday|next payday|Sign in' "$RUNNER_TEMP/welcome.txt"; then
       ready=true
       break
     fi

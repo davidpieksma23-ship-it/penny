@@ -92,7 +92,7 @@ jobs:
           github-token: ${{ github.token }}
           run-id: ${{ inputs.retry_run || github.run_id }}
       - name: Fetch previous APK for upgrade regression
-        if: (inputs.tag || github.ref_name) == 'v3.0.2'
+        if: (inputs.tag || github.ref_name) == 'v3.0.3'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

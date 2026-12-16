@@ -23,10 +23,9 @@ import {
   Keyboard,
   AppState,
   useColorScheme,
-  Modal,
 } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { NavigationContainer, useNavigation } from "@react-navigation/native";
+import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useReducedMotion } from "react-native-reanimated";
 import { useFonts } from "expo-font";
@@ -39,18 +38,17 @@ import { encode } from "./wallet";
 import { Auth, Lock, Security } from "./Account";
 import { Wallets, Forecast, Companion, Preferences, ImportCSV } from "./Tools";
 import { Check } from "lucide-react-native";
-import { Context, theme, T, Row, Sheet, s, mint, Calendar, white } from "./ui";
+import { Context, theme, T, Row, Sheet, s, mint, Calendar } from "./ui";
+import { blank, example, iso, fmt, ledger, shift, monthName } from "./data";
 import {
-  blank,
-  example,
-  iso,
-  fmt,
-  ledger,
-  shift,
-  monthName,
-  pad,
-} from "./data";
-import { Welcome, Personal, Opening, Income, Plan, Ready } from "./Setup";
+  Welcome,
+  Personal,
+  Priorities,
+  Opening,
+  Income,
+  Plan,
+  Ready,
+} from "./Setup";
 import {
   Home,
   Budget,
@@ -89,6 +87,7 @@ const pages = {
   Wrapped,
   Welcome,
   Personal,
+  Priorities,
   Opening,
   Debts,
   Wallets,

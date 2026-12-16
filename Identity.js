@@ -1,3 +1,4 @@
+import { clerkFlow } from "./clerkFlow";
 import React, { createContext, useContext, useEffect } from "react";
 import { ClerkProvider, useAuth, useUser } from "@clerk/expo";
 import { useSignIn, useSignUp } from "@clerk/expo/legacy";
@@ -6,7 +7,10 @@ import { bindClerk } from "./cloud";
 import { session, put } from "./storage";
 const identity = createContext(null);
 export const useIdentity = () => useContext(identity);
-import { pennyServer as server, clerkPublishableKey as key } from "./publicConfig";
+import {
+  pennyServer as server,
+  clerkPublishableKey as key,
+} from "./publicConfig";
 export function Identity({ children }) {
   if (!key) return children;
   return (
@@ -39,59 +43,7 @@ function Bridge({ children }) {
         })
         .catch(() => {});
   }, [marker, email, isLoaded]);
-  async function submit(mode, email, password, code) {
-    if (!login.isLoaded || !signup.isLoaded)
-      throw Error("Still connecting to Clerk. Please try again.");
-    const signIn = login.signIn,
-      signUp = signup.signUp;
-    let result;
-    if (mode === "register") {
-      result = await signUp.create({ emailAddress: email, password });
-      if (result.status !== "complete") {
-        await signUp.prepareEmailAddressVerification({
-          strategy: "email_code",
-        });
-        return "verify";
-      }
-    } else if (mode === "verify")
-      result = await signUp.attemptEmailAddressVerification({ code });
-    else if (mode === "forgot") {
-      await signIn.create({
-        strategy: "reset_password_email_code",
-        identifier: email,
-      });
-      return "recover";
-    } else if (mode === "recover") {
-      result = await signIn.attemptFirstFactor({
-        strategy: "reset_password_email_code",
-        code,
-      });
-      if (result.status === "needs_new_password")
-        result = await signIn.resetPassword({
-          password,
-          signOutOfOtherSessions: true,
-        });
-    } else if (mode === "second")
-      result = await signIn.attemptSecondFactor({
-        strategy: "email_code",
-        code,
-      });
-    else result = await signIn.create({ identifier: email, password });
-    if (
-      result.status === "needs_second_factor" &&
-      result.supportedSecondFactors?.some((f) => f.strategy === "email_code")
-    ) {
-      await signIn.prepareSecondFactor({ strategy: "email_code" });
-      return "second";
-    }
-    if (result.status !== "complete")
-      throw Error(
-        "Additional verification is required. Check the email and password settings for this Clerk app.",
-      );
-    await (mode === "register" || mode === "verify" ? signup : login).setActive(
-      { session: result.createdSessionId },
-    );
-  }
+  const { submit, resend } = clerkFlow(login, signup);
   return (
     <identity.Provider
       value={{
@@ -101,6 +53,7 @@ function Bridge({ children }) {
             ? { email, token: marker, base: server, clerk: true }
             : null,
         submit,
+        resend,
         logout: async () => {
           await signOut();
           await put("sync", null);

@@ -1,6 +1,6 @@
 {
   "name": "paytin",
-  "version": "3.2.2",
+  "version": "3.2.3",
   "private": true,
   "main": "expo/AppEntry.js",
   "scripts": {
@@ -28,6 +28,7 @@
     "@react-navigation/native-stack": "7",
     "expo": "~54.0.33",
     "expo-application": "~7.0.8",
+    "expo-asset": "~12.0.14",
     "expo-audio": "~1.1.1",
     "expo-auth-session": "~7.0.11",
     "expo-constants": "~18.0.14",

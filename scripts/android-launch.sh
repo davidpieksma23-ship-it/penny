@@ -54,6 +54,7 @@ if [[ -f Penny-v3.0.1.apk ]]; then
 fi
 adb install -r "$RUNNER_TEMP/check.apk"
 find_control() {
+  adb shell rm -f /sdcard/penny-controls.xml
   adb shell uiautomator dump /sdcard/penny-controls.xml >/dev/null
   adb exec-out cat /sdcard/penny-controls.xml > "$RUNNER_TEMP/penny-controls.xml"
   python3 - "$RUNNER_TEMP/penny-controls.xml" "$1" <<'PY'
@@ -99,8 +100,35 @@ test -n "$x"
 adb shell input swipe "$x" "$y" "$x" "$y" 1200
 sleep 7
 adb exec-out screencap -p > "$RUNNER_TEMP/home.png"
-read -r x y <<< "$(find_control 'Ask Penny')"
+# Continuous native movement can prevent UIAutomator from reaching idle.
+# Find the orange printed wordmark and tap the kitten to its right.
+if ! /usr/bin/python3 -c 'import PIL' 2>/dev/null; then
+  sudo apt-get update -qq
+  sudo apt-get install -y --no-install-recommends python3-pil
+fi
+target=$(/usr/bin/python3 - "$RUNNER_TEMP/home.png" <<'PYTHON'
+from PIL import Image
+import sys
+im = Image.open(sys.argv[1]).convert("RGB")
+w,h = im.size
+rows=[]
+for y in range(h//10,h//2):
+    count=0
+    for x in range(w//5,3*w//5,4):
+        r,g,b=im.getpixel((x,y))
+        count+=r>205 and 65<g<175 and b<110
+    if count>w/40:
+        rows.append(y)
+if len(rows)>h//40:
+    print(int(w*.65), rows[len(rows)//2])
+PYTHON
+)
+if [[ -z "$target" ]]; then
+  target="$(find_control 'Ask Penny')"
+fi
+read -r x y <<< "$target"
 test -n "$x"
+echo "Tapping Penny at $x $y"
 adb shell input tap "$x" "$y"
 sleep 7
 adb shell pidof "$package"

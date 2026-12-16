@@ -1,0 +1,70 @@
+{
+  "expo": {
+    "name": "Penny",
+    "slug": "paytin",
+    "version": "2.7.1",
+    "userInterfaceStyle": "automatic",
+    "plugins": [
+      "expo-font",
+      "expo-secure-store",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Use Face ID to unlock your local Penny budget."
+        }
+      ],
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true
+        }
+      ],
+      "expo-notifications",
+      "expo-speech-recognition",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Photograph receipts to draft transactions.",
+          "photosPermission": "Select receipts to draft transactions."
+        }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "PennyDay",
+              "label": "Penny daily guide",
+              "minWidth": "160dp",
+              "minHeight": "92dp",
+              "resizeMode": "horizontal|vertical",
+              "description": "Open Penny for an updated amount. Figures are optional."
+            },
+            {
+              "name": "PennyPay",
+              "label": "Penny until payday",
+              "minWidth": "160dp",
+              "minHeight": "92dp",
+              "resizeMode": "horizontal|vertical",
+              "description": "Open Penny for an updated amount. Figures are optional."
+            }
+          ]
+        }
+      ]
+    ],
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/penny.png"
+    },
+    "android": {
+      "package": "com.paytin.budget",
+      "versionCode": 14,
+      "allowBackup": false
+    },
+    "ios": {
+      "bundleIdentifier": "com.paytin.budget",
+      "buildNumber": "14"
+    },
+    "icon": "./assets/penny.png"
+  }
+}

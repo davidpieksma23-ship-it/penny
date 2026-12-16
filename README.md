@@ -1,15 +1,93 @@
-# Penny Cloud
+# Penny 2.5.1
 
-This repository contains the authentication and database service. Use Node 24 and run `npm ci`, `npm run build`, `npm test`, then `npm start`. The health check at `GET /health` queries the database. Render supplies PORT and requires DATABASE_URL.
+[Android releases](https://github.com/keeystanley-ops/budget-app/releases) · [Screen review](REVIEW.md) · [Visual system](DESIGN.md)
 
-## Storage
+Penny is a native Expo SDK 54 budget companion. **Get started** opens guest setup. **Try demo** uses an isolated December 2026 budget. Tap the balance for its calculation, Penny for guidance and the profile for settings.
+Open **Penny’s world** from Home to personalise your companion, record a check-in, review spending or explore a purchase. Saved scenarios leave your ledger untouched. In the companion chat, try “Spent 25 on lunch” and review the proposed entry before saving.
 
-Use a pooled Neon DATABASE_URL with TLS for requests. For a new database, set DATABASE_URL_UNPOOLED to a direct connection and run `npm run migrate` to create the penny schema. This does not import existing records. Outside Render the server can use a persistent SQLite file at PENNY_DB. Tests default to in-memory SQLite. Only use PENNY_TEST_DATABASE_URL with a disposable PostgreSQL database named penny_test_*.
 
-## Authentication
+## Penny 2.5.1
 
-Set CLERK_ISSUER and CLERK_SECRET_KEY on the server. The API checks Clerk sessions, verified email and stable account identity. Existing email accounts use SMTP_URL and MAIL_FROM for verification and recovery. Set WEB_ORIGIN for trusted browser clients.
+- **Penny’s world → Weekly reflection** compares spending with the previous seven days and tracks an optional challenge. Check in on three distinct days or choose a savings contribution target.
+- **Settings → Appearance & Penny** selects the category threshold and native reminder types. Choose bill, payday, Sunday or wish-list reminders. Penny combines events on the same date. The app schedules up to 60 dates ahead and refreshes them when you open it.
+- **Settings → Restore budget** reviews a trusted JSON export before replacing the local copy. A previous copy stays on the device for recovery. Restore pauses automatic sync and device reminders. Exported JSON files are plaintext and include notes. Keep them private.
 
-The headless clerkAuth.js helper accepts Clerk SDK sign-in and sign-up resources. publicConfig.js contains public testing defaults. Keep private credentials in the hosting environment. Existing AI provider settings can stay there for future use. This service no longer sends requests to AI providers.
+- **Insights → Spending changes** compares the last 7, 30, 90 or 365 days with the preceding interval. Tap a bar to inspect a time range or a category to inspect the entries. Recurring cost review uses three monthly charges with the same name. Selecting a candidate estimates a full year at its latest price.
+- **Goals → Debt planner** shows the effect of extra payments and six months of the projected schedule at a time. Estimates assume the total monthly payment stays fixed as individual balances reach zero.
+- **Penny’s world → Financial weather** excludes linked bills from the daily spending average. Enter the remaining cost of essentials under Recovery mode to see a shortfall or weekly spending limits. This simulation never writes to the ledger.
+- **Account & sync → Shared household** can split a purchase between its payer and selected members. Deploy the updated server to enable the controls. Back up the server database before upgrading. On startup the server adds the participants column if missing. Existing purchases remain unsplit. The payer takes the first remainder cent and subsequent cents go in email order. Repayment estimates use only the selected month's split expenses and do not track completed repayments. Removing a member revokes access and keeps past splits. Deleting an account removes that payer’s purchases and clears splits containing their email.
 
-Authenticated budget and household endpoints remain available for existing stored data. No application screens or mobile builds are included.
+## Run and test
+
+Use Node 22.13 or newer and `npm ci`. Run `npm test` for TypeScript checks, financial tests and a local server integration test. Use `npm run android` or `npm run ios` with the platform SDK. SQLCipher requires a native build. Expo Go cannot open the encrypted budget. Run `npm run web` for an unencrypted browser preview with sample data. Export with `npx expo export --platform all`.
+
+## Using the forecast
+
+- Enter current account balances including all transactions already recorded. Reconcile by tapping an account. A negative balance represents debt. Excluded wallets count toward net worth only.
+- Enter protected savings held inside spendable balances. Update this amount when moving reserved funds. Monthly targets and goal contributions track plans and progress separately. They do not withdraw money.
+- Add commitments under Bills. Unpaid commitments from the confirmation month carry forward until paid. A payment reduces the paying account and clears that occurrence. Payments on the next payday are outside the current estimate.
+- Record each actual paycheck as income. Expected income never increases available cash. An irregular next payday can be set this month or next. Update it when paid.
+- Transactions use two-decimal precision. A currency change relabels amounts without exchange conversion. Format preferences control number display. The interface is in English.
+- Import CSV from Settings or Activity. Map a date (YYYY-MM-DD), name and signed amount. Negative means expense, positive means income. Select one account and expense category per batch. Check duplicate and invalid counts before importing. Reconcile after importing history already included in a starting balance.
+- The debt planner estimates payoff independently of the wallet ledger. Enter minimum payments as bills to include them in forecasts.
+
+## Native storage
+
+Budget snapshots are stored in SQLCipher using a random key in SecureStore. Plans, balances, goals, debts and transaction values persist as integer hundredths. The legacy adapter reads Paytin and Penny records, preserves the originals in an encrypted backup and checks the saved snapshot before removing the old AsyncStorage keys. Confirm missing pay and cash details on first launch after upgrading. Export before uninstalling, which can remove the key. Optional device authentication uses the system biometric prompt with device credentials as fallback. Web preview uses browser storage. JSON and CSV exports are unencrypted.
+
+## Render with Neon Postgres
+
+Use Node 24. The Expo app contacts Penny Cloud over HTTPS. Only the backend connects to PostgreSQL. Never put a database URL or secret key in EXPO_PUBLIC variables.
+
+1. In the linked workspace run `neon login`, then `neon deploy`. On a fresh checkout first run `neon init -y --org-id org-misty-rice-24632124 --project-id solitary-brook-35456702 --branch production --services postgres` if unlinked. The generated config keeps Clerk as the identity provider. Keep the local .neon and environment files private.
+2. Run `npm run migrate` once from a trusted terminal. It uses DATABASE_URL_UNPOOLED and installs the versioned postgres.sql in the penny schema. A direct DATABASE_URL also works. This creates tables without copying any existing SQLite data. Back up and migrate existing server records separately before switching a populated deployment.
+3. On the existing Render Node web service use the repo root, Node 24, build command `npm ci`, start command `npm start`, and health path `/health`. Set DATABASE_URL to the pooled Neon URL including its TLS parameters in Render Environment. The automatic RENDER=true flag selects the API on 0.0.0.0 and PORT. Missing DATABASE_URL stops startup to protect financial data from ephemeral disk loss. Health returns 503 when the schema is absent or unavailable.
+4. Configure Clerk and the optional Dahl API as described in [CLERK.md](CLERK.md). Set EXPO_PUBLIC_PENNY_SERVER on the mobile build host to the published HTTPS service origin. Local `npm start` still runs Expo. For local backend testing use `npm run server`.
+5. Run `npm test` and `npm run build`. For PostgreSQL integration tests use a fresh disposable database named penny_test_* only. Apply the migration to that database and set PENNY_TEST_DATABASE_URL to its connection string before running `node --test cloud.test.mjs`. Tests write synthetic accounts and expect an empty database.
+
+## Optional server
+
+The app can use a self-hosted Node service. No production host or provider credentials are included. This implementation uses Node SQLite and SMTP. Supabase remains a possible later deployment choice. Set the following on the **server only**.
+
+| Variable | Use |
+| --- | --- |
+| `PENNY_DB` | Persistent SQLite filename, defaults to penny.sqlite |
+| `PORT` | Loopback port, defaults to 3030 |
+| `SMTP_URL`, `MAIL_FROM` | Trusted SMTP transport URL and sender for verification and password reset codes |
+| `WEB_ORIGIN` | Exact allowed web origin if using a web client |
+| `CLERK_SECRET_KEY`, `CLERK_ISSUER` | Clerk backend secret and exact HTTPS issuer for the same instance |
+| `DAHL_API_KEY` | Optional Dahl credential for MiniMaxAI/MiniMax-M2.7. Leave AI_KEY unset when using Dahl. |
+| `AI_ENDPOINT`, `AI_KEY`, `AI_MODEL` | Optional HTTPS chat completions endpoint, server secret and model |
+
+Run `npm run server` behind a TLS reverse proxy with rate limits. Protect the database and backups with encrypted disk storage and restricted access. Cloud snapshots are readable by the server operator. Use a trusted server. Set its origin in Sign in or build with `EXPO_PUBLIC_PENNY_SERVER` containing the public HTTPS origin only. Loopback HTTP is supported for local browser tests. Deployments need independent security and recovery review before handling real financial information.
+
+Email codes expire in ten minutes. Passwords are salted and hashed with scrypt. Sessions last 30 days and are revoked on logout or password reset. Deleting an account removes the server copy and leaves the device copy. **Check cloud copy** retrieves the signed-in account’s snapshot. Uploading or downloading requires confirmation. Uploads include the checked revision. Conflicting edits require another check. After a confirmed upload or a check showing identical copies, you can enable automatic sync. While Home is active, it checks every 30 seconds, retries after interruptions and pauses on conflicting edits. Compare the snapshots and export local changes before explicitly replacing a copy. Automatic sync does not merge individual entries or run while the app is closed.
+
+**Shared household** uses an independent monthly limit and spending ledger. Owners grant access to registered email addresses. Members open the board using the owner’s email, post purchases and refresh to see changes. Participants see shared entries and member emails. Revocation prevents future access. Account deletion removes the owned board and the deleted member’s shared purchases.
+
+## New tools since 2.1
+
+- **Penny’s world → Financial weather** shows the daily pace, reserve controls, recovery guidance and a hypothetical spending twin. Save Instead protects funds within a spendable account.
+- **Budget → Envelopes and calendar** shows planned and actual events. Rollover applies to unused spending allocations from the activation month. It never increases income. Subscription suggestions need three similar monthly charges.
+- **Add** supports a two-category split into independently editable entries. On native devices you can scan a receipt, select a photo or dictate an English expense. Review the draft before saving. Speech recognition can use an online device service. The Android scanner uses bundled Latin text recognition.
+- **Money memories** links journal entries to purchases. Check-ins and memories unlock scenes. Personality affects tap reactions.
+- **Settings → Currency and region** converts a purchase into the primary currency using a manual rate or a dated Frankfurter reference rate. Regional resources follow the primary currency.
+- Android launchers can add Daily guide and Until payday widgets. Amounts are hidden by default. Enable figures on this device in Settings and open Penny to refresh. A launcher can retain a rendered snapshot. Avoid enabling figures on a shared phone.
+
+Online guidance is off by default. When enabled for a visit, a question and summary go to the configured server. The AI request excludes transaction lists, merchants, notes and account identifiers. Avoid including identifying details in the question. The server limits each account to ten uncached requests per UTC day per running process. Local calculations remain visible when the provider is unavailable. The assistant has no tools to change a budget or retrieve external facts.
+
+## Optional container deployment
+
+Run these from the repository root with the server environment variables above configured on the host. The installer verifies the pinned mail dependency on the host before the image is built. The image contains the server and its mail dependency. Credentials stay outside the build context.
+
+```sh
+npm ci --prefix deploy --omit=dev --ignore-scripts --no-audit --no-fund
+docker compose -p penny -f deploy/compose.yaml up --build -d
+curl --fail http://127.0.0.1:3030/health
+```
+
+The compose service listens on host loopback. Put it behind a rate-limited HTTPS reverse proxy before connecting the app. The health endpoint checks service availability only. Verify mail delivery and coaching separately. Keep the named database volume on encrypted storage, back it up before upgrades and test recovery. Use a dedicated deployment location and restrict access to the Docker host.
+
+## Android release
+
+Increment the app, package and lockfile versions and Android versionCode. Push the tested commit on main and its matching version tag. GitHub Actions builds the standalone APK, signs it using the existing Paytin secrets, verifies its signature and application identity, and publishes it with a SHA-256 file. Retry an existing tag through manual dispatch. Preserve the current certificate and package ID.

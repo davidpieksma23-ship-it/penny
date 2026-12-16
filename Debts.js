@@ -1,0 +1,222 @@
+import React, { useState } from "react";
+import { View } from "react-native";
+import { Wallet, Coins, Percent, CalendarDays } from "lucide-react-native";
+import {
+  T,
+  H,
+  Shell,
+  s,
+  Action,
+  Row,
+  Field,
+  Link,
+  gray,
+  Notice,
+  useApp,
+  Section,
+} from "./ui";
+import { payoff } from "./debt";
+import { valid, uid, monthName, shift } from "./data";
+import { cents, major } from "./wallet";
+
+export function Debts() {
+  const { db, now, save, money } = useApp(),
+    loans = db.debts || [];
+  const [expanded, expand] = useState(""),
+    [page, turn] = useState(0);
+  const [draft, edit] = useState(),
+    [extra, set] = useState("0"),
+    [error, warn] = useState("");
+  const field = (k) => ({
+    value: draft[k],
+    set: (value) => edit({ ...draft, [k]: value }),
+  });
+  function commit() {
+    const { id, name, balance, minimum, apr } = draft;
+    if (
+      !name.trim() ||
+      !valid(balance) ||
+      !valid(minimum) ||
+      !valid(apr, true) ||
+      +apr > 1000
+    )
+      return warn(
+        "Enter a name, positive balance, payment and valid annual rate.",
+      );
+    save({
+      debts: [
+        ...loans.filter((d) => d.id !== id),
+        {
+          id: id || uid(),
+          name: name.trim(),
+          balance: cents(+balance),
+          minimum: cents(+minimum),
+          apr: +apr,
+        },
+      ],
+    });
+    expand("");
+    turn(0);
+    edit(null);
+    warn("");
+  }
+  if (draft)
+    return (
+      <Shell setup title="Debt details" back={() => edit(null)}>
+        <Field label="Name" icon={Wallet} {...field("name")} />
+        <Field label="Balance owed" icon={Coins} number {...field("balance")} />
+        <Field
+          label="Monthly minimum"
+          icon={CalendarDays}
+          number
+          {...field("minimum")}
+        />
+        <Field
+          label="Annual rate (%)"
+          icon={Percent}
+          keyboardType="decimal-pad"
+          {...field("apr")}
+        />
+        <Notice text={error} />
+        <Action title="Save debt" press={commit} />
+        {draft.id && (
+          <Link
+            title="Remove from planner"
+            press={() => {
+              save({ debts: loans.filter((d) => d.id !== draft.id) });
+              expand("");
+              turn(0);
+              edit(null);
+            }}
+          />
+        )}
+      </Shell>
+    );
+  return (
+    <Shell title="Debt planner" setup>
+      <T c={gray}>
+        Compare monthly payoff plans. These estimates are independent of
+        accounts and payments. Add real commitments under Bills.
+      </T>
+      {loans.map((d) => (
+        <Row
+          key={d.id}
+          title={d.name}
+          sub={d.apr + "% APR · " + money(major(d.minimum)) + " minimum"}
+          value={money(major(d.balance))}
+          press={() =>
+            edit({
+              ...d,
+              balance: String(major(d.balance)),
+              minimum: String(major(d.minimum)),
+              apr: String(d.apr),
+            })
+          }
+        />
+      ))}
+      <Action
+        title="Add debt"
+        press={() => edit({ name: "", minimum: "", balance: "", apr: "" })}
+      />
+      {loans.length > 0 && (
+        <>
+          <Field
+            label="Extra each month"
+            number
+            icon={Coins}
+            value={extra}
+            set={(v) => {
+              turn(0);
+              set(v);
+            }}
+          />
+          {valid(extra, true) ? (
+            ["Snowball", "Avalanche"].map((method) => {
+              const baseline = payoff(loans, 0, method);
+              const result = payoff(loans, cents(+extra), method);
+              return (
+                <View style={s.panel} key={method}>
+                  <H size={20}>{method}</H>
+                  <T>
+                    {method === "Snowball"
+                      ? "Smallest balance first"
+                      : "Highest rate first"}
+                  </T>
+                  <T>
+                    {result
+                      ? `Start with ${result.first}. Estimated payoff by ${monthName(shift(now, result.months), true)} with ${money(major(result.interest))} interest.`
+                      : "Not paid within 50 years. Try a higher payment."}
+                  </T>
+                  {result && baseline && +extra > 0 && (
+                    <T>
+                      Compared with no extra payment, save{" "}
+                      {money(major(baseline.interest - result.interest))} in
+                      interest
+                      {baseline.months === result.months
+                        ? " with the same payoff month"
+                        : " and finish " +
+                          (baseline.months - result.months) +
+                          (baseline.months - result.months === 1
+                            ? " month"
+                            : " months") +
+                          " earlier"}
+                      .
+                    </T>
+                  )}
+                  {result && (
+                    <Link
+                      title={
+                        expanded === method
+                          ? "Hide schedule"
+                          : "View " + method + " schedule"
+                      }
+                      press={() => {
+                        expand(expanded === method ? "" : method);
+                        turn(0);
+                      }}
+                    />
+                  )}
+                  {result && expanded === method && (
+                    <>
+                      {result.schedule.slice(page, page + 6).map((r) => (
+                        <Row
+                          key={r.month}
+                          title={monthName(shift(now, r.month), true)}
+                          value={money(major(r.remaining)) + " left"}
+                          sub={
+                            money(major(r.payment)) +
+                            " payment · " +
+                            money(major(r.charge)) +
+                            " interest"
+                          }
+                        />
+                      ))}
+                      {page > 0 && (
+                        <Link
+                          title="Previous six months"
+                          press={() => turn(page - 6)}
+                        />
+                      )}
+                      {page + 6 < result.months && (
+                        <Link
+                          title="Next six months"
+                          press={() => turn(page + 6)}
+                        />
+                      )}
+                    </>
+                  )}
+                </View>
+              );
+            })
+          ) : (
+            <Notice text="Enter zero or a positive amount." />
+          )}
+          <T c={gray}>
+            Assumes fixed monthly payments starting next month, monthly
+            interest, no fees and no new borrowing.
+          </T>
+        </>
+      )}
+    </Shell>
+  );
+}

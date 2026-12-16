@@ -532,8 +532,65 @@ export function Companion() {
     }
   }
   return (
-    <Shell flush background="#ffab63" setup>
-      <View style={{ paddingVertical: 20, alignItems: "center" }}>
+    <Shell
+      flush
+      background="#ffab63"
+      setup
+      footer={
+        f ? (
+          <View
+            style={[
+              s.row,
+              {
+                gap: 6,
+                borderWidth: 1,
+                borderColor: "#ab9e8a",
+                padding: 5,
+                borderRadius: 34,
+              },
+            ]}
+          >
+            <Dictate type={type} busy={busy} notify={notify} />
+            <TextInput
+              accessibilityLabel="Question"
+              editable={!busy}
+              value={query}
+              onChangeText={type}
+              maxLength={360}
+              onSubmitEditing={send}
+              placeholder="Ask anything"
+              placeholderTextColor={gray}
+              style={{
+                flex: 1,
+                fontFamily: "Body",
+                color: ink,
+                minWidth: 0,
+                fontSize: 16,
+                minHeight: 44,
+              }}
+            />
+            <Btn
+              label={consent ? "Ask online" : "Ask offline"}
+              disabled={busy || !query.trim()}
+              onPress={send}
+              style={[
+                s.center,
+                {
+                  width: 48,
+                  height: 48,
+                  borderRadius: 26,
+                  backgroundColor: "#222229",
+                },
+              ]}
+            >
+              <Send color="white" size={22} />
+            </Btn>
+          </View>
+        ) : null
+      }
+      footerColor={white}
+    >
+      <View style={{ paddingVertical: 10, alignItems: "center" }}>
         <View style={{ position: "absolute", left: 16, top: 18, zIndex: 1 }}>
           <Btn
             label="Back"
@@ -553,7 +610,7 @@ export function Companion() {
         </View>
         <Penny
           look={db.look}
-          size={129}
+          size={86}
           still={db.still}
           mood={busy ? "thinking" : query ? "curious" : "happy"}
           onPress={() => {
@@ -573,21 +630,21 @@ export function Companion() {
           borderBottomRightRadius: 0,
           borderTopLeftRadius: 42,
           borderTopRightRadius: 42,
-          paddingTop: 25,
+          paddingTop: 16,
         }}
       >
         {!!last && (
           <View
             style={{
               backgroundColor: "#292934",
-              padding: 18,
+              padding: 13,
               alignSelf: "flex-end",
               maxWidth: "90%",
               borderRadius: 26,
               borderBottomRightRadius: 5,
             }}
           >
-            <T c="white" size={18}>
+            <T c="white" size={16}>
               {last}
             </T>
           </View>
@@ -595,13 +652,14 @@ export function Companion() {
         <View
           style={{
             backgroundColor: "#e4d5ff",
-            padding: 18,
+            padding: 13,
             borderRadius: 26,
             borderBottomLeftRadius: 5,
-            maxWidth: "94%",
+            alignSelf: "flex-start",
+            maxWidth: "100%",
           }}
         >
-          <T c="#171519" size={19} accessibilityLiveRegion="polite">
+          <T c="#171519" size={16} accessibilityLiveRegion="polite">
             {busy ? "Thinking…" : answer || voice(db, tip.text)}
           </T>
         </View>
@@ -662,53 +720,6 @@ export function Companion() {
               </>
             )}
             {!!notice && <T>{notice}</T>}
-            <View
-              style={[
-                s.row,
-                {
-                  gap: 6,
-                  borderWidth: 1,
-                  borderColor: "#ab9e8a",
-                  padding: 8,
-                  borderRadius: 34,
-                },
-              ]}
-            >
-              <Dictate type={type} busy={busy} notify={notify} />
-              <TextInput
-                accessibilityLabel="Question"
-                editable={!busy}
-                value={query}
-                onChangeText={type}
-                maxLength={360}
-                onSubmitEditing={send}
-                placeholder="Ask anything"
-                placeholderTextColor={gray}
-                style={{
-                  flex: 1,
-                  fontFamily: "Body",
-                  color: ink,
-                  fontSize: 17,
-                  minHeight: 44,
-                }}
-              />
-              <Btn
-                label={consent ? "Ask online" : "Ask offline"}
-                disabled={busy || !query.trim()}
-                onPress={send}
-                style={[
-                  s.center,
-                  {
-                    width: 48,
-                    height: 48,
-                    borderRadius: 26,
-                    backgroundColor: "#222229",
-                  },
-                ]}
-              >
-                <Send color="white" size={22} />
-              </Btn>
-            </View>
             {!!db.conversations?.length && (
               <>
                 <Link

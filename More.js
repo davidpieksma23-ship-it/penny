@@ -137,7 +137,7 @@ export function Goals() {
   const { db, go, money } = useApp();
   return (
     <Shell flush>
-      <View style={{ padding: 20, gap: 16 }}>
+      <View style={{ padding: 16, gap: 12 }}>
         <H size={37}>Savings goals</H>
         {db.goals[0] ? (
           <GoalTile g={db.goals[0]} />
@@ -203,7 +203,12 @@ export function GoalForm() {
     nav.replace("Goal", { id: goal.id });
   }
   return (
-    <Shell brand setup footer={<Action title="Create goal" press={submit} />}>
+    <Shell
+      brand
+      setup
+      footerError={error}
+      footer={<Action title="Create goal" press={submit} />}
+    >
       <H>Create goal</H>
       <T>Set a savings goal and plan how to reach it.</T>
 
@@ -243,7 +248,6 @@ export function GoalForm() {
         value={money(monthly)}
         icon={Repeat}
       />
-      <Notice text={error} />
     </Shell>
   );
 }
@@ -273,7 +277,7 @@ export function Goal() {
       )}
       <Summary amount={saved(g)} target={g.target} />
       <View style={s.row}>
-        <Icon size={45} color={ink} />
+        <Icon size={30} color={ink} />
         <View style={s.fill}>
           <T b size={21}>
             {left > 0 ? money(left) + " to go" : "Goal reached"}
@@ -343,6 +347,7 @@ export function Deposit() {
     <Shell
       brand
       setup
+      footerError={error}
       footer={<Action title="Save contribution" press={submit} />}
     >
       <H>Add savings</H>
@@ -391,7 +396,6 @@ export function Deposit() {
           <T c={white}>left to allocate</T>
         </View>
       </View>
-      <Notice text={error} />
     </Shell>
   );
 }
@@ -399,7 +403,7 @@ export function Insights() {
   const { L, db, go, money } = useApp();
   return (
     <Shell flush>
-      <View style={{ padding: 20, gap: 14 }}>
+      <View style={{ padding: 16, gap: 12 }}>
         <Analytics />
         <Action title="Monthly review" light press={() => go("Review")} />
         <Row title="Budget" press={() => go("Budget")} />
@@ -529,7 +533,7 @@ export function Report() {
               <T b size={18}>
                 {title}
               </T>
-              <T b size={30} numberOfLines={1} adjustsFontSizeToFit>
+              <T b size={22} numberOfLines={1} adjustsFontSizeToFit>
                 {money(n)}
               </T>
             </View>

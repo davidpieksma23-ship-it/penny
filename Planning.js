@@ -68,11 +68,11 @@ import {
 function Line({ label, value, Icon = Coins }) {
   return (
     <View style={s.row}>
-      <Icon color={ink} size={23} />
-      <T b size={18} style={s.fill}>
+      <Icon color={ink} size={20} />
+      <T b size={16} style={s.fill}>
         {label}
       </T>
-      <T b size={19} style={{ maxWidth: "53%" }}>
+      <T b size={16} style={{ maxWidth: "53%" }}>
         {value}
       </T>
     </View>
@@ -94,7 +94,7 @@ function Safe() {
     <Shell title="Safe to spend">
       {f ? (
         <>
-          <Big size={72}>{money(Math.max(0, f.free))}</Big>
+          <Big>{money(Math.max(0, f.free))}</Big>
           <H size={22}>Until {short(f.next.day)}</H>
           {f.free < 0 && (
             <T b c={red}>
@@ -149,7 +149,7 @@ function Safe() {
           ))}
           <Row title="Accounts & reserves" press={() => go("Wallets")} />
           <Action title="Simulate purchase" press={() => go("Simulation")} />
-          <Penny size={130} still={db.still} onPress={() => go("Companion")} />
+          <Penny size={92} still={db.still} onPress={() => go("Companion")} />
         </>
       ) : (
         <Need />
@@ -260,7 +260,7 @@ function Simulation() {
             onPress={() => go("Companion")}
           />
           {after && (
-            <H size={23}>
+            <H size={20}>
               {after.free < 0
                 ? money(-after.free) + " short after bills"
                 : money(after.free) + " left after bills"}
@@ -319,8 +319,8 @@ function Stress() {
   return (
     <Shell title="Stress test">
       <Panel color="#d6c3ff" style={s.center}>
-        <Umbrella color={black} fill="#ffc533" size={82} />
-        <Penny size={130} still={db.still} onPress={() => go("Companion")} />
+        <Umbrella color={black} fill="#ffc533" size={48} />
+        <Penny size={92} still={db.still} onPress={() => go("Companion")} />
       </Panel>
       <H size={21}>Income delayed</H>
       <Chips
@@ -469,7 +469,7 @@ function Rules() {
   return (
     <Shell title="Smart rules">
       <Panel color={peach} style={s.center}>
-        <Zap color={black} size={67} fill="#ffe14c" />
+        <Zap color={black} size={42} fill="#ffe14c" />
         <H c={black}>Income rule</H>
       </Panel>
       <T b>When</T>
@@ -622,22 +622,27 @@ function Review() {
             s.center,
             {
               borderRadius: 105,
-              width: 208,
-              height: 208,
-              borderWidth: 18,
+              width: 148,
+              height: 148,
+              borderWidth: 11,
               borderColor: "#a9f2cd",
             },
           ]}
         >
-          <Big color="white" size={49}>
+          <Big center color="white" size={32}>
             {r.income ? Math.round((100 * r.saved) / r.income) + "%" : "—"}
           </Big>
           <T c="white">Savings rate</T>
         </View>
-        <Penny mood="happy" still={db.still} onPress={() => go("Companion")} />
+        <Penny
+          size={100}
+          mood="happy"
+          still={db.still}
+          onPress={() => go("Companion")}
+        />
       </Panel>
       <Panel color="#ffd360">
-        <H c={black} size={27}>
+        <H c={black} size={21}>
           You saved {money(r.saved)} this month.
         </H>
       </Panel>

@@ -28,7 +28,7 @@ const theme = {
   lavender: "#c2a7ff",
   ivory: "#fffbed",
   size: 48,
-  icon: 24,
+  icon: 22,
   inset: 6,
   margin: 14,
   maxWidth: 480,
@@ -136,7 +136,7 @@ function NavigationButton({ item, active, onPress, reduce, opaque }) {
           <Icon
             size={add ? icon + 4 : icon}
             color={active ? ink : add ? lavender : ivory}
-            strokeWidth={active || add ? 2.5 : 2}
+            strokeWidth={active || add ? 2.25 : 2}
           />
         </View>
       </Animated.View>

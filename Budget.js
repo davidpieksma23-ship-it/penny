@@ -235,14 +235,15 @@ export function Home() {
               style={[
                 s.center,
                 {
-                  paddingVertical: 15,
+                  paddingVertical: 12,
+                  minHeight: 46,
                   backgroundColor: ["#ffb4c3", "#ffe39b", "#ddd1ff"][i],
                   borderRadius: 20,
                 },
               ]}
               onPress={() => navigate(["Budget", "Wallets", "Activity"][i])}
             >
-              <T b c={black}>
+              <T b size={15} c={black}>
                 {title}
               </T>
             </Btn>
@@ -299,7 +300,7 @@ export function Budget() {
     start = later(end, -6);
   return (
     <Shell flush background={teal}>
-      <View style={{ padding: 20, gap: 18 }}>
+      <View style={{ padding: 16, gap: 12 }}>
         <H c="white" size={41}>
           Budget
         </H>
@@ -342,18 +343,18 @@ export function Budget() {
                 color={
                   ["#ff839d", "#fffbed", "#ffcc55", "#d6c5ff", "#a3ebd4"][i % 5]
                 }
-                style={{ paddingVertical: 13, gap: 9 }}
+                style={{ paddingVertical: 10, gap: 6 }}
               >
                 <View style={s.row}>
-                  <Icon size={26} color={black} />
-                  <T b c={black} size={20} style={s.fill}>
+                  <Icon size={20} color={black} />
+                  <T b c={black} size={17} style={s.fill}>
                     {db.names[i]}
                   </T>
                   <T
                     b
                     c={black}
                     style={{
-                      padding: 7,
+                      padding: 5,
                       backgroundColor: "#ffffffab",
                       borderRadius: 22,
                     }}
@@ -498,6 +499,7 @@ export function Move() {
   return (
     <Shell
       title="Move budget"
+      footerError={error}
       footer={<Action dark title="Confirm move" press={confirm} />}
     >
       <View>
@@ -559,7 +561,6 @@ export function Move() {
           </T>
         </View>
       ))}
-      <Notice text={error} />
     </Shell>
   );
 }
@@ -724,6 +725,7 @@ export function Entry() {
     <Shell
       title={(item ? "Edit " : "Add ") + what}
       setup
+      footerError={error}
       footer={<Action title={"Save " + what} press={submit} />}
     >
       {!item?.bill && (
@@ -744,12 +746,14 @@ export function Entry() {
           style={[
             s.input,
             {
-              fontSize: Math.min(46, 290 / Math.max(1, amount.length)),
+              fontSize: Math.min(36, 240 / Math.max(1, amount.length)),
               flex: 0,
-              minWidth: 130,
+              flexBasis: "auto",
+              flexShrink: 1,
+              minWidth: Math.min(190, Math.max(102, amount.length * 21)),
               maxWidth: "75%",
               textAlign: "center",
-              width: Math.max(130, amount.length * 31),
+              width: Math.max(102, amount.length * 24),
             },
           ]}
           value={amount}
@@ -878,7 +882,6 @@ export function Entry() {
           set={write}
         />
       </View>
-      <Notice text={error} />
       {!item && (
         <Capture
           apply={(d) => {

@@ -1,5 +1,12 @@
+import { useLayoutScale } from "./ui";
 import React, { useState } from "react";
-import { View, Image, Switch, useWindowDimensions } from "react-native";
+import {
+  View,
+  Image,
+  Switch,
+  Platform,
+  useWindowDimensions,
+} from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, {
   Path,
@@ -59,7 +66,9 @@ export const pink = "#ff5376",
   purple = "#8170f8",
   black = "#17151b",
   peach = "#ffab63";
-export function Art({ index = 0, size = 145 }) {
+export function Art({ index = 0, size: requested = 145 }) {
+  const { compact } = useLayoutScale();
+  const size = Math.min(requested, compact ? 82 : 108);
   return (
     <View
       pointerEvents="none"
@@ -83,14 +92,15 @@ export function Art({ index = 0, size = 145 }) {
   );
 }
 export function Panel({ children, color, style }) {
+  const { compact, space } = useLayoutScale();
   return (
     <View
       style={[
         {
           borderRadius: 30,
           backgroundColor: color || white,
-          padding: 19,
-          gap: 12,
+          padding: compact ? 13 : 16,
+          gap: space,
         },
         style,
       ]}
@@ -99,17 +109,45 @@ export function Panel({ children, color, style }) {
     </View>
   );
 }
-export function Big({ children, size = 56, color = ink, style }) {
+export function Big({ children, size, color = ink, style, center = false }) {
+  const { figure } = useLayoutScale();
+  const { width, fontScale } = useWindowDimensions();
+  const [measured, measure] = useState(0);
+  const text = String(children);
+  const limit = size ?? figure;
+  // Leave room for currency codes, separators and wide digits. Long totals
+  // can wrap rather than disappearing behind an ellipsis on the web.
+  const available = measured || Math.min(width, 550) - 60;
+  const estimated = Math.floor(
+    available / (Math.max(1, text.length) * 0.61 * fontScale),
+  );
+  const fitted = Math.min(limit, Math.max(16, estimated));
   return (
-    <H
-      numberOfLines={1}
-      adjustsFontSizeToFit
-      size={size}
-      c={color}
-      style={[{ letterSpacing: -size * 0.045 }, style]}
+    <View
+      style={[
+        {
+          maxWidth: "100%",
+          minWidth: 0,
+          alignSelf: "stretch",
+          justifyContent: "center",
+        },
+        style,
+      ]}
+      onLayout={(e) => measure(Math.round(e.nativeEvent.layout.width))}
     >
-      {children}
-    </H>
+      <H
+        display
+        size={fitted}
+        c={color}
+        style={{
+          letterSpacing: -fitted * 0.025,
+          textAlign: center ? "center" : "auto",
+          ...(Platform.OS === "web" ? { overflowWrap: "anywhere" } : {}),
+        }}
+      >
+        {children}
+      </H>
+    </View>
   );
 }
 export function Arch({ color, height = 160, top = 0 }) {
@@ -158,11 +196,12 @@ export function Notch({ color }) {
 export function Hero({ welcome = false }) {
   const { db, go, today, save, money, dark, month, now } = useApp(),
     { height, width } = useWindowDimensions();
+  const { compact, hero, gutter } = useLayoutScale();
   const f = forecast(db, today),
     size = Math.min(
-      welcome ? 236 : 182,
-      width * 0.49,
-      Math.max(118, height * (welcome ? 0.275 : 0.212)),
+      welcome ? 204 : 148,
+      width * 0.415,
+      Math.max(92, height * (welcome ? 0.25 : compact ? 0.145 : 0.162)),
     );
   const jump = (page, params) => {
     month(now);
@@ -177,11 +216,11 @@ export function Hero({ welcome = false }) {
       {welcome ? (
         <View
           style={{
-            paddingTop: Math.max(34, height * 0.07),
+            paddingTop: Math.max(24, height * 0.05),
             alignItems: "center",
           }}
         >
-          <H c="white" size={47}>
+          <H c="white" display size={compact ? 32 : 38}>
             Meet Penny
           </H>
           <T b size={20} c="white">
@@ -189,8 +228,13 @@ export function Hero({ welcome = false }) {
           </T>
         </View>
       ) : (
-        <View style={[s.split, { paddingHorizontal: 20, paddingVertical: 20 }]}>
-          <H c="white" size={28} style={s.fill} numberOfLines={1}>
+        <View
+          style={[
+            s.split,
+            { paddingHorizontal: gutter, paddingVertical: compact ? 7 : 12 },
+          ]}
+        >
+          <H c="white" size={22} style={s.fill} numberOfLines={1}>
             Hi, {(db.nickname || db.name || "Friend").split(" ")[0]} 👋
           </H>
           <Btn
@@ -225,22 +269,22 @@ export function Hero({ welcome = false }) {
             <Notch color="#f65176" />
             <View
               style={{
-                paddingHorizontal: 24,
-                paddingTop: 28,
+                paddingHorizontal: gutter,
+                paddingTop: compact ? 14 : 18,
                 paddingBottom: 5,
               }}
             >
               <View style={s.split}>
-                <H size={24}>Safe to spend</H>
+                <H size={20}>Safe to spend</H>
                 <Btn
                   label={muted ? "Show balance" : "Hide balance"}
                   onPress={() => save({ hidden: !muted })}
-                  style={[s.center, { width: 44, height: 42 }]}
+                  style={[s.center, { width: 44, height: 44 }]}
                 >
                   {muted ? (
                     <EyeOff color={ink} />
                   ) : (
-                    <Eye color={ink} size={30} />
+                    <Eye color={ink} size={22} />
                   )}
                 </Btn>
               </View>
@@ -250,7 +294,7 @@ export function Hero({ welcome = false }) {
                   jump(f ? "Safe" : "Income", f ? {} : { edit: true })
                 }
               >
-                <Big size={f ? Math.min(91, width * 0.24) : 33}>
+                <Big size={f ? hero : 26}>
                   {!f
                     ? "Complete setup"
                     : muted
@@ -258,7 +302,7 @@ export function Hero({ welcome = false }) {
                       : money(Math.max(0, f.free))}
                 </Big>
                 <View style={s.row}>
-                  <T b size={17}>
+                  <T b size={16} style={{ flexShrink: 1 }}>
                     {f && f.free < 0 && !muted
                       ? money(-f.free) + " shortfall"
                       : "How it’s calculated"}
@@ -267,7 +311,7 @@ export function Hero({ welcome = false }) {
                 </View>
               </Btn>
               {f && (
-                <View style={[s.row, { marginTop: 18, gap: 8 }]}>
+                <View style={[s.row, { marginTop: 10, gap: 8 }]}>
                   {[
                     [
                       Wallet,
@@ -286,18 +330,19 @@ export function Hero({ welcome = false }) {
                         {
                           backgroundColor: color,
                           borderRadius: 24,
-                          padding: 11,
-                          gap: 6,
+                          paddingHorizontal: 7,
+                          paddingVertical: 8,
+                          minHeight: 44,
+                          gap: 5,
                         },
                       ]}
                     >
-                      <Icon color={black} size={20} />
+                      <Icon color={black} size={17} />
                       <T
                         b
                         c={black}
-                        style={{ flexShrink: 1 }}
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
+                        size={compact ? 14 : 15}
+                        style={{ flexShrink: 1, textAlign: "center" }}
                       >
                         {title}
                       </T>
@@ -339,17 +384,21 @@ export function Hero({ welcome = false }) {
           )}
         </View>
         {!welcome && (
-          <View style={{ backgroundColor: teal, paddingBottom: 20 }}>
+          <View style={{ backgroundColor: teal, paddingBottom: 12 }}>
             <View
               pointerEvents="none"
               style={{
                 position: "absolute",
                 top: -size * 0.21,
                 width: "100%",
-                height: 114,
+                height: compact ? 80 : 94,
               }}
             >
-              <Svg width="100%" height={114} viewBox="0 0 360 114">
+              <Svg
+                width="100%"
+                height={compact ? 80 : 94}
+                viewBox="0 0 360 114"
+              >
                 {Array.from({ length: 21 }, (_, i) => {
                   let t = i / 20;
                   return (
@@ -371,24 +420,24 @@ export function Hero({ welcome = false }) {
             <Btn
               label="Ask Penny"
               onPress={open}
-              style={[s.center, { paddingTop: 14, gap: 5 }]}
+              style={[s.center, { paddingTop: 10, gap: 3 }]}
             >
               <View
                 style={[
                   s.center,
                   {
-                    height: 76,
-                    width: 76,
-                    borderWidth: 6,
+                    height: 52,
+                    width: 52,
+                    borderWidth: 3,
                     borderRadius: 42,
                     borderColor: "#a9e1ce",
                     backgroundColor: "#19aa95",
                   },
                 ]}
               >
-                <Mic size={36} color="white" />
+                <Mic size={24} color="white" />
               </View>
-              <H c="white" size={24}>
+              <H c="white" size={18}>
                 Talk to Penny
               </H>
             </Btn>
@@ -399,6 +448,7 @@ export function Hero({ welcome = false }) {
   );
 }
 export function Graph({ values, selected, onPick, projected = false, second }) {
+  const { chart } = useLayoutScale();
   const all = [...values, ...(second || [])],
     lo = Math.min(0, ...all),
     hi = Math.max(1, ...all),
@@ -424,10 +474,10 @@ export function Graph({ values, selected, onPick, projected = false, second }) {
       )
       .join(" ");
   return (
-    <View style={{ height: 184 }}>
+    <View style={{ height: chart }}>
       <Svg
         width="100%"
-        height={180}
+        height={chart}
         viewBox="0 0 300 160"
         preserveAspectRatio="none"
       >
@@ -483,21 +533,23 @@ export function Analytics() {
   );
   const [index, pick] = useState(0);
   return (
-    <View style={{ gap: 17 }}>
-      <Big size={42}>Insights</Big>
-      <Btn
-        label="Month"
-        onPress={monthPicker}
-        style={{
-          alignSelf: "flex-start",
-          paddingVertical: 9,
-          paddingHorizontal: 20,
-          borderRadius: 22,
-          backgroundColor: white,
-        }}
-      >
-        <T b>{monthName(m)} ⌄</T>
-      </Btn>
+    <View style={{ gap: 10 }}>
+      <View style={s.split}>
+        <H>Insights</H>
+        <Btn
+          label="Month"
+          onPress={monthPicker}
+          style={{
+            alignSelf: "flex-start",
+            paddingVertical: 11,
+            paddingHorizontal: 20,
+            borderRadius: 22,
+            backgroundColor: white,
+          }}
+        >
+          <T b>{monthName(m)} ⌄</T>
+        </Btn>
+      </View>
       <View style={s.row}>
         {[
           [Wallet, "Income", period.income, "#b8edcb"],
@@ -509,23 +561,23 @@ export function Analytics() {
             color="#f4f0dd"
             style={[s.fill, s.center, { paddingHorizontal: 3, gap: 4 }]}
           >
-            <View
-              style={{ backgroundColor: bg, borderRadius: 30, padding: 11 }}
-            >
-              <Icon size={25} color={black} />
+            <View style={{ backgroundColor: bg, borderRadius: 30, padding: 8 }}>
+              <Icon size={20} color={black} />
             </View>
-            <T c={black}>{name}</T>
-            <Big color={black} size={20}>
+            <T size={14} c={black}>
+              {name}
+            </T>
+            <Big center color={black} size={20}>
               {money(v)}
             </Big>
           </Panel>
         ))}
       </View>
       <View>
-        <Big size={75}>
+        <Big>
           {L.income ? Math.round((100 * L.spent) / L.income) + "%" : "—"}
         </Big>
-        <T b size={21}>
+        <T b size={17}>
           {L.income ? "Income spent" : "No recorded income"}
         </T>
       </View>
@@ -565,10 +617,10 @@ export function GoalTile({ g }) {
         style={{ borderRadius: 30, padding: 20, gap: 12 }}
       >
         <View style={s.split}>
-          <H c="white" size={31} style={s.fill}>
+          <H c="white" size={23} style={s.fill}>
             {g.name}
           </H>
-          <Art size={148} />
+          <Art size={84} />
         </View>
         <View style={s.split}>
           <Big size={24} style={s.fill} color="white">
@@ -579,11 +631,11 @@ export function GoalTile({ g }) {
           </T>
         </View>
         <View
-          style={{ backgroundColor: "#ffffff55", height: 19, borderRadius: 15 }}
+          style={{ backgroundColor: "#ffffff55", height: 12, borderRadius: 15 }}
         >
           <View
             style={{
-              height: 19,
+              height: 12,
               borderRadius: 15,
               backgroundColor: cream,
               width: Math.min(100, r * 100) + "%",
@@ -618,7 +670,7 @@ export function Spending() {
           pick(null);
         }}
       />
-      <Big color={black} size={42}>
+      <Big color={black} size={34}>
         {money(index == null ? sum(amounts) : amounts[index])}
       </Big>
       <View style={[s.row, { alignItems: "flex-end", gap: 5 }]}>

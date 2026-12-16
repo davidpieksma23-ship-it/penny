@@ -98,20 +98,20 @@ export function theme(dark) {
       gap: 8,
     },
     center: { justifyContent: "center", alignItems: "center" },
-    fill: { flex: 1 },
+    fill: { flex: 1, minWidth: 0 },
     stack: { gap: 10 },
     wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     panel: { padding: 16, borderRadius: 19, backgroundColor: white, gap: 12 },
     dark: { backgroundColor: ink, padding: 21, borderRadius: 24, gap: 10 },
     tile: {
-      minHeight: 60,
+      minHeight: 54,
       borderRadius: 18,
       backgroundColor: white,
       flexDirection: "row",
       alignItems: "center",
-      paddingVertical: 10,
-      paddingHorizontal: 16,
-      gap: 12,
+      paddingVertical: 8,
+      paddingHorizontal: 12,
+      gap: 10,
     },
     round: {
       width: 46,
@@ -122,7 +122,7 @@ export function theme(dark) {
       justifyContent: "center",
     },
     pill: {
-      minHeight: 54,
+      minHeight: 48,
       borderRadius: 15,
       paddingHorizontal: 18,
       paddingVertical: 10,
@@ -137,7 +137,7 @@ export function theme(dark) {
       minWidth: 0,
       color: ink,
       fontFamily: "Title",
-      fontSize: 17,
+      fontSize: 16,
       padding: 0,
     },
     box: {
@@ -153,6 +153,20 @@ export function theme(dark) {
   });
 }
 theme(false);
+// Keep body text independent of screen size. Only display type and spacing adapt.
+export function useLayoutScale() {
+  const { width, height } = useWindowDimensions();
+  const compact = width < 360 || height < 740;
+  return {
+    compact,
+    gutter: compact ? 14 : 18,
+    space: compact ? 10 : 12,
+    heading: compact ? 26 : 30,
+    figure: compact ? 36 : 44,
+    hero: compact ? 44 : 54,
+    chart: compact ? 132 : 162,
+  };
+}
 export function T({ size = 16, c = ink, b = false, style, ...props }) {
   return (
     <Text
@@ -169,11 +183,19 @@ export function T({ size = 16, c = ink, b = false, style, ...props }) {
     />
   );
 }
-export const H = ({ children, size = 31, ...props }) => (
-  <T accessibilityRole="header" b size={size} {...props}>
-    {children}
-  </T>
-);
+export function H({ children, size = 30, display = false, ...props }) {
+  const { heading } = useLayoutScale();
+  return (
+    <T
+      accessibilityRole="header"
+      b
+      size={display ? size : Math.min(size, heading)}
+      {...props}
+    >
+      {children}
+    </T>
+  );
+}
 export function useMotionOff() {
   const system = useReducedMotion();
   const app = useApp();
@@ -268,7 +290,7 @@ export function Link({ title, press, icon: Icon }) {
 export function Circle({ label, icon: Icon, press }) {
   return (
     <Btn onPress={press} label={label} style={s.round}>
-      <Icon color={ink} size={23} />
+      <Icon color={ink} size={21} />
     </Btn>
   );
 }
@@ -343,7 +365,7 @@ export function Row({
     >
       {Icon && (
         <View style={box ? s.box : undefined}>
-          <Icon color={ink} size={24} strokeWidth={1.8} />
+          <Icon color={ink} size={20} strokeWidth={2} />
         </View>
       )}
       <View style={s.fill}>
@@ -391,7 +413,7 @@ export function Field({
     [focus, mark] = useState(false);
   const body = (
     <>
-      {Icon && <Icon size={24} color={ink} strokeWidth={1.8} />}
+      {Icon && <Icon size={20} color={ink} strokeWidth={2} />}
       <View style={s.fill}>
         <T c={gray} size={14}>
           {label}
@@ -707,6 +729,8 @@ export function Shell({
   top = false,
   setup = false,
   footer,
+  footerColor,
+  footerError,
   back,
   brand = false,
   right,
@@ -717,6 +741,7 @@ export function Shell({
   const { go, reset, db, undo, restore, clearUndo, nav, dark, demo, hour } =
       useApp(),
     reduced = useMotionOff();
+  const { gutter, space, compact } = useLayoutScale();
   const offset = useSharedValue(0),
     handle = useAnimatedScrollHandler((e) => {
       offset.set(e.contentOffset.y);
@@ -772,7 +797,7 @@ export function Shell({
             <Animated.View
               style={[
                 s.split,
-                { paddingHorizontal: 18, paddingVertical: 9 },
+                { paddingHorizontal: gutter, paddingVertical: compact ? 4 : 7 },
                 effect,
               ]}
             >
@@ -781,7 +806,7 @@ export function Shell({
                 (brand ? (
                   <Logo />
                 ) : (
-                  <H size={23} style={{ flexShrink: 1, textAlign: "center" }}>
+                  <H size={21} style={{ flexShrink: 1, textAlign: "center" }}>
                     {title}
                   </H>
                 ))}
@@ -791,7 +816,7 @@ export function Shell({
                   style={s.round}
                   onPress={() => go("Notifications")}
                 >
-                  <Bell size={23} color={ink} />
+                  <Bell size={21} color={ink} />
                   {!db.read && db.alerts.some(Boolean) && (
                     <View
                       style={{
@@ -818,17 +843,14 @@ export function Shell({
             scrollEventThrottle={16}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{
-              paddingHorizontal: flush ? 0 : 18,
-              gap: flush ? 0 : 14,
+              paddingHorizontal: flush ? 0 : gutter,
+              gap: flush ? 0 : space,
               paddingTop: flush ? 0 : 6,
-              paddingBottom: flush ? 0 : 22,
+              paddingBottom: flush ? 0 : footer ? space : 18,
               flexGrow: 1,
             }}
           >
             {children}
-            {footer && (
-              <View style={{ marginTop: "auto", paddingTop: 8 }}>{footer}</View>
-            )}
           </Animated.ScrollView>
           {undo && !setup && (
             <View
@@ -844,8 +866,20 @@ export function Shell({
           )}
           <SafeAreaView
             edges={["bottom"]}
-            style={{ backgroundColor: "transparent" }}
+            style={{ backgroundColor: footerColor || "transparent" }}
           >
+            {footer && (
+              <View
+                style={{
+                  paddingHorizontal: gutter,
+                  paddingVertical: 8,
+                  gap: 6,
+                }}
+              >
+                <Notice text={footerError} />
+                {footer}
+              </View>
+            )}
             {!setup && <NavigationBar go={go} reset={reset} reduce={reduced} />}
           </SafeAreaView>
         </KeyboardAvoidingView>

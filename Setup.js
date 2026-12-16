@@ -37,7 +37,6 @@ import {
   Shell,
   Logo,
   Section,
-  Notice,
   s,
   useApp,
   ink,
@@ -110,7 +109,7 @@ export function Welcome() {
             flex: 1,
             borderBottomLeftRadius: 0,
             borderBottomRightRadius: 0,
-            paddingVertical: 30,
+            paddingVertical: 20,
           }}
         >
           <Action
@@ -287,7 +286,12 @@ export function Income() {
     go(p.edit && db.confirmed ? "Plan" : "Opening", params);
   }
   return (
-    <Shell setup brand footer={<Action title="Continue" press={next} />}>
+    <Shell
+      setup
+      brand
+      footerError={error}
+      footer={<Action title="Continue" press={next} />}
+    >
       <H size={38}>Your income</H>
       <Art index={1} size={145} />
       <T c={gray}>
@@ -348,7 +352,6 @@ export function Income() {
           )}
         </>
       )}
-      <Notice text={error} />
     </Shell>
   );
 }
@@ -392,7 +395,12 @@ export function Opening() {
   }
   const dates = Array.from({ length: 31 }, (_, i) => ordinal(i + 1));
   return (
-    <Shell setup brand footer={<Action title="See my plan" press={next} />}>
+    <Shell
+      setup
+      brand
+      footerError={error}
+      footer={<Action title="See my plan" press={next} />}
+    >
       <H>What’s available?</H>
       <T c={gray}>
         Start with today’s balance after all recorded payments. Add other
@@ -460,7 +468,6 @@ export function Opening() {
         set={setTarget}
         placeholder="0.00"
       />
-      <Notice text={error} />
     </Shell>
   );
 }
@@ -554,7 +561,12 @@ export function Plan() {
     reset("Ready");
   }
   return (
-    <Shell setup brand footer={<Action title="Approve plan" press={finish} />}>
+    <Shell
+      setup
+      brand
+      footerError={error}
+      footer={<Action title="Approve plan" press={finish} />}
+    >
       <H size={38}>Your plan</H>
       <Panel color="#fff8e8">
         <View style={s.split}>
@@ -648,7 +660,6 @@ export function Plan() {
           );
         })}
       </View>
-      <Notice text={error} />
     </Shell>
   );
 }
@@ -661,7 +672,7 @@ export function Ready() {
       noBack
       footer={<Action title="Open dashboard" press={() => reset("Home")} />}
     >
-      <Penny mood="happy" size={190} />
+      <Penny mood="happy" size={140} />
       <H style={{ textAlign: "center" }}>Your budget is ready!</H>
       <T size={18} style={{ textAlign: "center" }}>
         You’ve planned your money for {monthName(m)}.

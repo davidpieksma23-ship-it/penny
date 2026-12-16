@@ -5,7 +5,7 @@ import { T, gray } from "./ui";
 export function Surface({ children, style }) {
   return (
     <LinearGradient
-      colors={["#155542", "#0C392D", "#214B32"]}
+      colors={["#2457ef", "#374ccd", "#5143cd"]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 0.65 }}
       style={[

@@ -1,3 +1,12 @@
+import {
+  Columns,
+  Print,
+  Strip,
+  Figure,
+  Pad,
+  colors as paint,
+  Summary as MathRows,
+} from "./Paper";
 import React, { useState } from "react";
 import { View, Switch } from "react-native";
 import {
@@ -222,7 +231,19 @@ function Simulation() {
   const f = forecast(db, today),
     after = valid(price) && forecast(db, today, +price);
   return (
-    <Shell title="What if?">
+    <Shell brand>
+      <Print id="what" label="What if?" max={220} />
+      {after && (
+        <>
+          <H>
+            A {money(+price)} purchase leaves {money(after.free)}.
+          </H>
+          <Strip color={1} title={"Daily guide: " + money(after.perDay)} />
+          <T>Down from {money(f.perDay)}.</T>
+          <Print id="shopping" label="Penny with shopping bag" max={258} />
+          <Action title="Adjust purchase" press={() => set("")} />
+        </>
+      )}
       <Panel color={teal}>
         <H c="white" size={24}>
           Simulation only
@@ -314,14 +335,27 @@ function Stress() {
   const { db, today, money, go } = useApp(),
     [selection, set] = useState(1),
     [monthly, change] = useState(String(sum(db.base.slice(1, 3))));
+  const [bill, changeBill] = useState("");
+  const scenario = valid(bill) && forecast(db, today, +bill);
   const result =
     valid(monthly) && stress(db, today, [7, 14, 30][selection], +monthly);
   return (
-    <Shell title="Stress test">
-      <Panel color="#d6c3ff" style={s.center}>
-        <Umbrella color={black} fill="#ffc533" size={48} />
-        <Penny size={92} still={db.still} onPress={() => go("Companion")} />
-      </Panel>
+    <Shell brand>
+      <Print id="stress" label="Stress test" max={230} />
+      <H>One unexpected bill</H>
+      <Field label="Bill amount" number value={bill} set={changeBill} />
+      {scenario && (
+        <>
+          <Strip
+            color={1}
+            title={scenario.free < 0 ? "Shortfall" : "Remaining"}
+            value={money(Math.abs(scenario.free))}
+          />
+          <T>You’d have {money(scenario.perDay)} a day before payday.</T>
+          <Print id="peek" label="Penny" />
+          <Action title="Review plan" press={() => go("Budget")} />
+        </>
+      )}
       <H size={21}>Income delayed</H>
       <Chips
         items={["7 days", "14 days", "30 days"]}
@@ -363,23 +397,27 @@ function Recovery() {
   const { db, m, today, money, go, save } = useApp(),
     r = recovery(db, m, today);
   return (
-    <Shell title="Recovery plan">
-      <Panel color="#ff98a9">
-        <Penny
-          onPress={() => go("Companion")}
-          mood={r ? "concerned" : "happy"}
-          still={db.still}
-        />
-        <Big color={black}>{r ? money(r.over) + " over" : "On track"}</Big>
-        <T b c={black}>
-          {r ? db.names[r.to] : "No category exceeds its limit."}
-        </T>
-      </Panel>
+    <Shell brand>
+      <Print id="recovery" label="Recovery plan" />
+      <Strip
+        color={1}
+        title={r ? db.names[r.to] : "On track"}
+        value={r ? money(r.over) + " over" : "✓"}
+      />
       {r?.limits ? (
         <>
-          <H size={22}>
-            Move {money(r.amount)} from {db.names[r.from]}?
-          </H>
+          <Strip
+            title={
+              "Move " +
+              money(r.amount) +
+              " from " +
+              db.names[r.from] +
+              " to " +
+              db.names[r.to] +
+              " to get back on track."
+            }
+          />
+          <T b>Preview</T>
           {[r.from, r.to].map((i) => (
             <Line
               key={i}
@@ -391,7 +429,7 @@ function Recovery() {
           ))}
           <T>This changes monthly limits only. Savings stay protected.</T>
           <Action
-            title="Confirm move"
+            title={"Move " + money(r.amount)}
             press={() => save({ plans: { ...db.plans, [m]: r.limits } })}
           />
         </>
@@ -410,22 +448,17 @@ function Payday() {
   const percent = db.suggestPercent || 0,
     a = funding(db, m, today, percent);
   return (
-    <Shell title="Payday">
-      <Panel color={peach}>
-        <Art index={2} size={126} />
-        <T c={black} b>
-          Received · {monthName(m)}
-        </T>
-        <Big color={black}>{money(a.received)}</Big>
-      </Panel>
-      <Line label="Already allocated" value={money(a.already)} />
-      <Line label="Left to assign" value={money(a.left)} />
+    <Shell brand>
+      <Print id="payday" label="Payday split" max={290} />
+      <Strip color={2} title="Income" value={money(a.received)} />
+      {a.already > 0 && (
+        <Line label="Already allocated" value={money(a.already)} />
+      )}
       {a.left > 0 && (
         <Panel>
-          <H size={22}>Suggested split</H>
-          <Line label="Bills" value={money(a.bills)} />
-          <Line label="Savings" value={money(a.savings)} />
-          <Line label="Everyday" value={money(a.other)} />
+          <Strip color={1} title="Bills" value={money(a.bills)} />
+          <Strip color={4} title="Savings" value={money(a.savings)} />
+          <Strip color={3} title="Everyday" value={money(a.other)} />
           {review && (
             <T>
               Record this split for the income listed below. This tracks
@@ -433,7 +466,7 @@ function Payday() {
             </T>
           )}
           <Action
-            title={review ? "Confirm allocation" : "Review allocation"}
+            title={review ? "Confirm allocation" : "Set split"}
             press={() => {
               if (review) save({ allocations: approveFunding(db, a) });
               set(!review);
@@ -467,17 +500,28 @@ function Rules() {
     [done, mark] = useState(false);
   const ok = /^\d{1,3}$/.test(percent) && +percent <= 100;
   return (
-    <Shell title="Smart rules">
-      <Panel color={peach} style={s.center}>
-        <Zap color={black} size={42} fill="#ffe14c" />
-        <H c={black}>Income rule</H>
-      </Panel>
-      <T b>When</T>
-      <Line label="Income arrives" Icon={CalendarDays} />
+    <Shell brand>
+      <Print id="rules" label="Savings rule" max={300} />
+      <Strip
+        title={
+          "Suggest " + (ok ? percent : "—") + "% of your paycheck for savings."
+        }
+      />
+      <Strip color={7} title="Turn on this rule">
+        <Switch
+          trackColor={{ true: paint[6] }}
+          value={ok && +percent > 0}
+          onValueChange={(v) => {
+            set(v ? "10" : "0");
+            show(false);
+            mark(false);
+          }}
+        />
+      </Strip>
       <Field
         label="Suggest saving (%)"
         value={percent}
-        number
+        keyboardType="number-pad"
         set={(v) => {
           set(v);
           show(false);
@@ -512,12 +556,13 @@ function Worth() {
     [value, set] = useState("");
   const points = (db.snapshots || []).filter((x) => x.date !== today).slice(-5);
   return (
-    <Shell title="Net worth">
+    <Shell brand>
+      <Print id="worth" label="Net worth" max={180} />
       {w ? (
         <>
           <Big>{money(w.net)}</Big>
-          <Line label="Assets" value={money(w.assets)} />
-          <Line label="Debts" value={money(w.debts)} />
+          <Strip color={2} title="Assets" value={money(w.assets)} />
+          <Strip color={1} title="Debts" value={money(w.debts)} />
           {points.length > 0 ? (
             <>
               <Graph values={[...points.map((d) => major(d.value)), w.net]} />
@@ -527,7 +572,7 @@ function Worth() {
             <T>Save daily balances to build your history.</T>
           )}
           <Action
-            title="Save today’s balance"
+            title="Track Net Worth"
             press={() =>
               save({
                 snapshots: [
@@ -615,37 +660,18 @@ function Review() {
       ? Math.round(100 * (L.used[1] / prev.used[1] - 1))
       : null;
   return (
-    <Shell title={monthName(m) + " review"}>
-      <Panel color={teal} style={s.center}>
-        <View
-          style={[
-            s.center,
-            {
-              borderRadius: 105,
-              width: 148,
-              height: 148,
-              borderWidth: 11,
-              borderColor: "#a9f2cd",
-            },
-          ]}
-        >
-          <Big center color="white" size={32}>
-            {r.income ? Math.round((100 * r.saved) / r.income) + "%" : "—"}
-          </Big>
-          <T c="white">Savings rate</T>
-        </View>
-        <Penny
-          size={100}
-          mood="happy"
-          still={db.still}
-          onPress={() => go("Companion")}
-        />
-      </Panel>
-      <Panel color="#ffd360">
-        <H c={black} size={21}>
-          You saved {money(r.saved)} this month.
-        </H>
-      </Panel>
+    <Shell brand>
+      <H>Your {monthName(m)} Snapshot</H>
+      <T>A quick look at your money this month.</T>
+      <Columns
+        values={[r.income, r.spent, round(r.income - r.spent)]}
+        labels={["Income", "Spent", "Left"]}
+        money={money}
+      />
+      <Strip color={4} title="Income" value={money(r.income)} />
+      <Strip color={3} title="Spent" value={money(r.spent)} />
+      <Strip title="Left" value={money(round(r.income - r.spent))} />
+      <Action title="View Full Review" press={() => go("Report")} />
       <T>
         {food == null
           ? "No previous grocery spending to compare."

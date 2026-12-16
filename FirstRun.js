@@ -12,7 +12,7 @@ import { Btn, H, T, s, ink, white, useLayoutScale, useApp } from "./ui";
 import { Penny } from "./Penny";
 import { Arch, pink, mango, teal, black } from "./Scenes";
 
-const sea = "#00766b";
+const sea = "#2457ef";
 export function MainButton({
   title,
   press,
@@ -29,18 +29,13 @@ export function MainButton({
         s.pill,
         {
           borderRadius: 32,
-          backgroundColor: light ? white : auth ? sea : pink,
+          backgroundColor: light ? white : "#ff711f",
           borderWidth: light ? 1.5 : 0,
           borderColor: ink,
         },
       ]}
     >
-      <T
-        b
-        size={17}
-        c={light ? ink : auth ? "white" : black}
-        style={{ textAlign: "center", flexShrink: 1 }}
-      >
+      <T b size={17} c={ink} style={{ textAlign: "center", flexShrink: 1 }}>
         {title}
       </T>
     </Btn>
@@ -222,10 +217,10 @@ export function Choice({ title, Icon, active, press, priority }) {
           borderColor: active ? accent : ink,
           backgroundColor: active
             ? dark
-              ? "#214339"
+              ? "#2457ef"
               : priority
                 ? "#e7dbff"
-                : "#e2f3e9"
+                : "#ffbe99"
             : white,
         },
       ]}

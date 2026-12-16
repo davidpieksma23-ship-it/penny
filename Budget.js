@@ -1,3 +1,12 @@
+import {
+  Columns,
+  Print,
+  Strip,
+  Figure,
+  Pad,
+  colors as paint,
+  Summary as MathRows,
+} from "./Paper";
 import { Hero, Panel, teal, black, Spending, BillTotal } from "./Scenes";
 import { later } from "./projections";
 import { Surface, Caption } from "./Surface";
@@ -498,14 +507,41 @@ export function Move() {
   }
   return (
     <Shell
-      title="Move budget"
+      brand
       footerError={error}
-      footer={<Action dark title="Confirm move" press={confirm} />}
+      footer={
+        <Action
+          style={{ backgroundColor: paint[6] }}
+          title={valid(value) ? "Move " + money(+value) : "Move money"}
+          press={confirm}
+        />
+      }
     >
+      <Print id="move" label="Move money" />
+      <T>Reallocate funds between categories.</T>
+      <View style={s.row}>
+        {[from, to].map((x, j) => (
+          <View
+            key={j}
+            style={[
+              s.fill,
+              s.center,
+              {
+                borderRadius: 16,
+                padding: 14,
+                backgroundColor: paint[j ? 0 : 1],
+              },
+            ]}
+          >
+            {React.createElement(catIcon(x), { size: 32 })}
+            <T b>{names[x]}</T>
+          </View>
+        ))}
+      </View>
       <View>
         <View style={s.panel}>
           <View style={[s.row, s.center]}>
-            <H size={23}>Move</H>
+            <H size={23}>Amount</H>
             <TextInput
               style={[
                 s.input,
@@ -579,11 +615,29 @@ export function Activity() {
         .includes(q.toLowerCase()),
   );
   return (
-    <Shell title="Spending">
+    <Shell brand>
+      <Print id="activity" label="Spending" />
+      <Columns
+        labels={Array.from({ length: 7 }, (_, i) =>
+          asDate(later(today, i - 6)).toLocaleDateString("en-US", {
+            weekday: "short",
+          }),
+        )}
+        values={Array.from({ length: 7 }, (_, i) =>
+          sum(
+            db.rows
+              .filter(
+                (t) => t.day === later(today, i - 6) && t.cat >= 0 && !t.to,
+              )
+              .map((t) => (t.refund ? -t.amount : t.amount)),
+          ),
+        )}
+      />
+      <Link title="Spending breakdown" press={() => go("Insights")} />
       <View style={s.split}>
         <Link title="Import CSV" press={() => go("ImportCSV")} />
       </View>
-      <Spending />
+
       <Month />
       <View style={s.tile}>
         <Search color={gray} />
@@ -720,7 +774,57 @@ export function Entry() {
     if (item) nav.goBack();
     else nav.replace("Details", { id: t.id });
   }
+  const [advanced, more] = useState(false);
   const what = ["expense", "income", "transfer", "refund"][kind];
+  if (!item && !advanced && kind < 2)
+    return (
+      <Shell
+        setup
+        brand
+        footerError={error}
+        footer={<Action title={"Save " + what} press={submit} />}
+      >
+        {!income ? (
+          <Print id="expense" label="Add expense" />
+        ) : (
+          <H>Add income</H>
+        )}
+        <Chips
+          items={["Spend", "Income", "Move"]}
+          index={kind}
+          change={toggle}
+        />
+        <Figure size={44}>
+          {amount || "0.00"} {db.currency}
+        </Figure>
+        {!income && (
+          <Strip
+            title={db.names[cat]}
+            Icon={catIcon(cat)}
+            color={0}
+            on={() => choose("Category", db.names.slice(0, -1), cat, select)}
+          />
+        )}
+        <TextInput
+          accessibilityLabel="Name"
+          style={[s.input, { flex: 0, minHeight: 44, borderBottomWidth: 1 }]}
+          placeholder={income ? "Income source" : "Merchant"}
+          value={name}
+          onChangeText={merchant}
+        />
+        <Strip
+          title={method}
+          color={2}
+          on={() =>
+            choose("Account", db.accounts, db.accounts.indexOf(method), (i) =>
+              pay(db.accounts[i]),
+            )
+          }
+        />
+        <Pad value={amount} set={set} />
+        <Link title="More options" press={() => more(true)} />
+      </Shell>
+    );
   return (
     <Shell
       title={(item ? "Edit " : "Add ") + what}
@@ -1008,8 +1112,9 @@ export function Bills() {
     close();
   }
   return (
-    <Shell title="Bill calendar">
-      <BillTotal />
+    <Shell brand>
+      <Print id="bills" label="Bills calendar" />
+      <T>Upcoming bills in {monthName(m)}</T>
       <View style={s.panel}>
         <View style={s.split}>
           <Circle

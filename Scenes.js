@@ -61,8 +61,8 @@ import {
 import { later, recap } from "./projections";
 export const pink = "#ff5376",
   mango = "#ffbc32",
-  teal = "#008b7a",
-  cream = "#fffbed",
+  teal = "#2457ef",
+  cream = "#fcf5ec",
   purple = "#8170f8",
   black = "#17151b",
   peach = "#ffab63";
@@ -490,13 +490,13 @@ export function Graph({ values, selected, onPick, projected = false, second }) {
         <Path d={draw(values) + " L288 150H12Z"} fill="url(#fade)" />
         <Path
           d={draw(values)}
-          stroke={projected ? teal : pink}
+          stroke={teal}
           strokeDasharray={projected ? "6 5" : undefined}
           strokeWidth={3}
           fill="none"
         />
         {second && (
-          <Path d={draw(second)} stroke={mango} strokeWidth={3} fill="none" />
+          <Path d={draw(second)} stroke={pink} strokeWidth={3} fill="none" />
         )}
         {values.map((n, i) => (
           <Dot
@@ -505,7 +505,7 @@ export function Graph({ values, selected, onPick, projected = false, second }) {
             cy={y(n)}
             r={i === selected ? 7 : 4}
             strokeWidth={2}
-            stroke={i === selected ? black : projected ? teal : pink}
+            stroke={i === selected ? black : teal}
             fill="white"
           />
         ))}

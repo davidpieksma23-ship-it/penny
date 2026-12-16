@@ -77,51 +77,30 @@ for launch in first restart; do
   echo "Passed offline Android launch: $launch"
 done
 
-# Exercise the actual mascot press in a fresh, offline demo ledger.
-for attempt in 1 2 3; do
-  adb exec-out screencap -p > "$RUNNER_TEMP/menu.png"
-  target=$(tesseract "$RUNNER_TEMP/menu.png" stdout --psm 11 tsv 2>/dev/null |
-    awk 'tolower($12)=="demo"{print int($7+$9/2),int($8+$10/2)}')
-  [[ -n "$target" ]] && break
-  adb shell input swipe 480 1300 480 400 350
-  sleep 2
-done
-if [[ -n "$target" ]]; then
-  read -r x y <<< "$target"
-  adb shell input tap "$x" "$y"
-  sleep 7
-  adb exec-out screencap -p > "$RUNNER_TEMP/home.png"
-  # Find the centre of the cat between its black ears and gold medallion
-  # using the teal and gold arch, independent of device density.
-  if ! /usr/bin/python3 -c 'import PIL' 2>/dev/null; then
-    sudo apt-get update -qq
-    sudo apt-get install -y --no-install-recommends python3-pil
-  fi
-  target=$(/usr/bin/python3 - "$RUNNER_TEMP/home.png" <<'PY'
-import sys
-from PIL import Image
-im=Image.open(sys.argv[1]).convert("RGB")
-w,h=im.size
-rows=[]
-for y in range(h):
-    r,g,b=im.getpixel((int(.32*w),y))
-    if r>230 and 145<g<210 and b<105 and min(im.getpixel((w//2,y)))>210:
-        rows.append(y)
-if rows: print(w//2,rows[len(rows)//2])
+# The welcome artwork is now the long-press shortcut into the offline demo.
+find_control() {
+  adb shell uiautomator dump /sdcard/penny-controls.xml >/dev/null
+  adb exec-out cat /sdcard/penny-controls.xml > "$RUNNER_TEMP/penny-controls.xml"
+  python3 - "$RUNNER_TEMP/penny-controls.xml" "$1" <<'PY'
+import re,sys,xml.etree.ElementTree as ET
+for node in ET.parse(sys.argv[1]).iter("node"):
+    if node.get("content-desc")==sys.argv[2]:
+        l,t,r,b=map(int,re.findall(r'\d+',node.get("bounds")))
+        print((l+r)//2,(t+b)//2)
+        break
 PY
-  )
-  if [[ -n "$target" ]]; then
-    read -r x y <<< "$target"
-    adb shell input tap "$x" "$y"
-    sleep 7
-    adb shell pidof "$package"
-    adb exec-out screencap -p > "$RUNNER_TEMP/chat.png"
-    tesseract "$RUNNER_TEMP/chat.png" stdout --psm 11 2>/dev/null | tee "$RUNNER_TEMP/chat.txt"
-    grep -Eiq 'Ask Penny|Remember this|Speak replies|Ask anything|See forecast' "$RUNNER_TEMP/chat.txt"
-    echo "Passed Android mascot to offline chat"
-  else
-    echo "::warning::Could not locate the demo mascot for a tap"
-  fi
-else
-  echo "::warning::Could not locate the Try demo link by OCR"
-fi
+}
+read -r x y <<< "$(find_control 'Try demo')"
+test -n "$x"
+adb shell input swipe "$x" "$y" "$x" "$y" 1200
+sleep 7
+adb exec-out screencap -p > "$RUNNER_TEMP/home.png"
+read -r x y <<< "$(find_control 'Ask Penny')"
+test -n "$x"
+adb shell input tap "$x" "$y"
+sleep 7
+adb shell pidof "$package"
+adb exec-out screencap -p > "$RUNNER_TEMP/chat.png"
+tesseract "$RUNNER_TEMP/chat.png" stdout --psm 11 2>/dev/null | tee "$RUNNER_TEMP/chat.txt"
+grep -Eiq 'Ask Penny|Remember this|Speak replies|See forecast' "$RUNNER_TEMP/chat.txt"
+echo "Passed Android mascot to offline chat"

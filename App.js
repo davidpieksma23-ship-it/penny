@@ -1,3 +1,4 @@
+import { edition } from "./Edition";
 import { planningScreens } from "./Planning";
 import { Identity } from "./Identity";
 import { Backup } from "./Backup";
@@ -70,6 +71,7 @@ import {
   Settings,
 } from "./More";
 const pages = {
+  Directory: edition.Directory,
   ...planningScreens,
   Briefing,
   Studio,
@@ -120,7 +122,11 @@ const pages = {
 const Stack = createNativeStackNavigator();
 function Screen({ route, navigation }) {
   const app = React.useContext(Context),
-    Page = pages[route.name];
+    Page =
+      (!route.params?.detail &&
+        !route.params?.section &&
+        edition[route.name]) ||
+      pages[route.name];
   return (
     <Context.Provider
       value={{
@@ -144,7 +150,7 @@ export default function App() {
 }
 function BudgetApp() {
   const [fonts, fontError] = useFonts({
-    Title: Outfit_800ExtraBold,
+    Title: require("@expo-google-fonts/fredoka/700Bold/Fredoka_700Bold.ttf"),
     Body: Outfit_600SemiBold,
   });
   const [user, setUser] = useState(),
@@ -222,10 +228,7 @@ function BudgetApp() {
     persist("draft", value);
   }
   const db = demo ? sample : user || blank(),
-    dark =
-      (db.theme || "System") === "System"
-        ? system === "dark"
-        : db.theme === "Dark",
+    dark = false,
     today = demo ? "2026-12-13" : date,
     now = today.slice(0, 7),
     L = ledger(db, m, today);

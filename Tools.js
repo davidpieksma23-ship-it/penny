@@ -1,3 +1,14 @@
+import { Graph as Plot } from "./Scenes";
+import { outlook as project } from "./projections";
+import {
+  Columns,
+  Print,
+  Strip,
+  Figure,
+  Pad,
+  colors as paint,
+  Summary as MathRows,
+} from "./Paper";
 import { Dictate } from "./Speak";
 import * as Speech from "expo-speech";
 import { Send, ChevronLeft, Volume2 } from "lucide-react-native";
@@ -100,12 +111,6 @@ export function Preferences() {
   return (
     <Shell setup title="Preferences">
       <Select
-        label="Appearance"
-        items={["System", "Light", "Dark"]}
-        icon={Globe}
-        {...pref("theme", "System")}
-      />
-      <Select
         label="Personality"
         items={personalities}
         icon={User}
@@ -186,7 +191,7 @@ export function Preferences() {
   );
 }
 export function Wallets() {
-  const { db, save, go, money } = useApp(),
+  const { db, save, go, money, choose } = useApp(),
     accounts = totals(db);
   const [editor, edit] = useState(null),
     [pending, changePending] = useState(String(major(db.pendingMinor || 0))),
@@ -272,36 +277,50 @@ export function Wallets() {
       </Shell>
     );
   return (
-    <Shell setup title="Accounts">
-      <Panel color="#7663ed">
-        <T b c="white" size={20}>
-          Available cash
-        </T>
-        <Big color="white">{money(major(accounts.spendable))}</Big>
-      </Panel>
-      {accounts.values.map((w) => (
-        <Row
+    <Shell brand>
+      <Print id="accounts" label="Accounts" />
+      <T b size={21}>
+        Total balance
+      </T>
+      <Figure>{money(major(accounts.net))}</Figure>
+      {accounts.values.map((w, i) => (
+        <Strip
           key={w.id}
           title={w.name}
-          sub={w.kind + (w.spendable ? " · Spendable" : " · Excluded")}
-          value={money(major(w.value), true)}
-          icon={Wallet}
-          press={() =>
+          value={money(major(w.value))}
+          color={i % 2 ? 4 : 5}
+          Icon={Wallet}
+          on={() =>
             edit({ ...w, existing: true, value: String(major(w.value)) })
           }
         />
       ))}
       <Action
-        title="Add account"
-        icon={Plus}
+        title="Transfer"
+        style={{ backgroundColor: paint[0] }}
+        press={() => go("Entry", { transfer: true })}
+      />
+      <Action
+        title="Reconcile"
+        style={{ backgroundColor: paint[1] }}
         press={() =>
-          edit({ name: "", value: "", kind: "Bank", spendable: true })
+          choose(
+            "Select account",
+            accounts.values.map((w) => w.name),
+            -1,
+            (i) => {
+              const w = accounts.values[i];
+              edit({ ...w, existing: true, value: String(major(w.value)) });
+            },
+          )
         }
       />
       <Action
-        title="Transfer"
-        light
-        press={() => go("Entry", { transfer: true })}
+        title="Add account"
+        style={{ backgroundColor: paint[2] }}
+        press={() =>
+          edit({ name: "", value: "", kind: "Bank", spendable: true })
+        }
       />
       <Row title="Net worth" press={() => go("Worth")} />
       <Section title="Protected savings" />
@@ -359,21 +378,29 @@ export function Forecast() {
     [amount, set] = useState("");
   const f = forecast(db, today, valid(amount) ? +amount : 0);
   return (
-    <Shell title="Payday forecast" setup>
+    <Shell brand setup>
+      <Print id="forecast" label="Payday forecast" />
       {f ? (
         <>
-          {db.showPenny !== false && (
-            <Penny
-              size={120}
-              still={db.still}
-              mood={f.free < 0 ? "concerned" : amount ? "curious" : "idle"}
-            />
-          )}
-          <Balance value={money(f.free, true)} negative={f.free < 0} />
-          <T style={{ textAlign: "center" }}>
-            {f.free < 0 ? "Shortfall" : "Available"} before {short(f.next.day)}{" "}
-            · {f.count} days
+          <Figure>{money(f.free)}</Figure>
+          <H>{f.free < 0 ? "Shortfall" : "available"}</H>
+          <T b size={21}>
+            {f.count} days until payday.
           </T>
+          <View style={{ borderRadius: 14, backgroundColor: "#cce8ff" }}>
+            <Plot
+              values={project(
+                db,
+                today,
+                Math.min(f.count, 90),
+                f.perDay,
+                valid(amount) ? +amount : 0,
+              ).map((x) => x.scenario)}
+            />
+            <T>Projected balance at {money(f.perDay)} a day</T>
+          </View>
+          <Print id="peek" label="Penny" />
+          <Action title="See my plan" press={() => go("Budget")} />
           <Field
             label="What if I spent…"
             icon={Coins}
@@ -446,7 +473,7 @@ export function Companion() {
   const l = ledger(db, today.slice(0, 7), today);
   const [last, asked] = useState(""),
     [notice, notify] = useState(""),
-    [spoken, read] = useState(false);
+    [spoken, read] = useState(!!db.spoken);
   useEffect(
     () => () => {
       Speech.stop().catch(() => {});
@@ -533,135 +560,88 @@ export function Companion() {
   }
   return (
     <Shell
-      flush
-      background="#ffab63"
+      brand
       setup
       footer={
         f ? (
-          <View
-            style={[
-              s.row,
-              {
-                gap: 6,
-                borderWidth: 1,
-                borderColor: "#ab9e8a",
-                padding: 5,
-                borderRadius: 34,
-              },
-            ]}
-          >
-            <Dictate type={type} busy={busy} notify={notify} />
-            <TextInput
-              accessibilityLabel="Question"
-              editable={!busy}
-              value={query}
-              onChangeText={type}
-              maxLength={360}
-              onSubmitEditing={send}
-              placeholder="Ask anything"
-              placeholderTextColor={gray}
-              style={{
-                flex: 1,
-                fontFamily: "Body",
-                color: ink,
-                minWidth: 0,
-                fontSize: 16,
-                minHeight: 44,
-              }}
-            />
-            <Btn
-              label={consent ? "Ask online" : "Ask offline"}
-              disabled={busy || !query.trim()}
-              onPress={send}
+          <>
+            <View
               style={[
-                s.center,
+                s.row,
                 {
-                  width: 48,
-                  height: 48,
-                  borderRadius: 26,
-                  backgroundColor: "#222229",
+                  gap: 6,
+                  borderWidth: 1,
+                  borderColor: "#ab9e8a",
+                  padding: 5,
+                  borderRadius: 34,
                 },
               ]}
             >
-              <Send color="white" size={22} />
-            </Btn>
-          </View>
+              <Dictate type={type} busy={busy} notify={notify} />
+              <TextInput
+                accessibilityLabel="Question"
+                editable={!busy}
+                value={query}
+                onChangeText={type}
+                maxLength={360}
+                onSubmitEditing={send}
+                placeholder="Ask Penny…"
+                placeholderTextColor={gray}
+                style={{
+                  flex: 1,
+                  fontFamily: "Body",
+                  color: ink,
+                  minWidth: 0,
+                  fontSize: 16,
+                  minHeight: 44,
+                }}
+              />
+            </View>
+            <Action
+              title={busy ? "Thinking…" : "Send"}
+              style={{ backgroundColor: paint[6] }}
+              disabled={busy || !query.trim()}
+              press={send}
+            />
+          </>
         ) : null
       }
       footerColor={white}
     >
-      <View style={{ paddingVertical: 10, alignItems: "center" }}>
-        <View style={{ position: "absolute", left: 16, top: 18, zIndex: 1 }}>
-          <Btn
-            label="Back"
-            style={[
-              s.center,
-              {
-                backgroundColor: "#ffffff65",
-                width: 45,
-                height: 45,
-                borderRadius: 25,
-              },
-            ]}
-            onPress={() => nav.goBack()}
-          >
-            <ChevronLeft color="#18161a" />
-          </Btn>
-        </View>
-        <Penny
-          look={db.look}
-          size={86}
-          still={db.still}
-          mood={busy ? "thinking" : query ? "curious" : "happy"}
-          onPress={() => {
-            Speech.stop()
-              .then(() => Speech.speak(answer || tip.text))
-              .catch(() => notify("Speech unavailable."));
-          }}
-        />
-        <H size={37} c="#171519">
-          Ask {db.buddy || "Penny"}
-        </H>
-      </View>
-      <Panel
-        style={{
-          flex: 1,
-          borderBottomLeftRadius: 0,
-          borderBottomRightRadius: 0,
-          borderTopLeftRadius: 42,
-          borderTopRightRadius: 42,
-          paddingTop: 16,
-        }}
-      >
+      <Print id="chat" label="Ask Penny" />
+      <Panel>
         {!!last && (
-          <View
-            style={{
-              backgroundColor: "#292934",
-              padding: 13,
-              alignSelf: "flex-end",
-              maxWidth: "90%",
-              borderRadius: 26,
-              borderBottomRightRadius: 5,
-            }}
-          >
-            <T c="white" size={16}>
-              {last}
-            </T>
+          <View style={s.row}>
+            <Print id="avatar" max={60} />
+            <View
+              style={[
+                s.fill,
+                { padding: 13, backgroundColor: paint[2], borderRadius: 18 },
+              ]}
+            >
+              <T b size={18}>
+                {last}
+              </T>
+            </View>
           </View>
         )}
-        <View
-          style={{
-            backgroundColor: "#e4d5ff",
-            padding: 13,
-            borderRadius: 26,
-            borderBottomLeftRadius: 5,
-            alignSelf: "flex-start",
-            maxWidth: "100%",
-          }}
-        >
-          <T c="#171519" size={16} accessibilityLiveRegion="polite">
-            {busy ? "Thinking…" : answer || voice(db, tip.text)}
-          </T>
+        <View style={s.row}>
+          <Btn
+            label="Read reply"
+            onPress={() => Speech.speak(answer || tip.text)}
+          >
+            <Print id="face" max={60} />
+          </Btn>
+          <View
+            style={[
+              s.fill,
+              { padding: 14, backgroundColor: paint[4], borderRadius: 18 },
+            ]}
+          >
+            <T b size={18} accessibilityLiveRegion="polite">
+              {busy ? "Thinking…" : answer || voice(db, tip.text)}
+            </T>
+          </View>
         </View>
         {!f ? (
           <Action
@@ -781,13 +761,8 @@ export function ImportCSV() {
     csv &&
     preview(csv.data, cols, db, method, db.names.indexOf(category), today);
   return (
-    <Shell title="Import">
-      <Panel color="#d8ccff">
-        <Art index={3} />
-        <H c="#17151b" style={{ textAlign: "center" }}>
-          Bank statement
-        </H>
-      </Panel>
+    <Shell brand>
+      <Print id="csv" label="Import CSV" />{" "}
       <T>
         Use YYYY-MM-DD dates, negative expenses and positive income. Imported
         rows change your account balance. Reconcile afterward if they’re already
@@ -831,7 +806,8 @@ export function ImportCSV() {
             />
           ))}
           <Action
-            title="Import entries"
+            title={"Import " + result.accepted.length + " entries"}
+            style={{ backgroundColor: paint[6] }}
             disabled={!result.accepted.length || new Set(cols).size !== 3}
             press={() => {
               save({ rows: [...result.accepted, ...db.rows] });

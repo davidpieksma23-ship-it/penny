@@ -1,3 +1,13 @@
+import * as Symbols from "lucide-react-native";
+import { TextInput as Edit } from "react-native";
+import {
+  Print,
+  Strip,
+  Figure,
+  Pad,
+  colors as paint,
+  Summary as MathRows,
+} from "./Paper";
 import {
   Skyline,
   MainButton,
@@ -18,7 +28,7 @@ import { Arch, mango, Panel, Big, Art, teal } from "./Scenes";
 import { Penny } from "./Penny";
 import { cents, reconcile } from "./wallet";
 import React, { useState } from "react";
-import { View, Platform, TextInput } from "react-native";
+import { View, Platform, TextInput, Pressable } from "react-native";
 
 import {
   BriefcaseBusiness,
@@ -97,54 +107,55 @@ export function Welcome() {
       ? "Continue setup"
       : "Get started";
   return (
-    <Shell flush setup background={white}>
-      <Skyline welcome />
+    <Shell setup flush>
       <View
-        style={{
-          flexGrow: 1,
-          paddingHorizontal: 24,
-          paddingBottom: 12,
-          gap: 8,
-          justifyContent: "center",
-        }}
+        style={{ flexGrow: 1, justifyContent: "center", gap: 12, padding: 18 }}
       >
-        <H style={{ textAlign: "center", marginBottom: 12 }} size={24}>
-          Know what you can spend until payday.
-        </H>
-        <MainButton
+        <Pressable
+          accessibilityLabel="Try demo"
+          accessibilityHint="Hold Penny to try a sample budget"
+          onLongPress={() => {
+            begin(true);
+            reset("Home");
+          }}
+        >
+          <Print id="welcome" label="Penny. What’s the plan today?" />
+        </Pressable>
+        <Strip
+          Icon={Symbols.UserRound}
           title="Create account"
-          press={() => {
+          on={() => {
             begin(false);
             go("Auth", { mode: "register" });
           }}
         />
-        <MainButton
-          light
+        <Strip
+          Icon={Symbols.Lock}
+          color={7}
           title="Sign in"
-          press={() => {
+          on={() => {
             begin(false);
             go("Auth", { mode: "login" });
           }}
         />
-        <TextButton
+        <Strip
+          Icon={Symbols.Orbit}
+          color={2}
           title={user || draft ? title : "Continue as guest"}
-          press={() => {
+          on={() => {
             begin(false);
             if (user) reset("Home");
             else go(draft?.step || "Personal", draft?.params);
           }}
         />
-        <TextButton
-          title="Try demo"
-          press={() => {
-            begin(true);
-            reset("Home");
-          }}
-        />
         {Platform.OS === "web" && (
-          <T size={13} c={gray} style={{ textAlign: "center" }}>
-            Web preview saves locally without encryption.
-          </T>
+          <TextButton
+            title="Try demo"
+            press={() => {
+              begin(true);
+              reset("Home");
+            }}
+          />
         )}
       </View>
     </Shell>
@@ -187,40 +198,48 @@ export function Personal() {
     resume({ step: "Priorities", params });
     go("Priorities", params);
   }
-  const [extra, expand] = useState(false);
+
   return (
-    <Shell setup footer={<NextStep title="Continue" press={next} />}>
-      <Penny
-        size={84}
-        personality={form.personality}
-        mood={form.personality === "Playful" ? "happy" : "curious"}
-      />
-      <H size={24}>What should I call you?</H>
-      <Field
-        label="Name (optional)"
-        placeholder="Your name"
-        {...field("name")}
-      />
-      <H size={20}>Choose my tone</H>
-      {personalities.map((v, i) => (
-        <Choice
-          key={v}
-          title={v}
-          Icon={[Heart, Smile, SlidersHorizontal][i]}
-          active={form.personality === v}
-          press={() => field("personality").set(v)}
+    <Shell setup flush footer={<MainButton title="Continue" press={next} />}>
+      <View
+        style={{ padding: 20, gap: 14, flexGrow: 1, justifyContent: "center" }}
+      >
+        <Print id="personal" label="What should I call you?" />
+        <Edit
+          accessibilityLabel="Name"
+          style={{
+            borderWidth: 1.5,
+            borderRadius: 12,
+            fontFamily: "Title",
+            fontSize: 23,
+            padding: 13,
+          }}
+          value={form.name}
+          onChangeText={field("name").set}
+          maxLength={48}
+          placeholder="Your name"
         />
-      ))}
-      <Link
-        title={extra ? "Less detail" : "Nickname and country"}
-        press={() => expand(!extra)}
-      />
-      {extra && (
-        <>
-          <Field label="Call me (optional)" {...field("nickname")} />
-          <Field label="Country (optional)" {...field("country")} />
-        </>
-      )}
+        <T b size={24}>
+          Choose my tone
+        </T>
+        {["Warm", "Playful", "Direct"].map((x, i) => (
+          <Strip
+            key={x}
+            title={x}
+            sub={
+              [
+                "Supportive and encouraging",
+                "Light, fun, and cheerful",
+                "Simple, clear, and to the point",
+              ][i]
+            }
+            color={[0, 4, 3][i]}
+            Icon={[Symbols.Heart, Symbols.Smile, Symbols.SlidersHorizontal][i]}
+            selected={form.personality === x}
+            on={() => field("personality").set(x)}
+          />
+        ))}
+      </View>
     </Shell>
   );
 }
@@ -240,40 +259,46 @@ export function Priorities() {
   return (
     <Shell
       setup
-      title="Your priorities"
+      flush
       footer={
-        <NextStep
-          title="Continue"
-          press={() => next()}
-          skip={() => next(true)}
-        />
+        <>
+          <MainButton title="Continue" press={() => next()} />
+          <MainButton light title="Skip" press={() => next(true)} />
+        </>
       }
     >
-      <Step n={1} />
-      <H style={{ textAlign: "center", marginVertical: 14 }}>
-        What matters most right now?
-      </H>
-      {[
-        [CalendarDays, "Cover my bills", "Cover bills"],
-        [PiggyBank, "Save more", "Save more"],
-        [HandCoins, "Pay down debt", "Pay off debt"],
-        [Wallet, "Spend less", "Spend less"],
-      ].map(([Icon, title, key]) => (
-        <Choice
-          key={key}
-          priority
-          Icon={Icon}
-          title={title}
-          active={focus === key}
-          press={() => choose(key)}
-        />
-      ))}
-      <Field
-        label="Current challenge (optional)"
-        value={challenge}
-        set={set}
-        placeholder="Unexpected bills"
-      />
+      <View
+        style={{ padding: 18, gap: 10, flexGrow: 1, justifyContent: "center" }}
+      >
+        <Print id="focus" label="What matters most?" />
+        {["Cover bills", "Save more", "Pay down debt", "Spend less"].map(
+          (x, i) => (
+            <Strip
+              key={x}
+              title={x}
+              sub={
+                [
+                  "Keep up with essentials",
+                  "Build a bigger buffer",
+                  "Make progress faster",
+                  "Be more mindful with spending",
+                ][i]
+              }
+              Icon={
+                [
+                  Symbols.ReceiptText,
+                  Symbols.Coins,
+                  Symbols.CreditCard,
+                  Symbols.ShoppingBag,
+                ][i]
+              }
+              color={[3, 2, 1, 4][i]}
+              selected={focus === x}
+              on={() => choose(x)}
+            />
+          ),
+        )}
+      </View>
     </Shell>
   );
 }
@@ -326,15 +351,11 @@ export function Income() {
   return (
     <Shell
       setup
-      title="Your payday"
+      brand
       footerError={error}
-      footer={<NextStep title="Continue" press={next} />}
+      footer={<MainButton title="Continue" press={next} />}
     >
-      <Step n={2} />
-      <Art index={1} size={80} />
-      <T c={gray}>
-        Enter expected pay. Record income separately when received.
-      </T>
+      <Print id="income" label="Your payday" max={290} />
       <Field
         label="Income source"
         icon={BriefcaseBusiness}
@@ -342,7 +363,7 @@ export function Income() {
         set={setSource}
       />
       <Field
-        label="Monthly take-home pay"
+        label="Monthly income"
         currency={currency}
         number
         icon={Wallet}
@@ -394,7 +415,7 @@ export function Income() {
 }
 export function Opening() {
   const { db, p, go, resume, now } = useApp();
-  const [name, setName] = useState("Main account"),
+  const [name, setName] = useState("Checking"),
     [cash, setCash] = useState(""),
     [reserve, protect] = useState("0"),
     [pending, hold] = useState("0"),
@@ -436,6 +457,50 @@ export function Opening() {
   const [addBill, toggleBill] = useState(false),
     [addGoal, toggleGoal] = useState(false);
   const dates = Array.from({ length: 31 }, (_, i) => ordinal(i + 1));
+  if (!p.edit)
+    return (
+      <Shell
+        setup
+        flush
+        footerError={error}
+        footer={<MainButton title="Review my plan" press={next} />}
+      >
+        <View
+          style={{
+            flexGrow: 1,
+            padding: 18,
+            gap: 18,
+            justifyContent: "center",
+          }}
+        >
+          <Print id="balance" label="Your balance" />
+          {[name, "Protected savings", "Bills before payday"].map((t, i) => (
+            <Strip
+              key={t}
+              Icon={[Symbols.Landmark, Symbols.Shield, Symbols.ReceiptText][i]}
+              title={t}
+              color={[1, 0, 3][i]}
+            >
+              <Edit
+                accessibilityLabel={t}
+                selectTextOnFocus
+                keyboardType="decimal-pad"
+                style={{
+                  width: "42%",
+                  fontFamily: "Title",
+                  fontSize: 21,
+                  textAlign: "right",
+                  paddingVertical: 16,
+                }}
+                value={[cash, reserve, pending][i]}
+                placeholder="0"
+                onChangeText={[setCash, protect, hold][i]}
+              />
+            </Strip>
+          ))}
+        </View>
+      </Shell>
+    );
   return (
     <Shell
       setup
@@ -537,7 +602,7 @@ export function Opening() {
   );
 }
 export function Plan() {
-  const { db, p, L, m, save, reset, resume, now, today } = useApp();
+  const { db, p, L, m, save, reset, resume, now, today, nav } = useApp();
   const [editing, focus] = useState(-1);
   const [values, set] = useState(() =>
       (p.edit && p.amount === L.planned
@@ -641,6 +706,37 @@ export function Plan() {
         today,
       )
     : null;
+  if (preview && !p.edit)
+    return (
+      <Shell
+        flush
+        setup
+        footerError={error}
+        footer={
+          <>
+            <MainButton title="Approve plan" press={finish} />
+            <MainButton light title="Edit amounts" press={() => nav.goBack()} />
+          </>
+        }
+      >
+        <View
+          style={{
+            padding: 20,
+            gap: 10,
+            flexGrow: 1,
+            justifyContent: "center",
+          }}
+        >
+          <Print id="plan" label="Your plan" />
+          <MathRows
+            f={preview}
+            money={money}
+            pending={(p.pendingMinor || 0) / 100}
+            review
+          />
+        </View>
+      </Shell>
+    );
   return (
     <Shell
       setup

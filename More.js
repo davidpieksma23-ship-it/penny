@@ -1,3 +1,12 @@
+import {
+  Columns,
+  Print,
+  Strip,
+  Figure,
+  Pad,
+  colors as paint,
+  Summary as MathRows,
+} from "./Paper";
 import { GoalTile, Analytics, black } from "./Scenes";
 import { Surface } from "./Surface";
 import { Breakdown } from "./Finance";
@@ -323,7 +332,7 @@ export function Deposit() {
   const g = db.goals.find((x) => x.id === id),
     n = valid(v) ? Number(v) : 0;
   function submit() {
-    if (!n || n > L.available || n > round(g.target - saved(g)))
+    if (!g || !n || n > L.available || n > round(g.target - saved(g)))
       return warn(
         "Enter a positive amount within your savings allocation and goal target.",
       );
@@ -343,6 +352,53 @@ export function Deposit() {
     if (id === p.id) nav.goBack();
     else nav.replace("Goal", { id });
   }
+  if (g)
+    return (
+      <Shell
+        brand
+        setup
+        footerError={error}
+        footer={<Action title={"Contribute " + money(n)} press={submit} />}
+      >
+        <Print id="goal" label="Goal details" max={160} />
+        <H>{g.name}</H>
+        <T b>
+          {money(saved(g))} of {money(g.target)} ·{" "}
+          {Math.round((saved(g) / g.target) * 100)}%
+        </T>
+        <View
+          style={{ height: 14, backgroundColor: paint[4], borderRadius: 9 }}
+        >
+          <View
+            style={{
+              height: 14,
+              backgroundColor: paint[6],
+              borderRadius: 9,
+              width: Math.min(100, (saved(g) / g.target) * 100) + "%",
+            }}
+          />
+        </View>
+        <T b size={21}>
+          Add a contribution
+        </T>
+        <View
+          style={{
+            backgroundColor: paint[0],
+            borderRadius: 13,
+            padding: 10,
+            borderWidth: 2,
+          }}
+        >
+          <Figure size={32}>
+            {v || "0"} {db.currency}
+          </Figure>
+        </View>
+        <Pad blue value={v} set={set} />
+        <T>
+          {money(L.available)} available · {monthName(m)}
+        </T>
+      </Shell>
+    );
   return (
     <Shell
       brand

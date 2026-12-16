@@ -1,3 +1,11 @@
+import {
+  Print,
+  Strip,
+  Figure,
+  Pad,
+  colors as paint,
+  Summary as MathRows,
+} from "./Paper";
 import { pennyServer } from "./publicConfig";
 import { useIdentity } from "./Identity";
 import { Skyline, MainButton, TextButton, CodeBoxes } from "./FirstRun";
@@ -375,10 +383,9 @@ export function Auth() {
     );
   if (account && completed)
     return (
-      <Shell setup flush background={white}>
-        <Skyline success back={() => finish(false)} />
-        <View style={{ padding: 22, gap: 18 }}>
-          <H style={{ textAlign: "center" }}>You’re signed in</H>
+      <Shell setup brand back={() => finish(false)}>
+        <View style={{ gap: 14 }}>
+          <Print id="success" label="You’re signed in" />
           <T style={{ textAlign: "center" }}>{account.email}</T>
           <T>
             Keep your budget on this phone or review a cloud copy before
@@ -410,6 +417,7 @@ export function Auth() {
             press={() => (cloudSetup ? finish(false) : start())}
           />
           <TextButton title="Account settings" press={() => finish(false)} />
+          <Print id="cloud" max={228} />
         </View>
       </Shell>
     );
@@ -561,21 +569,14 @@ export function Auth() {
     else nav.goBack();
   };
   return (
-    <Shell setup flush background={white}>
-      <Skyline
-        back={back}
-        symbol={
-          mode === "forgot"
-            ? "lock"
-            : mode === "recover"
-              ? "reset"
-              : verify
-                ? "mail"
-                : null
-        }
-      />
-      <View style={{ paddingHorizontal: 22, paddingBottom: 16, gap: 10 }}>
-        <H style={{ textAlign: "center", marginBottom: 8 }}>{heading}</H>
+    <Shell setup brand back={back}>
+      <View style={{ gap: 10 }}>
+        <Print
+          key={mode}
+          id={mode === "second" ? "verify" : mode}
+          label={heading}
+          max={mode === "login" ? 254 : 328}
+        />
         {mode === "forgot" && (
           <T style={{ textAlign: "center" }}>We’ll email you a reset code.</T>
         )}
@@ -701,6 +702,16 @@ export function Auth() {
           <TextButton
             title={advanced ? "Hide server settings" : "Server settings"}
             press={() => showServer(!advanced)}
+          />
+        )}
+        {mode !== "login" && (
+          <Print
+            id={
+              { register: "books", forgot: "sleep", recover: "rainbow" }[
+                mode
+              ] || "cat"
+            }
+            max={240}
           />
         )}
       </View>

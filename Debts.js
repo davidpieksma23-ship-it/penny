@@ -1,3 +1,12 @@
+import {
+  Columns,
+  Print,
+  Strip,
+  Figure,
+  Pad,
+  colors as paint,
+  Summary as MathRows,
+} from "./Paper";
 import { Graph } from "./Scenes";
 import { Chips } from "./ui";
 import React, { useState } from "react";
@@ -112,7 +121,8 @@ export function Debts() {
       </Shell>
     );
   return (
-    <Shell title="Debt planner">
+    <Shell brand>
+      <Print id="debt" label="Compare payoff methods" />
       {loans.length > 0 && (
         <Chips
           items={methods}
@@ -133,7 +143,38 @@ export function Debts() {
             · Estimated debt
           </T>
           <H>{money(major(curve[index]))}</H>
-          <Graph values={curve} projected selected={index} onPick={pick} />
+          <Graph
+            values={curve}
+            second={(() => {
+              const alt = payoff(loans, cents(+extra), methods[1 - plan]);
+              return alt
+                ? curve.map((v, i) =>
+                    i === 0
+                      ? v
+                      : (alt.schedule[Math.min(i * step, estimate.months) - 1]
+                          ?.remaining ?? 0),
+                  )
+                : undefined;
+            })()}
+            projected
+            selected={index}
+            onPick={pick}
+          />
+          {methods.map((method, i) => {
+            const comparison = payoff(loans, cents(+extra), method);
+            return (
+              <Strip
+                key={method}
+                title={method}
+                color={i ? 1 : 2}
+                value={comparison ? comparison.months + " mo" : "—"}
+                on={() => {
+                  selectPlan(i);
+                  pick(0);
+                }}
+              />
+            );
+          })}
         </View>
       )}
       <T c={gray}>

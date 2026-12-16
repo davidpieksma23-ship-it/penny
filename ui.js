@@ -64,31 +64,18 @@ let last;
 export function theme(dark) {
   if (dark === last) return;
   last = dark;
-  [ink, mint, lime, white, gray, line, red, green, pale, cover] = dark
-    ? [
-        "#fff9e9",
-        "#082d24",
-        "#846029",
-        "#113f33",
-        "#c2d4c7",
-        "#31594a",
-        "#ffa695",
-        "#9ee3bc",
-        "#245444",
-        "#12372d",
-      ]
-    : [
-        "#161419",
-        "#fffbed",
-        "#f1bb50",
-        "#fffcf4",
-        "#59675c",
-        "#e6decf",
-        "#a2372b",
-        "#196145",
-        "#ede3ff",
-        "#e5ead6",
-      ];
+  [ink, mint, lime, white, gray, line, red, green, pale, cover] = [
+    "#100d0b",
+    "#fcf5ec",
+    "#ffda32",
+    "#fcf5ec",
+    "#544c48",
+    "#292420",
+    "#a2372b",
+    "#2549ad",
+    "#ede3ff",
+    "#ffbe99",
+  ];
   s = StyleSheet.create({
     row: { flexDirection: "row", alignItems: "center", gap: 12 },
     split: {
@@ -105,7 +92,7 @@ export function theme(dark) {
     dark: { backgroundColor: ink, padding: 21, borderRadius: 24, gap: 10 },
     tile: {
       minHeight: 54,
-      borderRadius: 18,
+      borderRadius: 12,
       backgroundColor: white,
       flexDirection: "row",
       alignItems: "center",
@@ -256,7 +243,7 @@ export function Action({
       onPress={press}
       style={[
         s.pill,
-        { backgroundColor: "#ff5276" },
+        { backgroundColor: "#ff711f" },
         light && { backgroundColor: white, borderWidth: 1, borderColor: ink },
         style,
       ]}
@@ -266,7 +253,7 @@ export function Action({
         b
         size={17}
         style={{ flexShrink: 1, textAlign: "center" }}
-        c={light ? ink : "#171519"}
+        c={style?.backgroundColor === "#2457ef" ? "white" : ink}
       >
         {title}
       </T>
@@ -543,10 +530,17 @@ export function Chips({ items, index, change, dark = false }) {
           style={[
             s.center,
             {
-              borderRadius: 32,
+              borderRadius: 14,
               minHeight: 44,
               paddingHorizontal: 4,
-              backgroundColor: index === i ? (dark ? ink : lime) : white,
+              backgroundColor:
+                index === i
+                  ? dark
+                    ? ink
+                    : items[0] === "Weekly"
+                      ? "#dcafff"
+                      : "#ff711f"
+                  : white,
             },
           ]}
         >
@@ -760,16 +754,13 @@ export function Shell({
       onPress={() => go("Settings")}
       style={s.row}
     >
-      <Avatar />
-      <View style={{ flexShrink: 1 }}>
-        <T b size={10} c={gray} style={{ letterSpacing: 1.35 }}>
-          WELCOME BACK
-        </T>
-        <T b size={17} numberOfLines={1}>
-          {db.nickname || db.name}
-          {demo ? " · Demo" : ""}
-        </T>
-      </View>
+      <Image
+        source={require("./assets/penny.png")}
+        style={{ width: 36, height: 36, borderRadius: 18 }}
+      />
+      <T b size={28}>
+        PENNY
+      </T>
     </Btn>
   ) : noBack ? (
     <View style={{ width: 46 }} />
@@ -777,17 +768,11 @@ export function Shell({
     <Circle
       icon={ArrowLeft}
       label="Back"
-      press={back || (() => nav.goBack())}
+      press={back || (() => (nav.canGoBack() ? nav.goBack() : reset("Home")))}
     />
   );
   return (
-    <Atmosphere
-      background={background}
-      dark={dark}
-      hour={hour}
-      sky={db.sky}
-      night={db.night}
-    >
+    <View style={{ flex: 1, backgroundColor: mint }}>
       <SafeAreaView style={s.fill} edges={["left", "right", "top"]}>
         <KeyboardAvoidingView
           style={s.main}
@@ -804,7 +789,9 @@ export function Shell({
               {left}
               {!top &&
                 (brand ? (
-                  <Logo />
+                  <T b size={26}>
+                    PENNY
+                  </T>
                 ) : (
                   <H size={21} style={{ flexShrink: 1, textAlign: "center" }}>
                     {title}
@@ -845,6 +832,7 @@ export function Shell({
             contentContainerStyle={{
               paddingHorizontal: flush ? 0 : gutter,
               gap: flush ? 0 : space,
+              justifyContent: top ? "space-evenly" : "flex-start",
               paddingTop: flush ? 0 : 6,
               paddingBottom: flush ? 0 : footer ? space : 18,
               flexGrow: 1,
@@ -884,6 +872,6 @@ export function Shell({
           </SafeAreaView>
         </KeyboardAvoidingView>
       </SafeAreaView>
-    </Atmosphere>
+    </View>
   );
 }

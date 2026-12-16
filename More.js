@@ -136,7 +136,7 @@ function Ring({ ratio }) {
 export function Goals() {
   const { db, go, money } = useApp();
   return (
-    <Shell flush tab={3}>
+    <Shell flush>
       <View style={{ padding: 20, gap: 16 }}>
         <H size={37}>Savings goals</H>
         {db.goals[0] ? (
@@ -254,7 +254,7 @@ export function Goal() {
     Icon = goalIcon(g),
     [all, more] = useState(false);
   return (
-    <Shell brand tab={3}>
+    <Shell brand>
       <H>{g.name}</H>
       <T c={gray}>
         {g.id === "fund"
@@ -398,7 +398,7 @@ export function Deposit() {
 export function Insights() {
   const { L, db, go, money } = useApp();
   return (
-    <Shell flush tab={4}>
+    <Shell flush>
       <View style={{ padding: 20, gap: 14 }}>
         <Analytics />
         <Action title="Monthly review" light press={() => go("Review")} />
@@ -507,7 +507,7 @@ export function Report() {
     }
   }
   return (
-    <Shell top tab={4}>
+    <Shell top>
       <Jump title="Monthly report">
         <Month />
       </Jump>
@@ -746,7 +746,7 @@ export function Settings() {
     close();
   }
   return (
-    <Shell title="Profile" tab={5}>
+    <Shell title="Profile">
       <Row title="Smart rules" press={() => go("Rules")} />
       <Row title="Privacy & sync" press={() => go("Security")} />
       <H>Settings</H>

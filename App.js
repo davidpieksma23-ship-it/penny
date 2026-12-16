@@ -376,7 +376,13 @@ function BudgetApp() {
               {Object.keys(pages).map((name) => (
                 <Stack.Screen
                   options={
-                    ["Home", "Budget", "Goals", "Insights"].includes(name)
+                    [
+                      "Home",
+                      "Budget",
+                      "Goals",
+                      "Insights",
+                      "Settings",
+                    ].includes(name)
                       ? { animation: "none" }
                       : {}
                   }

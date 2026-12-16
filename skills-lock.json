@@ -1,0 +1,25 @@
+{
+  "skills": {
+    "animate-expo": {
+      "computedHash": "a827c4dbec6d7975f9ab86f94df0807ecc84c2976e8f87bfcedc5d1572709d1e",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "impeccable": {
+      "computedHash": "b8aa2b17eacffd2d44122e1fe104c456d1998e3a8272a8ad33329980e9b2113a",
+      "source": "pbakaus/impeccable",
+      "sourceType": "github"
+    },
+    "no-ai-design-slop": {
+      "computedHash": "9c83a9f3855b69dab04224cec2bfc821107d3f0d1da2f5584bdfc550807446b3",
+      "source": "mengto/skills",
+      "sourceType": "github"
+    },
+    "ui-ux-pro-max": {
+      "computedHash": "7e99ad680ff02593b8308d0cd3009f82c57cdd6a4f918ba86235a90435ab509d",
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

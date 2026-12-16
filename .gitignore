@@ -11,3 +11,6 @@ ios/
 !.env.example
 .clerk/
 .neon
+
+# Installed from skills-lock.json
+.agents/skills/

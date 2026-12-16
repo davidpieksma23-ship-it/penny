@@ -41,8 +41,8 @@ adb shell input keyevent 82
 adb shell svc wifi disable
 adb shell svc data disable
 package=com.paytin.budget
-if [[ -f Penny-v2.7.1.apk ]]; then
-  "$tools/apksigner" sign --ks "$RUNNER_TEMP/check.p12" --ks-pass pass:localtest --out "$RUNNER_TEMP/previous.apk" Penny-v2.7.1.apk
+if [[ -f Penny-v3.0.0.apk ]]; then
+  "$tools/apksigner" sign --ks "$RUNNER_TEMP/check.p12" --ks-pass pass:localtest --out "$RUNNER_TEMP/previous.apk" Penny-v3.0.0.apk
   adb install "$RUNNER_TEMP/previous.apk"
   adb logcat -c
   adb shell am start -W -n "$package/.MainActivity" || true

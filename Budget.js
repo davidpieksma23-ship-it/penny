@@ -223,7 +223,7 @@ export function Home() {
     go(name);
   }
   return (
-    <Shell flush tab={0} background={teal}>
+    <Shell flush background={teal}>
       <Hero />
       <Panel style={{ borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }}>
         <View style={s.split}>
@@ -298,7 +298,7 @@ export function Budget() {
   const end = m === now ? today : stamp(m, 31),
     start = later(end, -6);
   return (
-    <Shell flush background={teal} tab={1}>
+    <Shell flush background={teal}>
       <View style={{ padding: 20, gap: 18 }}>
         <H c="white" size={41}>
           Budget
@@ -433,7 +433,6 @@ export function Category() {
   return (
     <Shell
       title={db.names[i]}
-      tab={1}
       right={<Circle label="Options" icon={Ellipsis} press={options} />}
     >
       <View style={s.dark}>
@@ -499,7 +498,6 @@ export function Move() {
   return (
     <Shell
       title="Move budget"
-      tab={1}
       footer={<Action dark title="Confirm move" press={confirm} />}
     >
       <View>
@@ -580,7 +578,7 @@ export function Activity() {
         .includes(q.toLowerCase()),
   );
   return (
-    <Shell title="Spending" tab={0}>
+    <Shell title="Spending">
       <View style={s.split}>
         <Link title="Import CSV" press={() => go("ImportCSV")} />
       </View>
@@ -1007,7 +1005,7 @@ export function Bills() {
     close();
   }
   return (
-    <Shell title="Bill calendar" tab={1}>
+    <Shell title="Bill calendar">
       <BillTotal />
       <View style={s.panel}>
         <View style={s.split}>

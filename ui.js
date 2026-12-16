@@ -1,3 +1,4 @@
+import { NavigationBar } from "./NavigationBar";
 import { Atmosphere } from "./Penny";
 import {
   GestureDetector,
@@ -33,7 +34,6 @@ import Animated, {
   useReducedMotion,
 } from "react-native-reanimated";
 import {
-  UserRound,
   Leaf,
   ChevronRight,
   ArrowLeft,
@@ -41,9 +41,6 @@ import {
   Bell,
   House,
   ChartPie,
-  Plus,
-  Target,
-  ChartNoAxesColumn,
   ShoppingCart,
   Bus,
   ReceiptText,
@@ -704,12 +701,10 @@ export function Notice({ text }) {
     </T>
   ) : null;
 }
-const tabs = ["Home", "Insights", "Add", "Goals", "Settings"];
 export function Shell({
   children,
   title,
   top = false,
-  tab,
   setup = false,
   footer,
   back,
@@ -851,57 +846,7 @@ export function Shell({
             edges={["bottom"]}
             style={{ backgroundColor: "transparent" }}
           >
-            {!setup && (
-              <View
-                style={[
-                  s.split,
-                  {
-                    marginHorizontal: 14,
-                    marginVertical: 7,
-                    padding: 5,
-                    borderRadius: 35,
-                    backgroundColor: "#242429",
-                  },
-                ]}
-              >
-                {[House, ChartNoAxesColumn, Plus, Target, UserRound].map(
-                  (Icon, i) => {
-                    const active = [0, 4, 2, 3, 5][i] === tab;
-                    return (
-                      <Btn
-                        key={i}
-                        label={tabs[i]}
-                        selected={active}
-                        outer={s.fill}
-                        onPress={() =>
-                          i === 2
-                            ? go("Entry")
-                            : i === 4
-                              ? go("Settings")
-                              : reset(tabs[i])
-                        }
-                        style={[
-                          s.center,
-                          {
-                            width: 44,
-                            height: 44,
-                            borderRadius: 24,
-                            alignSelf: "center",
-                            backgroundColor:
-                              active || i === 2 ? "#c2a7ff" : "transparent",
-                          },
-                        ]}
-                      >
-                        <Icon
-                          color={active || i === 2 ? "#17161c" : "#fff"}
-                          size={i === 2 ? 28 : 24}
-                        />
-                      </Btn>
-                    );
-                  },
-                )}
-              </View>
-            )}
+            {!setup && <NavigationBar go={go} reset={reset} reduce={reduced} />}
           </SafeAreaView>
         </KeyboardAvoidingView>
       </SafeAreaView>

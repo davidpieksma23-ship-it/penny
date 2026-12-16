@@ -91,3 +91,17 @@ The compose service listens on host loopback. Put it behind a rate-limited HTTPS
 ## Android release
 
 Increment the app, package and lockfile versions and Android versionCode. Push the tested commit on main and its matching version tag. GitHub Actions builds the standalone APK, signs it using the existing Paytin secrets, verifies its signature and application identity, and publishes it with a SHA-256 file. Retry an existing tag through manual dispatch. Preserve the current certificate and package ID.
+
+### Optional ElevenLabs replies (3.2.4)
+
+Create a permitted voice in ElevenLabs. On the Render backend only, set
+`ELEVENLABS_API_KEY` (text-to-speech access) and `ELEVENLABS_VOICE_ID`
+(the ID from your voice library), then redeploy. Keep secrets out of Expo
+and Git. The bundled greeting is independent and never uploaded by the app.
+
+Sign in, open Ask Penny, enable Speak replies and opt into ElevenLabs voice.
+Only the reply text goes to the voice provider, including any amounts in it.
+The choice resets on leaving the screen. The authenticated /v1/voice route
+allows 10 attempts per UTC day per user per running process, up to 900
+characters per attempt. Set a provider spending cap as restarts reset counters.
+Device speech is the fallback when synthesis requests fail.

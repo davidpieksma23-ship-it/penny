@@ -504,7 +504,15 @@ export function Companion() {
   const [last, asked] = useState(""),
     [notice, notify] = useState(""),
     [spoken, read] = useState(!!db.spoken);
-  const audio = usePennyVoice(spoken, db.locale, notify);
+  const [onlineVoice, enableVoice] = useState(false);
+  const [needsLogin, requireLogin] = useState(false);
+  async function synthesize(text) {
+    const auth = JSON.parse(await session.get());
+    if (!auth?.token) throw Error("Sign in first");
+    const result = await request(auth.base, "voice", { text }, auth.token);
+    return result.audio;
+  }
+  const audio = usePennyVoice(spoken, db.locale, notify, onlineVoice && synthesize);
   function set(text) {
     asked(query);
     setAnswer(text);
@@ -521,6 +529,7 @@ export function Companion() {
   }
   async function send() {
     if (busy || !query.trim() || !f) return;
+    requireLogin(false);
     const amount = /spend|buy|afford|purchase|cost|price/i.test(query)
       ? query.replace(/,(?=\d{3}\b)/g, "").match(/\d{1,9}(?:\.\d{1,2})?/)
       : null;
@@ -558,7 +567,11 @@ export function Companion() {
                 " per day."
               : /sav/i.test(query)
                 ? `Your savings plan has ${money(l.available)} unassigned. Check your available cash before moving it.`
-                : tip.text;
+                : /^(hi|hey|hello|good (morning|evening|afternoon))\b/i.test(query.trim())
+                  ? "Hi! I’m Penny. What would you like to plan today?"
+                  : /balance|left|short|payday|available/i.test(query)
+                    ? tip.text
+                    : "Offline, I can check bills, savings or a purchase. Try asking “Can I spend 100 today?”";
     if (!consent || demo) {
       set(fallback);
       return;
@@ -566,16 +579,18 @@ export function Companion() {
     wait(true);
     try {
       const auth = JSON.parse(await session.get());
-      if (!auth) throw Error("Sign in to a configured server first.");
+      if (!auth?.token) throw Error("Sign in for online answers.");
       const result = await request(
         auth.base,
         "guidance",
         { question: query, summary },
         auth.token,
       );
-      set(fallback + "\n\nOnline guidance · " + result.answer);
+      set(result.answer);
     } catch (e) {
-      set(fallback + "\n\nOffline answer · " + e.message);
+      set(fallback);
+      requireLogin(e.status === 401 || /sign in/i.test(e.message));
+      notify("Offline answer · " + e.message);
     } finally {
       wait(false);
     }
@@ -719,7 +734,7 @@ export function Companion() {
                 read(v);
                 save({ spoken: v });
                 if (v) audio.greet();
-                else audio.stop();
+                else { enableVoice(false); audio.stop(); }
               }}
             />
             {!demo && (
@@ -733,7 +748,19 @@ export function Companion() {
                 )}
               </>
             )}
+            {!demo && spoken && (
+              <>
+                <Toggle title="ElevenLabs voice" value={onlineVoice} set={(v) => {
+                  audio.stop();
+                  enableVoice(v);
+                }} />
+                <T c={gray} size={14}>
+                  Sends spoken reply text, including any amounts, to ElevenLabs through your account. Uses your phone voice if unavailable.
+                </T>
+              </>
+            )}
             {!!notice && <T>{notice}</T>}
+            {needsLogin && <Link title="Sign in for online answers" press={() => go("Auth")} />}
             {!!db.conversations?.length && (
               <>
                 <Link

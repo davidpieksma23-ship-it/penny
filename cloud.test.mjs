@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createCoach, pennyServer } from "./server.mjs";
+import { createCoach, pennyServer, elevenVoice } from "./server.mjs";
 import { example } from "./data.js";
 import { request, endpoint } from "./cloud.js";
 // Never select a deployment database implicitly. These tests write disposable users.
@@ -21,6 +21,14 @@ test("real account sessions isolate budgets, prevent stale writes and revoke on 
       prompts.push(prompt);
       return "Set aside the upcoming bill.";
     },
+    null,
+    elevenVoice({ ELEVENLABS_API_KEY: "fake", ELEVENLABS_VOICE_ID: "Penny" },
+      async (url, options) => {
+        assert.match(url, /text-to-speech\/Penny\?/);
+        assert.equal(options.headers["xi-api-key"], "fake");
+        assert.deepEqual(JSON.parse(options.body), {text:"Hello", model_id:"eleven_multilingual_v2"});
+        return new Response("audio", {headers:{"content-type":"audio/mpeg"}});
+      }),
   );
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => server.close());
@@ -32,6 +40,11 @@ test("real account sessions isolate budgets, prevent stale writes and revoke on 
     return api("verify", { email: user.email, code: inbox[user.email] });
   };
   const { token } = await register(a);
+  await assert.rejects(api("voice", { text: "Hello" }), { status: 401 });
+  await assert.rejects(api("voice", { text: "x".repeat(901) }, token), { status: 400 });
+  for (let i = 0; i < 10; i++)
+    assert.deepEqual(await api("voice", { text: "Hello" }, token), { audio: "YXVkaW8=" });
+  await assert.rejects(api("voice", { text: "Hello" }, token), { status: 429 });
   await assert.rejects(api("login", { ...a, password: "wrong password" }), {
     status: 401,
   });

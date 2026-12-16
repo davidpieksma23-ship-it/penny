@@ -53,6 +53,22 @@ if [[ -f Penny-v3.0.1.apk ]]; then
   fi
 fi
 adb install -r "$RUNNER_TEMP/check.apk"
+find_control() {
+  adb shell uiautomator dump /sdcard/penny-controls.xml >/dev/null
+  adb exec-out cat /sdcard/penny-controls.xml > "$RUNNER_TEMP/penny-controls.xml"
+  python3 - "$RUNNER_TEMP/penny-controls.xml" "$1" <<'PY'
+import re,sys,xml.etree.ElementTree as ET
+for node in ET.parse(sys.argv[1]).iter("node"):
+    if node.get("package")!="com.paytin.budget": continue
+    desc=node.get("content-desc","")
+    label=node.get("text","")
+    print(desc[:50],label[:50],node.get("bounds"),file=sys.stderr)
+    if sys.argv[2] in (desc,label):
+        l,t,r,b=map(int,re.findall(r'\d+',node.get("bounds")))
+        print((l+r)//2,(t+b)//2)
+        break
+PY
+}
 for launch in first restart; do
   adb shell am force-stop "$package"
   adb logcat -c
@@ -64,7 +80,7 @@ for launch in first restart; do
     adb exec-out screencap -p > "$RUNNER_TEMP/$launch.png"
     tesseract "$RUNNER_TEMP/$launch.png" stdout --psm 11 2>/dev/null > "$RUNNER_TEMP/welcome.txt"
     cat "$RUNNER_TEMP/welcome.txt"
-    if grep -Eiq 'Continue as guest|Try demo|Sign up|before.*payday|until.*payday|next payday|Sign in' "$RUNNER_TEMP/welcome.txt"; then
+    if [[ -n "$(find_control 'Try demo')" ]] || grep -Eiq 'Continue as guest|Try demo|Sign up|before.*payday|until.*payday|next payday|Sign in' "$RUNNER_TEMP/welcome.txt"; then
       ready=true
       break
     fi
@@ -78,18 +94,6 @@ for launch in first restart; do
 done
 
 # The welcome artwork is now the long-press shortcut into the offline demo.
-find_control() {
-  adb shell uiautomator dump /sdcard/penny-controls.xml >/dev/null
-  adb exec-out cat /sdcard/penny-controls.xml > "$RUNNER_TEMP/penny-controls.xml"
-  python3 - "$RUNNER_TEMP/penny-controls.xml" "$1" <<'PY'
-import re,sys,xml.etree.ElementTree as ET
-for node in ET.parse(sys.argv[1]).iter("node"):
-    if node.get("content-desc")==sys.argv[2]:
-        l,t,r,b=map(int,re.findall(r'\d+',node.get("bounds")))
-        print((l+r)//2,(t+b)//2)
-        break
-PY
-}
 read -r x y <<< "$(find_control 'Try demo')"
 test -n "$x"
 adb shell input swipe "$x" "$y" "$x" "$y" 1200
@@ -102,5 +106,5 @@ sleep 7
 adb shell pidof "$package"
 adb exec-out screencap -p > "$RUNNER_TEMP/chat.png"
 tesseract "$RUNNER_TEMP/chat.png" stdout --psm 11 2>/dev/null | tee "$RUNNER_TEMP/chat.txt"
-grep -Eiq 'Ask Penny|Remember this|Speak replies|See forecast' "$RUNNER_TEMP/chat.txt"
+[[ -n "$(find_control 'Question')" ]] || grep -Eiq 'Ask Penny|Remember this|Speak replies|See forecast' "$RUNNER_TEMP/chat.txt"
 echo "Passed Android mascot to offline chat"

@@ -10,7 +10,7 @@ import {
   Summary as MathRows,
 } from "./Paper";
 import { Dictate } from "./Speak";
-import * as Speech from "expo-speech";
+import { usePennyVoice } from "./PennyVoice";
 import { Send, ChevronLeft, Volume2 } from "lucide-react-native";
 import { TextInput } from "react-native";
 import { white, ink } from "./ui";
@@ -18,7 +18,7 @@ import { Panel, Art, Big } from "./Scenes";
 import { Surface, Caption } from "./Surface";
 import { permit } from "./reminder";
 import { Purchase } from "./Depth";
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { View, Switch, Platform } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import {
@@ -504,22 +504,13 @@ export function Companion() {
   const [last, asked] = useState(""),
     [notice, notify] = useState(""),
     [spoken, read] = useState(!!db.spoken);
-  useEffect(
-    () => () => {
-      Speech.stop().catch(() => {});
-    },
-    [],
-  );
+  const audio = usePennyVoice(spoken, db.locale, notify);
   function set(text) {
     asked(query);
     setAnswer(text);
     type("");
     notify("");
-    if (spoken)
-      Speech.speak(text, {
-        language: db.locale || "en-US",
-        onError: () => notify("Spoken replies unavailable."),
-      });
+    if (spoken) audio.speak(text);
     if (db.memory)
       save({
         conversations: [
@@ -608,7 +599,12 @@ export function Companion() {
                 },
               ]}
             >
-              <Dictate type={type} busy={busy} notify={notify} />
+              <Dictate
+                beforeStart={audio.stop}
+                type={type}
+                busy={busy}
+                notify={notify}
+              />
               <TextInput
                 accessibilityLabel="Question"
                 editable={!busy}
@@ -640,6 +636,10 @@ export function Companion() {
       footerColor={white}
     >
       <Print id="chat" label="Ask Penny" />
+      <Link
+        title={audio.playing ? "Stop greeting" : "Hear Penny’s greeting"}
+        press={audio.playing ? audio.stop : audio.greet}
+      />
       <Panel>
         {!!last && (
           <View style={s.row}>
@@ -659,7 +659,7 @@ export function Companion() {
         <View style={s.row}>
           <Btn
             label="Read reply"
-            onPress={() => Speech.speak(answer || tip.text)}
+            onPress={() => audio.speak(answer || voice(db, tip.text))}
           >
             <Print id="face" max={60} />
           </Btn>
@@ -717,7 +717,9 @@ export function Companion() {
               value={spoken}
               set={(v) => {
                 read(v);
-                if (!v) Speech.stop().catch(() => {});
+                save({ spoken: v });
+                if (v) audio.greet();
+                else audio.stop();
               }}
             />
             {!demo && (

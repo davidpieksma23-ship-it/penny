@@ -6,7 +6,7 @@ import {
 import { Mic, Square } from "lucide-react-native";
 import { Btn, s, ink, T, useApp } from "./ui";
 import { Alert } from "react-native";
-export function Dictate({ type, notify, busy }) {
+export function Dictate({ beforeStart, type, notify, busy }) {
   const [active, set] = useState(false),
     alive = useRef(true),
     { db } = useApp();
@@ -31,6 +31,7 @@ export function Dictate({ type, notify, busy }) {
     }
   });
   async function start() {
+    await beforeStart?.();
     try {
       if (!(await speech.requestPermissionsAsync()).granted)
         return notify("Microphone access is off. You can type instead.");

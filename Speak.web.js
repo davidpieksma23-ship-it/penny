@@ -1,12 +1,13 @@
 import React from "react";
 import { Mic } from "lucide-react-native";
 import { Btn, ink } from "./ui";
-export function Dictate({ type, notify, busy }) {
+export function Dictate({ beforeStart, type, notify, busy }) {
   return (
     <Btn
       label="Dictate question"
       disabled={busy}
-      onPress={() => {
+      onPress={async () => {
+        await beforeStart?.();
         const Voice =
           window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!Voice)

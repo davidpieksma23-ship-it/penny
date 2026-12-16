@@ -7,6 +7,7 @@ import { Print, Figure, colors as c, Strip, Summary } from "./Paper";
 import {
   Shell,
   useApp,
+  useLayoutScale,
   T,
   H,
   Btn,
@@ -40,6 +41,7 @@ function Progress({ ratio }) {
   );
 }
 function Home() {
+  const { compact } = useLayoutScale();
   const { db, today, month, now, go, money, save } = useApp(),
     f = forecast(db, today);
   function open(route) {
@@ -93,11 +95,11 @@ function Home() {
                 {
                   backgroundColor: c[[1, 4, 2][i]],
                   borderRadius: 13,
-                  height: 64,
+                  height: compact ? 44 : 54,
                 },
               ]}
             >
-              <Icon size={34} />
+              <Icon size={compact ? 25 : 29} />
             </View>
             <T b style={{ textAlign: "center" }}>
               {["Budget", "Accounts", "Spending"][i]}
@@ -160,7 +162,7 @@ function Budget() {
             key={i}
             label={db.names[i]}
             onPress={() => go("Category", { i })}
-            style={[s.row, { minHeight: 62 }]}
+            style={[s.row, { minHeight: 51 }]}
           >
             <View
               style={{
@@ -198,13 +200,14 @@ function Budget() {
   );
 }
 function Goals() {
+  const { compact } = useLayoutScale();
   const { db, go, money } = useApp(),
     [i, set] = useState(0),
     g = db.goals[i] || db.goals[0];
   return (
     <Shell brand>
       <View style={s.row}>
-        <Print id="goals" max={180} label="Savings goals" />
+        <Print id="goals" max={160} label="Savings goals" />
         <Print id="face" max={85} />
       </View>
       {g && (
@@ -213,9 +216,9 @@ function Goals() {
             label={g.name}
             onPress={() => go("CheckIn", { id: g.id })}
             style={{
-              marginVertical: 16,
-              padding: 20,
-              gap: 14,
+              marginVertical: compact ? 8 : 16,
+              padding: compact ? 12 : 20,
+              gap: compact ? 7 : 14,
               borderWidth: 2,
               borderRadius: 25,
               backgroundColor: c[5],
@@ -228,7 +231,7 @@ function Goals() {
                 <Figure size={30}>{money(saved(g))}</Figure>
                 <T b>of {money(g.target)}</T>
               </View>
-              <Print id="jar" max={90} />
+              <Print id="jar" max={compact ? 64 : 90} />
             </View>
             <Progress ratio={saved(g) / g.target} />
             <T b>{Math.round((saved(g) * 100) / g.target)}%</T>
@@ -252,6 +255,8 @@ function Goals() {
   );
 }
 function Insights() {
+  const { compact } = useLayoutScale();
+  const diameter = compact ? 174 : 222;
   const { L, db, money, go } = useApp();
   const amounts = L.used.map((x) => Math.max(0, x)),
     total = sum(amounts),
@@ -260,8 +265,8 @@ function Insights() {
   return (
     <Shell brand>
       <Print id="spending" label="Your spending" max={250} />
-      <View style={[s.center, { height: 242 }]}>
-        <Svg width={240} height={240} viewBox="0 0 240 240">
+      <View style={[s.center, { height: diameter + 2 }]}>
+        <Svg width={diameter} height={diameter} viewBox="0 0 240 240">
           <Circle
             cx={120}
             cy={120}
@@ -289,9 +294,13 @@ function Insights() {
             ) : null;
           })}
         </Svg>
-        <View style={[s.center, { position: "absolute", width: 145 }]}>
+        <View
+          style={[s.center, { position: "absolute", width: diameter * 0.59 }]}
+        >
           <T>Total</T>
-          <Figure size={30}>{money(L.spent)}</Figure>
+          <Figure center size={30}>
+            {money(L.spent)}
+          </Figure>
           <T>This month</T>
         </View>
       </View>
@@ -384,7 +393,7 @@ function Settings() {
         onPress={() => go("Settings", { detail: true })}
       >
         <Print id="avatar" max={76} />
-        <View>
+        <View style={s.fill}>
           <H>{db.nickname || db.name}</H>
           <T>Your Penny account</T>
         </View>

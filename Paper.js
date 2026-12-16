@@ -1,3 +1,4 @@
+import { artScale } from "./typeScale";
 import React from "react";
 import {
   View,
@@ -7,7 +8,7 @@ import {
   TextInput,
 } from "react-native";
 import { ChevronRight, Circle, CircleDot, Delete } from "lucide-react-native";
-import { s, T, ink, Btn, useApp, Shell, Action } from "./ui";
+import { useLayoutScale, s, T, ink, Btn, useApp, Shell, Action } from "./ui";
 const sheets = [
   require("./assets/Penny-1.png"),
   require("./assets/Penny-2.png"),
@@ -96,7 +97,7 @@ const art = {
 export function Print({ id, label, max = 350 }) {
   const [n, x, y, w, h] = art[id],
     { width, height } = useWindowDimensions();
-  const scale = Math.min((width - 42) / w, max / w, (height * 0.46) / h);
+  const scale = artScale(id, w, h, max, width, height);
   return (
     <View
       accessible={!!label}
@@ -133,6 +134,7 @@ export function Strip({
   value,
   children,
 }) {
+  const { compact } = useLayoutScale();
   const Box = on ? Pressable : View;
   return (
     <Box
@@ -142,16 +144,16 @@ export function Strip({
       style={[
         s.row,
         {
-          paddingHorizontal: 14,
-          paddingVertical: 10,
-          minHeight: 56,
+          paddingHorizontal: compact ? 10 : 13,
+          paddingVertical: compact ? 4 : 8,
+          minHeight: compact ? 44 : 50,
           borderRadius: 13,
           backgroundColor: colors[color],
           borderWidth: color === 7 ? 1.6 : 0,
         },
       ]}
     >
-      {Icon && <Icon size={30} strokeWidth={2} color={ink} />}
+      {Icon && <Icon size={compact ? 24 : 27} strokeWidth={2} color={ink} />}
       <View style={s.fill}>
         <T b size={19}>
           {title}
@@ -160,7 +162,11 @@ export function Strip({
       </View>
       {children ??
         (value != null ? (
-          <T b size={19} style={{ flexShrink: 1 }}>
+          <T
+            b
+            size={19}
+            style={{ flexShrink: 1, maxWidth: "52%", textAlign: "right" }}
+          >
             {value}
           </T>
         ) : selected !== undefined ? (
@@ -175,16 +181,32 @@ export function Strip({
     </Box>
   );
 }
-export function Figure({ children, size = 56 }) {
+export function Figure({ children, size = 56, center = false }) {
+  const [width, measure] = React.useState(0);
+  const { fontScale } = useWindowDimensions();
+  const text = React.Children.toArray(children).join("");
+  const fit = width
+    ? Math.floor(width / (Math.max(1, text.length) * 0.63 * fontScale))
+    : size;
   return (
-    <T b size={size} numberOfLines={1} adjustsFontSizeToFit>
+    <T
+      b
+      onLayout={(e) => measure(Math.round(e.nativeEvent.layout.width))}
+      style={{
+        alignSelf: "stretch",
+        minWidth: 0,
+        textAlign: center ? "center" : "auto",
+      }}
+      size={Math.max(16, Math.min(size, fit))}
+    >
       {children}
     </T>
   );
 }
 export function Pad({ value, set, blue = false }) {
+  const { compact } = useLayoutScale();
   return (
-    <View style={{ gap: 6 }}>
+    <View style={{ gap: compact ? 3 : 6 }}>
       {["123", "456", "789", ".0⌫"].map((r) => (
         <View key={r} style={s.row}>
           {[...r].map((k) => (
@@ -196,7 +218,7 @@ export function Pad({ value, set, blue = false }) {
                 s.fill,
                 s.center,
                 {
-                  height: 46,
+                  minHeight: 44,
                   borderRadius: 10,
                   borderWidth: blue ? 0 : 1,
                   backgroundColor: colors[blue ? 2 : 7],

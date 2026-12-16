@@ -28,6 +28,7 @@ import {
   Field,
   Chips,
   useApp,
+  useLayoutScale,
   useMotionOff,
   catIcon,
   billIcon,
@@ -140,7 +141,7 @@ function Track({ ratio, vertical }) {
       style={{
         backgroundColor: vertical ? "transparent" : "#d6bfff",
         borderRadius: 9,
-        height: vertical ? 110 : 14,
+        height: vertical ? 94 : 13,
         justifyContent: "flex-end",
       }}
     >
@@ -215,6 +216,7 @@ function Slider({ value, set, max, label }) {
   );
 }
 function Lines({ values, set }) {
+  const { compact } = useLayoutScale();
   const { db } = useApp();
   return values.map((v, i) => (
     <Strip
@@ -232,7 +234,8 @@ function Lines({ values, set }) {
         style={{
           backgroundColor: "white",
           borderRadius: 10,
-          padding: 8,
+          paddingHorizontal: 8,
+          paddingVertical: compact ? 4 : 8,
           width: "38%",
           fontFamily: "Title",
           fontSize: 17,
@@ -242,6 +245,7 @@ function Lines({ values, set }) {
   ));
 }
 export function Pace() {
+  const { compact } = useLayoutScale();
   const { today, db, money, go } = useApp(),
     f = forecast(db, today),
     a = week(db, later(today, -6)),
@@ -260,7 +264,11 @@ export function Pace() {
       style={s.split}
     >
       <Reveal>
-        <Svg width={148} height={66} viewBox="0 0 172 68">
+        <Svg
+          width={compact ? 113 : 143}
+          height={compact ? 51 : 63}
+          viewBox="0 0 172 68"
+        >
           <Polyline
             points={"0,64 168," + (64 - ((guide * 7) / peak) * 58)}
             stroke="#ba93ee"
@@ -384,10 +392,15 @@ function WeeklyPlan() {
       }
     >
       <Print id="planweek" label="Plan my week" />
-      <Figure>{money(major(n))}</Figure>
-      <T b>
-        Weekly target · {short(start)} – {short(later(start, 6))}
-      </T>
+      <View style={s.split}>
+        <View style={s.fill}>
+          <Figure size={40}>{money(major(n))}</Figure>
+        </View>
+        <T b style={{ maxWidth: "48%", textAlign: "right" }}>
+          Weekly target{"\n"}
+          {short(start)} – {short(later(start, 6))}
+        </T>
+      </View>
       <Slider
         label="Weekly target"
         value={Math.round(major(n))}
@@ -396,10 +409,7 @@ function WeeklyPlan() {
           set(divide(cents(v), values.length).map((x) => String(major(x))))
         }
       />
-      <T>
-        That’s {money(major(Math.floor(n / 7)))} a day. Moving the slider
-        divides the target equally.
-      </T>
+      <T>{money(major(Math.floor(n / 7)))} a day · Slider splits equally.</T>
       <Lines values={values} set={set} />
       {f && (
         <Strip

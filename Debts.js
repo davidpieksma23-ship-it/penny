@@ -31,6 +31,7 @@ import { valid, uid, monthName, shift } from "./data";
 import { cents, major } from "./wallet";
 
 export function Debts() {
+  const [tab, setTab] = useState(0);
   const { db, now, save, money } = useApp(),
     loans = db.debts || [];
   const [expanded, expand] = useState(""),
@@ -125,6 +126,13 @@ export function Debts() {
       <Print id="debt" label="Compare payoff methods" />
       {loans.length > 0 && (
         <Chips
+          items={["Compare", "Debts", "Payments"]}
+          index={tab}
+          change={setTab}
+        />
+      )}
+      {loans.length > 0 && tab === 0 && !estimate && (
+        <Chips
           items={methods}
           index={plan}
           change={(i) => {
@@ -133,14 +141,14 @@ export function Debts() {
           }}
         />
       )}
-      {estimate && (
-        <View style={s.panel}>
+      {tab === 0 && estimate && (
+        <View style={s.stack}>
           <T>
             {monthName(
               shift(now, Math.min(index * step, estimate.months)),
               true,
             )}{" "}
-            · Estimated debt
+            · {methods[plan]} estimate
           </T>
           <H>{money(major(curve[index]))}</H>
           <Graph
@@ -166,7 +174,7 @@ export function Debts() {
               <Strip
                 key={method}
                 title={method}
-                color={i ? 1 : 2}
+                color={i === plan ? 2 : 1}
                 value={comparison ? comparison.months + " mo" : "—"}
                 on={() => {
                   selectPlan(i);
@@ -177,31 +185,34 @@ export function Debts() {
           })}
         </View>
       )}
-      <T c={gray}>
-        Compare monthly payoff plans. These estimates are independent of
-        accounts and payments. Add real commitments under Bills.
-      </T>
-      {loans.map((d) => (
-        <Row
-          key={d.id}
-          title={d.name}
-          sub={d.apr + "% APR · " + money(major(d.minimum)) + " minimum"}
-          value={money(major(d.balance))}
-          press={() =>
-            edit({
-              ...d,
-              balance: String(major(d.balance)),
-              minimum: String(major(d.minimum)),
-              apr: String(d.apr),
-            })
-          }
-        />
-      ))}
-      <Action
-        title="Add debt"
-        press={() => edit({ name: "", minimum: "", balance: "", apr: "" })}
-      />
-      {loans.length > 0 && (
+      {tab === 0 && (
+        <T c={gray}>Estimates only. Record actual payments in Bills.</T>
+      )}
+      {(tab === 1 || !loans.length) && (
+        <>
+          {loans.map((d) => (
+            <Row
+              key={d.id}
+              title={d.name}
+              sub={d.apr + "% APR · " + money(major(d.minimum)) + " minimum"}
+              value={money(major(d.balance))}
+              press={() =>
+                edit({
+                  ...d,
+                  balance: String(major(d.balance)),
+                  minimum: String(major(d.minimum)),
+                  apr: String(d.apr),
+                })
+              }
+            />
+          ))}
+          <Action
+            title="Add debt"
+            press={() => edit({ name: "", minimum: "", balance: "", apr: "" })}
+          />
+        </>
+      )}{" "}
+      {loans.length > 0 && tab === 2 && (
         <>
           <Field
             label="Extra each month"

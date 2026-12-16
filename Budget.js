@@ -55,6 +55,7 @@ import {
   Notice,
   s,
   useApp,
+  useLayoutScale,
   ink,
   lime,
   white,
@@ -478,6 +479,7 @@ export function Category() {
   );
 }
 export function Move() {
+  const { compact } = useLayoutScale();
   const { db, p, L, money, choose, save, m, nav } = useApp(),
     [to, dest] = useState(p.to ?? 1),
     [from, source] = useState(p.to === 4 ? 1 : 4),
@@ -528,7 +530,7 @@ export function Move() {
               s.center,
               {
                 borderRadius: 16,
-                padding: 14,
+                padding: compact ? 6 : 14,
                 backgroundColor: paint[j ? 0 : 1],
               },
             ]}
@@ -539,7 +541,7 @@ export function Move() {
         ))}
       </View>
       <View>
-        <View style={s.panel}>
+        <View style={[s.panel, compact && { padding: 3, gap: 4 }]}>
           <View style={[s.row, s.center]}>
             <H size={23}>Amount</H>
             <TextInput
@@ -552,7 +554,7 @@ export function Move() {
                   padding: 8,
                   textAlign: "center",
                   minWidth: 85,
-                  fontSize: 28,
+                  fontSize: 23,
                 },
               ]}
               accessibilityLabel="Transfer amount"
@@ -854,7 +856,10 @@ export function Entry() {
           style={[
             s.input,
             {
-              fontSize: Math.min(36, 240 / Math.max(1, amount.length)),
+              fontSize: Math.max(
+                16,
+                Math.min(29, 240 / Math.max(1, amount.length)),
+              ),
               flex: 0,
               flexBasis: "auto",
               flexShrink: 1,

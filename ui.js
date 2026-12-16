@@ -1,3 +1,4 @@
+import { compactPhone, typeSize } from "./typeScale";
 import { NavigationBar } from "./NavigationBar";
 import { Atmosphere } from "./Penny";
 import {
@@ -77,7 +78,7 @@ export function theme(dark) {
     "#ffbe99",
   ];
   s = StyleSheet.create({
-    row: { flexDirection: "row", alignItems: "center", gap: 12 },
+    row: { flexDirection: "row", alignItems: "center", gap: 10 },
     split: {
       flexDirection: "row",
       alignItems: "center",
@@ -86,12 +87,12 @@ export function theme(dark) {
     },
     center: { justifyContent: "center", alignItems: "center" },
     fill: { flex: 1, minWidth: 0 },
-    stack: { gap: 10 },
+    stack: { gap: 8 },
     wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     panel: { padding: 16, borderRadius: 19, backgroundColor: white, gap: 12 },
     dark: { backgroundColor: ink, padding: 21, borderRadius: 24, gap: 10 },
     tile: {
-      minHeight: 54,
+      minHeight: 50,
       borderRadius: 12,
       backgroundColor: white,
       flexDirection: "row",
@@ -111,8 +112,8 @@ export function theme(dark) {
     pill: {
       minHeight: 48,
       borderRadius: 15,
-      paddingHorizontal: 18,
-      paddingVertical: 10,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
       gap: 10,
       backgroundColor: lime,
       flexDirection: "row",
@@ -143,26 +144,30 @@ theme(false);
 // Keep body text independent of screen size. Only display type and spacing adapt.
 export function useLayoutScale() {
   const { width, height } = useWindowDimensions();
-  const compact = width < 360 || height < 740;
+  const compact = compactPhone(width, height);
   return {
     compact,
     gutter: compact ? 14 : 18,
-    space: compact ? 10 : 12,
-    heading: compact ? 26 : 30,
+    space: compact ? 5 : 10,
+    heading: compact ? 28 : 30,
     figure: compact ? 36 : 44,
     hero: compact ? 44 : 54,
     chart: compact ? 132 : 162,
   };
 }
 export function T({ size = 16, c = ink, b = false, style, ...props }) {
+  const { width, height } = useWindowDimensions();
+  const fitted = typeSize(size, compactPhone(width, height));
   return (
     <Text
       style={[
         {
           fontFamily: b ? "Title" : "Body",
-          fontSize: size,
+          fontSize: fitted,
+          maxWidth: "100%",
+          ...(Platform.OS === "web" ? { overflowWrap: "anywhere" } : {}),
           color: c,
-          letterSpacing: b ? -size * 0.018 : 0,
+          letterSpacing: b ? -fitted * 0.018 : 0,
         },
         style,
       ]}
@@ -344,11 +349,17 @@ export function Row({
   accent,
   small,
 }) {
+  const { compact } = useLayoutScale();
   return (
     <Btn
       label={press ? [title, value, sub].filter(Boolean).join(", ") : undefined}
       onPress={press}
-      style={[s.tile, small && { paddingHorizontal: 0, minHeight: 50 }, style]}
+      style={[
+        s.tile,
+        compact && { paddingVertical: 5, minHeight: 44 },
+        small && { paddingHorizontal: 0, minHeight: 50 },
+        style,
+      ]}
     >
       {Icon && (
         <View style={box ? s.box : undefined}>
@@ -782,7 +793,7 @@ export function Shell({
             <Animated.View
               style={[
                 s.split,
-                { paddingHorizontal: gutter, paddingVertical: compact ? 4 : 7 },
+                { paddingHorizontal: gutter, paddingVertical: compact ? 1 : 5 },
                 effect,
               ]}
             >
@@ -831,10 +842,10 @@ export function Shell({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{
               paddingHorizontal: flush ? 0 : gutter,
-              gap: flush ? 0 : space,
+              gap: flush ? 0 : top && compact ? 4 : space,
               justifyContent: top ? "space-evenly" : "flex-start",
               paddingTop: flush ? 0 : 6,
-              paddingBottom: flush ? 0 : footer ? space : 18,
+              paddingBottom: flush ? 0 : footer || compact ? space : 14,
               flexGrow: 1,
             }}
           >
@@ -860,7 +871,7 @@ export function Shell({
               <View
                 style={{
                   paddingHorizontal: gutter,
-                  paddingVertical: 8,
+                  paddingVertical: compact ? 4 : 8,
                   gap: 6,
                 }}
               >

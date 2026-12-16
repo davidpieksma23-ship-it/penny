@@ -44,6 +44,7 @@ import {
   Row,
   Field,
   Link,
+  Sheet,
   gray,
   red,
   Notice,
@@ -192,6 +193,7 @@ export function Preferences() {
   );
 }
 export function Wallets() {
+  const [reserves, showReserves] = useState(false);
   const { db, save, go, money, choose } = useApp(),
     accounts = totals(db);
   const [editor, edit] = useState(null),
@@ -324,57 +326,65 @@ export function Wallets() {
         }
       />
       <Row title="Net worth" press={() => go("Worth")} />
-      <Section title="Protected savings" />
-      <T c={gray}>
-        Enter only money held back inside spendable accounts. Leave out excluded
-        savings accounts. Update this amount when you move protected funds.
-      </T>
-      <Field
-        label="Amount held back"
-        icon={PiggyBank}
-        number
-        value={reserve}
-        set={protect}
-      />
-      <Section title="Pending payments & buffer" />
-      <T>
-        Only include payments missing from both your balance and bills. Clear
-        them when they post. The safety buffer is extra cash you prefer to leave
-        untouched.
-      </T>
-      <Field
-        label="Pending payments"
-        icon={CalendarDays}
-        number
-        value={pending}
-        set={changePending}
-      />
-      <Field
-        label="Safety buffer"
-        icon={Coins}
-        number
-        value={buffer}
-        set={changeBuffer}
-      />
-      <Notice text={error} />
-      <Action
-        title="Update reserves"
-        light
+      <Row
+        title="Savings & reserves"
         press={() => {
-          if (![reserve, pending, buffer].every((v) => valid(v, true)))
-            return warn("Use zero or a positive amount.");
-          save({
-            protectedMinor: cents(+reserve),
-            pendingMinor: cents(+pending),
-            bufferMinor: cents(+buffer),
-          });
-          warn("Saved on this device.");
+          warn("");
+          showReserves(true);
         }}
       />
+      {reserves && (
+        <Sheet title="Savings & reserves" close={() => showReserves(false)}>
+          <Section title="Protected savings" />
+          <T c={gray}>Only include savings held in spendable accounts.</T>
+          <Field
+            label="Amount held back"
+            icon={PiggyBank}
+            number
+            value={reserve}
+            set={protect}
+          />
+          <Section title="Pending payments & buffer" />
+          <T>
+            Enter payments missing from both your balance and bills. Clear them
+            when they post.
+          </T>
+          <Field
+            label="Pending payments"
+            icon={CalendarDays}
+            number
+            value={pending}
+            set={changePending}
+          />
+          <Field
+            label="Safety buffer"
+            icon={Coins}
+            number
+            value={buffer}
+            set={changeBuffer}
+          />
+          <Notice text={error} />
+          <Action
+            title="Update reserves"
+            light
+            press={() => {
+              if (![reserve, pending, buffer].every((v) => valid(v, true)))
+                return warn("Use zero or a positive amount.");
+              save({
+                protectedMinor: cents(+reserve),
+                pendingMinor: cents(+pending),
+                bufferMinor: cents(+buffer),
+              });
+              warn("Saved on this device.");
+            }}
+          />
+        </Sheet>
+      )}
     </Shell>
   );
 }
 export function Forecast() {
+  const [details, show] = useState(false);
   const { db, today, money, go } = useApp(),
     [amount, set] = useState("");
   const f = forecast(db, today, valid(amount) ? +amount : 0);
@@ -400,7 +410,7 @@ export function Forecast() {
             />
             <T>Projected balance at {money(f.perDay)} a day</T>
           </View>
-          <Print id="peek" label="Penny" />
+          <Print id="peek" label="Penny" max={185} />
           <Action title="See my plan" press={() => go("Budget")} />
           <Field
             label="What if I spent…"
@@ -425,34 +435,52 @@ export function Forecast() {
                 money(f.perDay, true) +
                 " per day, including today."}
           </T>
-          <Section title="How it adds up" />
-          <Row
-            title="Spendable accounts"
-            value={money(f.balances)}
-            press={() => go("Wallets")}
-          />
-          <Row
-            title="Protected savings"
-            value={money(f.protected ? -f.protected : 0)}
-            press={() => go("Wallets")}
-          />
-          {valid(amount) && (
-            <Row title="Test purchase" value={money(-Number(amount))} />
+          <Link title="How it adds up" press={() => show(true)} />
+          {details && (
+            <Sheet title="How it adds up" close={() => show(false)}>
+              <Row
+                title="Spendable accounts"
+                value={money(f.balances)}
+                press={() => {
+                  show(false);
+                  go("Wallets");
+                }}
+              />
+              <Row
+                title="Protected savings"
+                value={money(f.protected ? -f.protected : 0)}
+                press={() => {
+                  show(false);
+                  go("Wallets");
+                }}
+              />
+              {valid(amount) && (
+                <Row title="Test purchase" value={money(-Number(amount))} />
+              )}
+              {f.bills.map((b) => (
+                <Row
+                  key={b.id + b.date}
+                  title={b.name}
+                  sub={short(b.date)}
+                  value={money(-b.price)}
+                  press={() => {
+                    show(false);
+                    go("Bills");
+                  }}
+                />
+              ))}
+              <T c={gray}>
+                Expected income and bills due on payday are excluded.
+              </T>
+              <Action
+                title="Edit pay schedule"
+                press={() => {
+                  show(false);
+                  go("Income", { edit: true });
+                }}
+              />
+            </Sheet>
           )}
-          {f.bills.map((b) => (
-            <Row
-              key={b.id + b.date}
-              title={b.name}
-              sub={short(b.date)}
-              value={money(-b.price)}
-              press={() => go("Bills")}
-            />
-          ))}
-          <T c={gray}>Expected income and bills due on payday are excluded.</T>
-          <Action
-            title="Edit pay schedule"
-            press={() => go("Income", { edit: true })}
-          />
         </>
       ) : (
         <Action

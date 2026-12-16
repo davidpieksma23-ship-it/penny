@@ -14,7 +14,7 @@ export function NavigationBar({ go, reset }) {
         flexDirection: "row",
         borderTopWidth: 1,
         marginHorizontal: 16,
-        paddingVertical: 5,
+        paddingVertical: 2,
       }}
     >
       {[House, ChartNoAxesColumn, Plus, Target, UserRound].map((Icon, i) => {
@@ -27,7 +27,7 @@ export function NavigationBar({ go, reset }) {
             onPress={() => (i === 2 ? go(name) : reset(name))}
             style={{
               flex: 1,
-              height: 50,
+              height: 48,
               alignItems: "center",
               justifyContent: "center",
             }}
@@ -39,7 +39,7 @@ export function NavigationBar({ go, reset }) {
                 backgroundColor: i === 2 ? "#ff711f" : "transparent",
               }}
             >
-              <Icon size={28} color={i === 2 ? "white" : "black"} />
+              <Icon size={25} color={i === 2 ? "white" : "black"} />
             </View>
           </Pressable>
         );

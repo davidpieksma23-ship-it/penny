@@ -211,7 +211,7 @@ export function Personal() {
             borderWidth: 1.5,
             borderRadius: 12,
             fontFamily: "Title",
-            fontSize: 23,
+            fontSize: 19,
             padding: 13,
           }}
           value={form.name}
@@ -488,7 +488,7 @@ export function Opening() {
                 style={{
                   width: "42%",
                   fontFamily: "Title",
-                  fontSize: 21,
+                  fontSize: 18,
                   textAlign: "right",
                   paddingVertical: 16,
                 }}

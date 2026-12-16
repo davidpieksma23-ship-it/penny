@@ -1,3 +1,5 @@
+import { Hero, Panel, teal, black, Spending, BillTotal } from "./Scenes";
+import { later } from "./projections";
 import { Surface, Caption } from "./Surface";
 import { Dashboard } from "./Finance";
 import { Capture } from "./Capture";
@@ -214,137 +216,194 @@ function Remaining({ amount }) {
 }
 export function Home() {
   const { L, go, money, db, today, m, now, month, save, hour } = useApp();
-  const [open, expand] = useState(false);
   const hide = db.hidden;
-  const current = m === now;
-  const records = current ? L : ledger(db, now, today);
-  const navigate = (name) => {
+  const records = m === now ? L : ledger(db, now, today);
+  function navigate(name) {
     month(now);
     go(name);
-  };
+  }
   return (
-    <Shell top tab={0}>
-      <Dashboard
-        navigate={navigate}
-        hide={hide}
-        toggle={() => save({ hidden: !hide })}
-        open={open}
-        expand={expand}
-      />
-      {!hide && (
-        <View>
-          <Section title="Recent activity" press={() => navigate("Activity")} />
-          <TxList recent rows={records.rows.slice(0, 4)} />
+    <Shell flush tab={0} background={teal}>
+      <Hero />
+      <Panel style={{ borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }}>
+        <View style={s.split}>
+          {["Budget", "Accounts", "Spending"].map((title, i) => (
+            <Btn
+              key={title}
+              label={title}
+              outer={s.fill}
+              style={[
+                s.center,
+                {
+                  paddingVertical: 15,
+                  backgroundColor: ["#ffb4c3", "#ffe39b", "#ddd1ff"][i],
+                  borderRadius: 20,
+                },
+              ]}
+              onPress={() => navigate(["Budget", "Wallets", "Activity"][i])}
+            >
+              <T b c={black}>
+                {title}
+              </T>
+            </Btn>
+          ))}
         </View>
-      )}
-      <Row
-        title="Penny’s world"
-        icon={Sun}
-        sub="Companion, check-ins and more"
-        press={() => navigate("Studio")}
-      />
-      <Row
-        title="Daily briefing"
-        icon={CalendarDays}
-        press={() => navigate("Briefing")}
-      />
-      {!hide && (
+        <Row title="Payday" icon={Wallet} press={() => navigate("Payday")} />
         <Row
-          title={monthName(now) + " spending"}
-          sub={money(records.spent) + " spent of " + money(records.budget)}
-          press={() => navigate("Budget")}
-        >
-          <Bar value={records.budget ? records.spent / records.budget : 0} />
-        </Row>
-      )}
+          title="Forecast & simulations"
+          icon={ChartNoAxesColumn}
+          press={() => navigate("Projection")}
+        />
+        <Row
+          title="Bill calendar"
+          icon={CalendarDays}
+          press={() => navigate("Bills")}
+        />
+        {!hide && (
+          <View>
+            <Section
+              title="Recent activity"
+              press={() => navigate("Activity")}
+            />
+            <TxList recent rows={records.rows.slice(0, 4)} />
+          </View>
+        )}
+        <Row
+          title="Penny’s world"
+          icon={Sun}
+          sub="Companion, check-ins and more"
+          press={() => navigate("Studio")}
+        />
+        <Row
+          title="Daily briefing"
+          icon={CalendarDays}
+          press={() => navigate("Briefing")}
+        />
+        {!hide && (
+          <Row
+            title={monthName(now) + " spending"}
+            sub={money(records.spent) + " spent of " + money(records.budget)}
+            press={() => navigate("Budget")}
+          >
+            <Bar value={records.budget ? records.spent / records.budget : 0} />
+          </Row>
+        )}
+      </Panel>
     </Shell>
   );
 }
-function Categories() {
-  const { db, L, go, money } = useApp();
-  return (
-    <View style={{ gap: 8 }}>
-      {L.used.map((n, i) => {
-        const limit = L.limits[i],
-          left = round(limit - n),
-          Icon = catIcon(i, db.names.length);
-        return (
-          <Btn
-            key={i}
-            label={db.names[i]}
-            onPress={() => go("Category", { i })}
-            style={[s.tile, { paddingHorizontal: 12, gap: 9 }]}
-          >
-            <View style={s.box}>
-              <Icon color={ink} size={25} />
-            </View>
-            <View style={[s.fill, { gap: 5 }]}>
-              <View style={s.split}>
-                <T b size={17} style={{ flexShrink: 1 }}>
-                  {db.names[i]}
-                </T>
-                <T size={14}>
-                  {money(n)} / {money(limit)}
-                </T>
-              </View>
-              <Bar value={n / limit} />
-              <T size={13} c={left < 0 ? red : gray}>
-                {left === 0
-                  ? "Fully used"
-                  : money(Math.abs(left)) +
-                    (left > 0 ? " left" : " over budget")}
-              </T>
-            </View>
-            <ChevronRight size={17} color={ink} />
-          </Btn>
-        );
-      })}
-    </View>
-  );
-}
 export function Budget() {
-  const { go, L, money, db } = useApp();
+  const { db, go, L, today, money, save, m, now } = useApp();
+  const [mode, set] = useState(1);
+  const end = m === now ? today : stamp(m, 31),
+    start = later(end, -6);
   return (
-    <Shell top tab={1}>
-      <Month suffix=" Budget" />
-      <Row
-        title="Envelopes and calendar"
-        icon={CalendarDays}
-        press={() => go("Envelopes")}
-      />
-      <Surface style={s.split}>
-        <View style={s.fill}>
-          <Caption color="#CCE6D8">BUDGET LEFT</Caption>
-          <H size={30} c="#FFF9EE">
-            {money(L.remaining)}
-          </H>
-          <T c="#D7E8D7">of {money(L.budget)}</T>
-        </View>
-        {db.showPenny !== false && (
-          <Penny
-            personality={db.personality}
-            size={94}
-            mood={L.remaining < 0 ? "concerned" : "calm"}
-            still={db.still}
-          />
-        )}
-      </Surface>
-      <Categories />
-      <Action
-        icon={ArrowLeftRight}
-        title="Move budget"
-        press={() => go("Move")}
-      />
-      <Row
-        icon={CalendarDays}
-        title="Recurring bills"
-        press={() => go("Bills")}
-      />
-      <Row
-        icon={Pencil}
-        title="Edit monthly plan"
-        press={() => go("Income", { edit: true })}
-      />
+    <Shell flush background={teal} tab={1}>
+      <View style={{ padding: 20, gap: 18 }}>
+        <H c="white" size={41}>
+          Budget
+        </H>
+        <Chips items={["Weekly", "Monthly"]} index={mode} change={set} />
+        <T c="white">
+          {mode
+            ? monthName(m, true)
+            : short(start) + " – " + short(end) + " · prorated limits"}
+        </T>
+        {L.used.map((n, i) => {
+          const v = mode
+            ? n
+            : sum(
+                db.rows
+                  .filter(
+                    (t) =>
+                      t.cat === i && !t.to && t.day >= start && t.day <= end,
+                  )
+                  .map((t) => (t.refund ? -t.amount : t.amount)),
+              );
+          const cap = mode
+            ? L.limits[i]
+            : round(
+                sum(
+                  Array.from({ length: 7 }, (_, j) => {
+                    const k = later(start, j).slice(0, 7);
+                    return (db.plans[k] || db.base)[i] / days(k);
+                  }),
+                ),
+              );
+          const Icon = catIcon(i, db.names.length),
+            pct = cap > 0 ? Math.round((100 * v) / cap) : v > 0 ? null : 0;
+          return (
+            <Btn
+              key={i}
+              label={db.names[i]}
+              onPress={() => go("Category", { i })}
+            >
+              <Panel
+                color={
+                  ["#ff839d", "#fffbed", "#ffcc55", "#d6c5ff", "#a3ebd4"][i % 5]
+                }
+                style={{ paddingVertical: 13, gap: 9 }}
+              >
+                <View style={s.row}>
+                  <Icon size={26} color={black} />
+                  <T b c={black} size={20} style={s.fill}>
+                    {db.names[i]}
+                  </T>
+                  <T
+                    b
+                    c={black}
+                    style={{
+                      padding: 7,
+                      backgroundColor: "#ffffffab",
+                      borderRadius: 22,
+                    }}
+                  >
+                    {pct === null ? "Unfunded" : pct + "%"}
+                  </T>
+                </View>
+                <View
+                  style={{
+                    height: 11,
+                    borderRadius: 9,
+                    backgroundColor: "#00000019",
+                  }}
+                >
+                  <View
+                    style={{
+                      height: 11,
+                      width: Math.min(100, Math.max(0, pct ?? 100)) + "%",
+                      borderRadius: 10,
+                      backgroundColor: ["white", teal, "#aa600a"][i % 3],
+                    }}
+                  />
+                </View>
+                <T c={black} size={14}>
+                  {money(v)} of {money(cap)}
+                </T>
+              </Panel>
+            </Btn>
+          );
+        })}
+        <Action
+          title={db.rollFrom ? "Rollover on" : "Enable rollover"}
+          light
+          press={() => save({ rollFrom: db.rollFrom ? null : now })}
+        />
+      </View>
+      <Panel>
+        <Action
+          title="Move money"
+          icon={ArrowLeftRight}
+          press={() => go("Move")}
+        />
+        <Row title="Recovery plan" press={() => go("Recovery")} />
+        <Row title="Envelopes and calendar" press={() => go("Envelopes")} />
+        <Row title="Recurring bills" press={() => go("Bills")} />
+        <Row
+          title="Edit monthly plan"
+          press={() => go("Income", { edit: true })}
+        />
+      </Panel>
     </Shell>
   );
 }
@@ -521,11 +580,11 @@ export function Activity() {
         .includes(q.toLowerCase()),
   );
   return (
-    <Shell top tab={0}>
+    <Shell title="Spending" tab={0}>
       <View style={s.split}>
-        <H>Activity</H>
         <Link title="Import CSV" press={() => go("ImportCSV")} />
       </View>
+      <Spending />
       <Month />
       <View style={s.tile}>
         <Search color={gray} />
@@ -669,15 +728,6 @@ export function Entry() {
       setup
       footer={<Action title={"Save " + what} press={submit} />}
     >
-      {db.showPenny !== false && (
-        <Penny
-          personality={db.personality}
-          look={db.look}
-          size={92}
-          mood={amount ? "curious" : "idle"}
-          still={db.still}
-        />
-      )}
       {!item?.bill && (
         <Chips
           dark
@@ -709,6 +759,40 @@ export function Entry() {
           maxLength={12}
         />
       </View>
+      {!item && (
+        <View style={{ gap: 4 }}>
+          {["123", "456", "789", ".0⌫"].map((line) => (
+            <View key={line} style={s.row}>
+              {[...line].map((k) => (
+                <Btn
+                  key={k}
+                  label={k === "⌫" ? "Backspace" : k}
+                  outer={s.fill}
+                  style={[
+                    s.center,
+                    {
+                      height: 44,
+                      borderRadius: 18,
+                      backgroundColor: "#997FC61A",
+                    },
+                  ]}
+                  onPress={() =>
+                    set((v) => {
+                      if (k === "⌫") return v.slice(0, -1);
+                      const next = !v && k === "." ? "0." : v + k;
+                      return next.length <= 12 && /^\d+(\.\d{0,2})?$/.test(next)
+                        ? next
+                        : v;
+                    })
+                  }
+                >
+                  <H size={22}>{k}</H>
+                </Btn>
+              ))}
+            </View>
+          ))}
+        </View>
+      )}
       <View style={{ gap: 7 }}>
         {transfer ? (
           <Field
@@ -923,10 +1007,8 @@ export function Bills() {
     close();
   }
   return (
-    <Shell top tab={1}>
-      <View style={s.split}>
-        <H style={s.fill}>Recurring bills</H>
-      </View>
+    <Shell title="Bill calendar" tab={1}>
+      <BillTotal />
       <View style={s.panel}>
         <View style={s.split}>
           <Circle

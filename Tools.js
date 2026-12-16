@@ -1,3 +1,9 @@
+import { Dictate } from "./Speak";
+import * as Speech from "expo-speech";
+import { Send, ChevronLeft, Volume2 } from "lucide-react-native";
+import { TextInput } from "react-native";
+import { white, ink } from "./ui";
+import { Panel, Art, Big } from "./Scenes";
 import { Surface, Caption } from "./Surface";
 import { permit } from "./reminder";
 import React, { useState, useEffect } from "react";
@@ -21,6 +27,7 @@ import {
   Shell,
   s,
   Btn,
+  Chips,
   Action,
   Row,
   Field,
@@ -182,6 +189,8 @@ export function Wallets() {
   const { db, save, go, money } = useApp(),
     accounts = totals(db);
   const [editor, edit] = useState(null),
+    [pending, changePending] = useState(String(major(db.pendingMinor || 0))),
+    [buffer, changeBuffer] = useState(String(major(db.bufferMinor || 0))),
     [reserve, protect] = useState(String(major(db.protectedMinor || 0))),
     [error, warn] = useState("");
   function commit() {
@@ -264,32 +273,12 @@ export function Wallets() {
     );
   return (
     <Shell setup title="Accounts">
-      <Surface>
-        <View style={s.split}>
-          <Caption color="#F8EFDC">NET WORTH</Caption>
-          <View style={s.row}>
-            {["#F3BC51", "#FEF5CC99"].map((backgroundColor) => (
-              <View
-                key={backgroundColor}
-                style={{
-                  backgroundColor,
-                  width: 28,
-                  height: 28,
-                  borderRadius: 14,
-                  marginLeft: -19,
-                }}
-              />
-            ))}
-          </View>
-        </View>
-        <H size={36} c="#FFF9EE">
-          {money(major(accounts.net), true)}
-        </H>
-        <View style={s.split}>
-          <T c="#D7E8D7">{accounts.values.length} accounts</T>
-          <Caption color="#F8EFDC">{db.currency}</Caption>
-        </View>
-      </Surface>
+      <Panel color="#7663ed">
+        <T b c="white" size={20}>
+          Available cash
+        </T>
+        <Big color="white">{money(major(accounts.spendable))}</Big>
+      </Panel>
       {accounts.values.map((w) => (
         <Row
           key={w.id}
@@ -309,6 +298,12 @@ export function Wallets() {
           edit({ name: "", value: "", kind: "Bank", spendable: true })
         }
       />
+      <Action
+        title="Transfer"
+        light
+        press={() => go("Entry", { transfer: true })}
+      />
+      <Row title="Net worth" press={() => go("Worth")} />
       <Section title="Protected savings" />
       <T c={gray}>
         Enter only money held back inside spendable accounts. Leave out excluded
@@ -321,14 +316,38 @@ export function Wallets() {
         value={reserve}
         set={protect}
       />
+      <Section title="Pending payments & buffer" />
+      <T>
+        Only include payments missing from both your balance and bills. Clear
+        them when they post. The safety buffer is extra cash you prefer to leave
+        untouched.
+      </T>
+      <Field
+        label="Pending payments"
+        icon={CalendarDays}
+        number
+        value={pending}
+        set={changePending}
+      />
+      <Field
+        label="Safety buffer"
+        icon={Coins}
+        number
+        value={buffer}
+        set={changeBuffer}
+      />
       <Notice text={error} />
       <Action
-        title="Update savings"
+        title="Update reserves"
         light
         press={() => {
-          if (!valid(reserve, true))
+          if (![reserve, pending, buffer].every((v) => valid(v, true)))
             return warn("Use zero or a positive amount.");
-          save({ protectedMinor: cents(+reserve) });
+          save({
+            protectedMinor: cents(+reserve),
+            pendingMinor: cents(+pending),
+            bufferMinor: cents(+buffer),
+          });
           warn("Saved on this device.");
         }}
       />
@@ -417,7 +436,7 @@ export function Forecast() {
   );
 }
 export function Companion() {
-  const { db, today, go, money, demo, save } = useApp(),
+  const { db, today, go, money, demo, save, nav } = useApp(),
     f = forecast(db, today),
     tip = guidance(db, today, f);
   const [query, type] = useState(""),
@@ -425,8 +444,25 @@ export function Companion() {
     [busy, wait] = useState(false),
     [consent, allow] = useState(false);
   const l = ledger(db, today.slice(0, 7), today);
+  const [last, asked] = useState(""),
+    [notice, notify] = useState(""),
+    [spoken, read] = useState(false);
+  useEffect(
+    () => () => {
+      Speech.stop().catch(() => {});
+    },
+    [],
+  );
   function set(text) {
+    asked(query);
     setAnswer(text);
+    type("");
+    notify("");
+    if (spoken)
+      Speech.speak(text, {
+        language: db.locale || "en-US",
+        onError: () => notify("Spoken replies unavailable."),
+      });
     if (db.memory)
       save({
         conversations: [
@@ -436,8 +472,10 @@ export function Companion() {
       });
   }
   async function send() {
-    if (!query.trim() || !f) return;
-    const amount = query.match(/\d+(?:\.\d{1,2})?/);
+    if (busy || !query.trim() || !f) return;
+    const amount = /spend|buy|afford|purchase|cost|price/i.test(query)
+      ? query.replace(/,(?=\d{3}\b)/g, "").match(/\d{1,9}(?:\.\d{1,2})?/)
+      : null;
     const local = amount ? forecast(db, today, +amount[0]) : f;
     const summary = {
       available: local.free,
@@ -452,11 +490,26 @@ export function Companion() {
       focus: db.focus || "",
       personality: db.personality || "Warm",
     };
-    const fallback = amount
-      ? `After ${money(+amount[0])}, you’d have ${money(local.free)} left, or ${money(local.perDay)} per day.`
-      : /sav/i.test(query)
-        ? `Your savings plan has ${money(l.available)} unassigned. Check your available cash before moving it.`
-        : tip.text;
+    const fallback =
+      amount && local.free < 0
+        ? "That would leave a " +
+          money(-local.free) +
+          " shortfall. Try a smaller amount or wait until payday."
+        : amount
+          ? `After ${money(+amount[0])}, you’d have ${money(local.free)} left, or ${money(local.perDay)} per day.`
+          : /bill/i.test(query)
+            ? money(f.due) +
+              " in unpaid bills before " +
+              short(f.next.day) +
+              "."
+            : /pace|today|day/i.test(query)
+              ? money(Math.max(0, f.free)) +
+                " left after bills, or " +
+                money(f.perDay) +
+                " per day."
+              : /sav/i.test(query)
+                ? `Your savings plan has ${money(l.available)} unassigned. Check your available cash before moving it.`
+                : tip.text;
     if (!consent || demo) {
       set(fallback);
       return;
@@ -479,114 +532,200 @@ export function Companion() {
     }
   }
   return (
-    <Shell setup title={"Talk to " + (db.buddy || "Penny")}>
-      <Penny
-        look={db.look}
-        mood={busy ? "thinking" : query ? "curious" : tip.mood}
-        size={156}
-        still={db.still}
-      />
-      <H size={24}>
-        {db.personality === "Direct"
-          ? "Today’s numbers"
-          : db.personality === "Playful"
-            ? "Let’s crunch some numbers"
-            : "Here with you, " + (db.nickname || db.name.split(" ")[0])}
-      </H>
-      <T size={18}>{voice(db, tip.text)}</T>
-      <Action
-        title={
-          {
-            Bills: "Review bills",
-            Move: "Adjust limits",
-            Activity: "See activity",
-            Goals: "See goals",
-            Income: "Set pay schedule",
-            Forecast: "Explore forecast",
-          }[tip.action]
-        }
-        press={() =>
-          go(tip.action, tip.action === "Income" ? { edit: true } : undefined)
-        }
-      />
-      {f && (
-        <>
-          <Section title="Ask Penny" />
-          <Chips
-            items={["Savings", "Pace", "Purchase"]}
-            index={-1}
-            change={(i) =>
-              type(
-                [
-                  "How can I save more?",
-                  "How is my spending pace?",
-                  "Can I spend 100 today?",
-                ][i],
-              )
-            }
-          />
-          <Field
-            label="Question"
-            icon={MessageCircle}
-            value={query}
-            set={type}
-            placeholder="Can I spend 100 today?"
-            maxLength={360}
-          />
-          <T size={14} c={gray}>
-            Offline, a number tests a purchase. Ask about savings or your
-            spending pace.
+    <Shell flush background="#ffab63" setup>
+      <View style={{ paddingVertical: 20, alignItems: "center" }}>
+        <View style={{ position: "absolute", left: 16, top: 18, zIndex: 1 }}>
+          <Btn
+            label="Back"
+            style={[
+              s.center,
+              {
+                backgroundColor: "#ffffff65",
+                width: 45,
+                height: 45,
+                borderRadius: 25,
+              },
+            ]}
+            onPress={() => nav.goBack()}
+          >
+            <ChevronLeft color="#18161a" />
+          </Btn>
+        </View>
+        <Penny
+          look={db.look}
+          size={129}
+          still={db.still}
+          mood={busy ? "thinking" : query ? "curious" : "happy"}
+          onPress={() => {
+            Speech.stop()
+              .then(() => Speech.speak(answer || tip.text))
+              .catch(() => notify("Speech unavailable."));
+          }}
+        />
+        <H size={37} c="#171519">
+          Ask {db.buddy || "Penny"}
+        </H>
+      </View>
+      <Panel
+        style={{
+          flex: 1,
+          borderBottomLeftRadius: 0,
+          borderBottomRightRadius: 0,
+          borderTopLeftRadius: 42,
+          borderTopRightRadius: 42,
+          paddingTop: 25,
+        }}
+      >
+        {!!last && (
+          <View
+            style={{
+              backgroundColor: "#292934",
+              padding: 18,
+              alignSelf: "flex-end",
+              maxWidth: "90%",
+              borderRadius: 26,
+              borderBottomRightRadius: 5,
+            }}
+          >
+            <T c="white" size={18}>
+              {last}
+            </T>
+          </View>
+        )}
+        <View
+          style={{
+            backgroundColor: "#e4d5ff",
+            padding: 18,
+            borderRadius: 26,
+            borderBottomLeftRadius: 5,
+            maxWidth: "94%",
+          }}
+        >
+          <T c="#171519" size={19} accessibilityLiveRegion="polite">
+            {busy ? "Thinking…" : answer || voice(db, tip.text)}
           </T>
-          {!demo && (
-            <>
-              <Toggle
-                title="Use online guidance for this visit"
-                value={consent}
-                set={allow}
-              />
-              <T c={gray} size={14}>
-                If enabled, your question, country, priority, tone and budget
-                totals go to your server and its AI provider. Leave private
-                details out of your question. No transaction records or notes
-                are sent.
-              </T>
-            </>
-          )}
+        </View>
+        {!f ? (
           <Action
-            title={busy ? "Thinking…" : consent ? "Ask online" : "Ask offline"}
-            disabled={busy || !query.trim()}
-            press={send}
+            title="Confirm pay and balance"
+            press={() => go("Income", { edit: true })}
           />
-          {!!answer && (
-            <View style={s.panel}>
-              <T accessibilityLiveRegion="polite">{answer}</T>
+        ) : (
+          <>
+            <View style={s.split}>
+              <Link title="See forecast ›" press={() => go("Projection")} />
+              <Link title="What if?" press={() => go("Simulation")} />
             </View>
-          )}
-          <Toggle
-            title="Remember last 20 exchanges"
-            value={db.memory}
-            set={(memory) => save({ memory })}
-          />
-          <T size={13} c={gray}>
-            Saved exchanges are included in budget backups.
-          </T>
-          {(db.conversations || []).map((c, i) => (
-            <View key={i} style={s.panel}>
-              <T b>
-                {short(c.date)} · {c.question}
-              </T>
-              <T>{c.answer}</T>
-            </View>
-          ))}
-          {!!db.conversations?.length && (
-            <Link
-              title="Clear conversations"
-              press={() => save({ conversations: [] })}
+            {!last && (
+              <Chips
+                items={["Savings", "Pace", "Purchase"]}
+                index={-1}
+                change={(i) =>
+                  type(
+                    [
+                      "How can I save more?",
+                      "How is my spending pace?",
+                      "Can I spend 100 today?",
+                    ][i],
+                  )
+                }
+              />
+            )}
+            <View style={{ flexGrow: 1 }} />
+            <Toggle
+              title="Remember this"
+              value={!!db.memory}
+              set={(memory) => save({ memory })}
             />
-          )}
-          <Link title="Try a purchase" press={() => go("Forecast")} />
-        </>
-      )}
+            {db.memory && (
+              <T size={13} c={gray}>
+                Keep the last 20 exchanges in your budget and backups.
+              </T>
+            )}
+            <Toggle
+              title="Speak replies"
+              value={spoken}
+              set={(v) => {
+                read(v);
+                if (!v) Speech.stop().catch(() => {});
+              }}
+            />
+            {!demo && (
+              <>
+                <Toggle title="Online guidance" value={consent} set={allow} />
+                {consent && (
+                  <T c={gray} size={14}>
+                    Your question, country, tone, goal and totals go to your
+                    server and AI provider. Leave personal details out.
+                  </T>
+                )}
+              </>
+            )}
+            {!!notice && <T>{notice}</T>}
+            <View
+              style={[
+                s.row,
+                {
+                  gap: 6,
+                  borderWidth: 1,
+                  borderColor: "#ab9e8a",
+                  padding: 8,
+                  borderRadius: 34,
+                },
+              ]}
+            >
+              <Dictate type={type} busy={busy} notify={notify} />
+              <TextInput
+                accessibilityLabel="Question"
+                editable={!busy}
+                value={query}
+                onChangeText={type}
+                maxLength={360}
+                onSubmitEditing={send}
+                placeholder="Ask anything"
+                placeholderTextColor={gray}
+                style={{
+                  flex: 1,
+                  fontFamily: "Body",
+                  color: ink,
+                  fontSize: 17,
+                  minHeight: 44,
+                }}
+              />
+              <Btn
+                label={consent ? "Ask online" : "Ask offline"}
+                disabled={busy || !query.trim()}
+                onPress={send}
+                style={[
+                  s.center,
+                  {
+                    width: 48,
+                    height: 48,
+                    borderRadius: 26,
+                    backgroundColor: "#222229",
+                  },
+                ]}
+              >
+                <Send color="white" size={22} />
+              </Btn>
+            </View>
+            {!!db.conversations?.length && (
+              <>
+                <Link
+                  title="Clear saved conversations"
+                  press={() => save({ conversations: [] })}
+                />
+                {db.conversations.map((v, i) => (
+                  <Panel key={i}>
+                    <T b>{v.question}</T>
+                    <T>{v.answer}</T>
+                  </Panel>
+                ))}
+              </>
+            )}
+          </>
+        )}
+      </Panel>
     </Shell>
   );
 }
@@ -631,7 +770,13 @@ export function ImportCSV() {
     csv &&
     preview(csv.data, cols, db, method, db.names.indexOf(category), today);
   return (
-    <Shell setup title="Import CSV">
+    <Shell title="Import">
+      <Panel color="#d8ccff">
+        <Art index={3} />
+        <H c="#17151b" style={{ textAlign: "center" }}>
+          Bank statement
+        </H>
+      </Panel>
       <T>
         Use YYYY-MM-DD dates, negative expenses and positive income. Imported
         rows change your account balance. Reconcile afterward if they’re already

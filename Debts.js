@@ -1,3 +1,5 @@
+import { Graph } from "./Scenes";
+import { Chips } from "./ui";
 import React, { useState } from "react";
 import { View } from "react-native";
 import { Wallet, Coins, Percent, CalendarDays } from "lucide-react-native";
@@ -27,6 +29,23 @@ export function Debts() {
   const [draft, edit] = useState(),
     [extra, set] = useState("0"),
     [error, warn] = useState("");
+  const [plan, selectPlan] = useState(0),
+    [point, pick] = useState(0);
+  const methods = ["Avalanche", "Snowball"];
+  const estimate =
+    loans.length && valid(extra, true)
+      ? payoff(loans, cents(+extra), methods[plan])
+      : null;
+  const step = estimate ? Math.ceil(estimate.months / 6) : 1;
+  const curve = estimate
+    ? [
+        loans.reduce((sum, d) => sum + d.balance, 0),
+        ...estimate.schedule
+          .filter((r) => r.month % step === 0 || r.month === estimate.months)
+          .map((r) => r.remaining),
+      ]
+    : [];
+  const index = Math.min(point, curve.length - 1);
   const field = (k) => ({
     value: draft[k],
     set: (value) => edit({ ...draft, [k]: value }),
@@ -93,7 +112,30 @@ export function Debts() {
       </Shell>
     );
   return (
-    <Shell title="Debt planner" setup>
+    <Shell title="Debt planner">
+      {loans.length > 0 && (
+        <Chips
+          items={methods}
+          index={plan}
+          change={(i) => {
+            selectPlan(i);
+            pick(0);
+          }}
+        />
+      )}
+      {estimate && (
+        <View style={s.panel}>
+          <T>
+            {monthName(
+              shift(now, Math.min(index * step, estimate.months)),
+              true,
+            )}{" "}
+            · Estimated debt
+          </T>
+          <H>{money(major(curve[index]))}</H>
+          <Graph values={curve} projected selected={index} onPick={pick} />
+        </View>
+      )}
       <T c={gray}>
         Compare monthly payoff plans. These estimates are independent of
         accounts and payments. Add real commitments under Bills.

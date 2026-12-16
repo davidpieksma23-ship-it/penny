@@ -1,3 +1,4 @@
+import { GoalTile, Analytics, black } from "./Scenes";
 import { Surface } from "./Surface";
 import { Breakdown } from "./Finance";
 import { thresholds } from "./routines";
@@ -135,41 +136,46 @@ function Ring({ ratio }) {
 export function Goals() {
   const { db, go, money } = useApp();
   return (
-    <Shell top tab={3}>
-      <View>
-        <H>Savings goals</H>
-        <View style={{ height: 16 }} />
-        {!db.goals.length && db.showPenny !== false && (
-          <Penny size={180} mood="encouraging" still={db.still} />
+    <Shell flush tab={3}>
+      <View style={{ padding: 20, gap: 16 }}>
+        <H size={37}>Savings goals</H>
+        {db.goals[0] ? (
+          <GoalTile g={db.goals[0]} />
+        ) : (
+          <Penny still={db.still} />
         )}
-        {!!db.goals.length && (
-          <Summary
-            title="Total saved"
-            amount={sum(db.goals.map(saved))}
-            target={sum(db.goals.map((g) => g.target))}
-          />
+        {db.goals.slice(1).map((g, i) => (
+          <Btn
+            key={g.id}
+            label={g.name}
+            style={[
+              s.row,
+              {
+                padding: 20,
+                backgroundColor: i % 2 ? "#e3d5ff" : "#ffe0bf",
+                borderRadius: 24,
+              },
+            ]}
+            onPress={() => go("Goal", { id: g.id })}
+          >
+            <T c={black} b size={20} style={s.fill}>
+              {g.name}
+            </T>
+            <T b c={black} size={20}>
+              {money(saved(g))}
+            </T>
+          </Btn>
+        ))}
+        {!db.goals.length && (
+          <T>Set a target and decide how much to save each month.</T>
         )}
+        <Row title="Debt planner" icon={Wallet} press={() => go("Debts")} />
+        <Action
+          title="New goal"
+          icon={PlusCircle}
+          press={() => go("GoalForm")}
+        />
       </View>
-      {db.goals.map((g) => (
-        <Row
-          key={g.id}
-          icon={goalIcon(g)}
-          box
-          title={g.name}
-          sub={money(saved(g)) + " of " + money(g.target)}
-          value={Math.round((saved(g) / g.target) * 100) + "%"}
-          press={() => go("Goal", { id: g.id })}
-        >
-          <View style={{ marginTop: 8 }}>
-            <Bar value={saved(g) / g.target} />
-          </View>
-        </Row>
-      ))}
-      {!db.goals.length && (
-        <T>Set a target and decide how much to save each month.</T>
-      )}
-      <Row title="Debt planner" icon={Wallet} press={() => go("Debts")} />
-      <Action title="New goal" icon={PlusCircle} press={() => go("GoalForm")} />
     </Shell>
   );
 }
@@ -392,56 +398,62 @@ export function Deposit() {
 export function Insights() {
   const { L, db, go, money } = useApp();
   return (
-    <Shell top tab={4}>
-      <View>
-        <Jump title="Insights">
-          <Month />
-        </Jump>
+    <Shell flush tab={4}>
+      <View style={{ padding: 20, gap: 14 }}>
+        <Analytics />
+        <Action title="Monthly review" light press={() => go("Review")} />
+        <Row title="Budget" press={() => go("Budget")} />
+        <Row title="Spending" press={() => go("Activity")} />
+        <Row title="Net worth" press={() => go("Worth")} />
+        <Row title="Stress test" press={() => go("Stress")} />
+        <Row title="Purchase simulator" press={() => go("Simulation")} />
+        <Row
+          title="Spending changes"
+          sub="Compare periods and review recurring costs"
+          icon={ChartNoAxesColumn}
+          press={() => go("Trends")}
+        />
+        <Row
+          title="Penny Wrapped"
+          icon={CalendarDays}
+          press={() => go("Wrapped")}
+        />
+        <Row
+          title="Income received"
+          sub={"Expected pay · " + money(L.expected)}
+          value={money(L.income)}
+          icon={Banknote}
+        />
+        <Row
+          title="Payday forecast"
+          icon={CalendarDays}
+          press={() => go("Forecast")}
+        />
+        <View>
+          <Section title="Top categories" press={() => go("Budget")} />
+          {L.used
+            .map((v, i) => ({ v, i }))
+            .filter((x) => x.v > 0)
+            .sort((a, b) => b.v - a.v)
+            .slice(0, 3)
+            .map(({ v, i }) => (
+              <Row
+                key={i}
+                title={db.names[i]}
+                value={money(v)}
+                icon={catIcon(i, db.names.length)}
+                box
+                press={() => go("Category", { i })}
+              />
+            ))}
+          {!L.spent && <T>No spending recorded.</T>}
+        </View>
+        <Action
+          icon={FileText}
+          title="View report"
+          press={() => go("Report")}
+        />
       </View>
-      <Breakdown />
-      <Chart rows={L.spentRows} />
-      <Row
-        title="Spending changes"
-        sub="Compare periods and review recurring costs"
-        icon={ChartNoAxesColumn}
-        press={() => go("Trends")}
-      />
-      <Row
-        title="Penny Wrapped"
-        icon={CalendarDays}
-        press={() => go("Wrapped")}
-      />
-      <Row
-        title="Income received"
-        sub={"Expected pay · " + money(L.expected)}
-        value={money(L.income)}
-        icon={Banknote}
-      />
-      <Row
-        title="Payday forecast"
-        icon={CalendarDays}
-        press={() => go("Forecast")}
-      />
-      <View>
-        <Section title="Top categories" press={() => go("Budget")} />
-        {L.used
-          .map((v, i) => ({ v, i }))
-          .filter((x) => x.v > 0)
-          .sort((a, b) => b.v - a.v)
-          .slice(0, 3)
-          .map(({ v, i }) => (
-            <Row
-              key={i}
-              title={db.names[i]}
-              value={money(v)}
-              icon={catIcon(i, db.names.length)}
-              box
-              press={() => go("Category", { i })}
-            />
-          ))}
-        {!L.spent && <T>No spending recorded.</T>}
-      </View>
-      <Action icon={FileText} title="View report" press={() => go("Report")} />
     </Shell>
   );
 }
@@ -734,7 +746,9 @@ export function Settings() {
     close();
   }
   return (
-    <Shell brand>
+    <Shell title="Profile" tab={5}>
+      <Row title="Smart rules" press={() => go("Rules")} />
+      <Row title="Privacy & sync" press={() => go("Security")} />
       <H>Settings</H>
       <Row title="Penny’s world" icon={Target} press={() => go("Studio")} />
       <Row

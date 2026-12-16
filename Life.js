@@ -62,6 +62,7 @@ export function Studio() {
     <Shell setup title="Penny’s world">
       <Habitat db={db} dark={dark} hour={hour}>
         <Penny
+          onPress={() => go("Companion")}
           personality={db.personality}
           size={154}
           mood={

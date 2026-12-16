@@ -2,7 +2,7 @@
   "expo": {
     "name": "Penny",
     "slug": "paytin",
-    "version": "2.7.1",
+    "version": "3.0.0",
     "userInterfaceStyle": "automatic",
     "plugins": [
       "expo-font",
@@ -58,12 +58,12 @@
     },
     "android": {
       "package": "com.paytin.budget",
-      "versionCode": 14,
+      "versionCode": 15,
       "allowBackup": false
     },
     "ios": {
       "bundleIdentifier": "com.paytin.budget",
-      "buildNumber": "14"
+      "buildNumber": "15"
     },
     "icon": "./assets/penny.png"
   }

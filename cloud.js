@@ -14,6 +14,42 @@ export function isBudget(db) {
   const entity = (v) => v && text(v.id) && text(v.name);
   return !!(
     db &&
+    [db.pendingMinor, db.bufferMinor].every(
+      (n) => n == null || (Number.isSafeInteger(n) && n >= 0),
+    ) &&
+    (db.suggestPercent == null ||
+      (amount(db.suggestPercent) && db.suggestPercent <= 100)) &&
+    (db.assets == null ||
+      list(
+        db.assets,
+        (a) => entity(a) && Number.isSafeInteger(a.value) && a.value >= 0,
+      )) &&
+    (db.snapshots == null ||
+      list(
+        db.snapshots,
+        (a) => a && date(a.date) && Number.isSafeInteger(a.value),
+      )) &&
+    (db.scenarios == null ||
+      list(
+        db.scenarios,
+        (a) =>
+          entity(a) &&
+          date(a.date) &&
+          [a.amount, a.before, a.after].every(Number.isSafeInteger) &&
+          a.amount > 0 &&
+          a.before - a.amount === a.after,
+      )) &&
+    (db.allocations == null ||
+      (typeof db.allocations === "object" &&
+        !Array.isArray(db.allocations) &&
+        Object.values(db.allocations).every(
+          (a) =>
+            a &&
+            [a.total, a.bills, a.savings].every(
+              (n) => Number.isSafeInteger(n) && n >= 0,
+            ) &&
+            a.bills + a.savings <= a.total,
+        ))) &&
     (!db.rollFrom || (month(db.rollFrom) && db.rollFrom >= "2000-01")) &&
     (!db.reflections ||
       list(db.reflections, (r) => r && date(r.date) && text(r.note))) &&

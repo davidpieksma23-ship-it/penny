@@ -33,6 +33,7 @@ import Animated, {
   useReducedMotion,
 } from "react-native-reanimated";
 import {
+  UserRound,
   Leaf,
   ChevronRight,
   ArrowLeft,
@@ -80,15 +81,15 @@ export function theme(dark) {
         "#12372d",
       ]
     : [
-        "#10392e",
-        "#f5efe3",
+        "#161419",
+        "#fffbed",
         "#f1bb50",
-        "#fffbf3",
+        "#fffcf4",
         "#59675c",
         "#e6decf",
         "#a2372b",
         "#196145",
-        "#e5eddd",
+        "#ede3ff",
         "#e5ead6",
       ];
   s = StyleSheet.create({
@@ -236,17 +237,17 @@ export function Action({
       onPress={press}
       style={[
         s.pill,
-        { backgroundColor: "#F3BC51" },
+        { backgroundColor: "#ff5276" },
         light && { backgroundColor: white, borderWidth: 1, borderColor: ink },
         style,
       ]}
     >
-      {Icon && <Icon color={light ? ink : "#11382C"} size={22} />}
+      {Icon && <Icon color={light ? ink : "#171519"} size={22} />}
       <T
         b
         size={17}
         style={{ flexShrink: 1, textAlign: "center" }}
-        c={light ? ink : "#11382C"}
+        c={light ? ink : "#171519"}
       >
         {title}
       </T>
@@ -393,7 +394,7 @@ export function Field({
     [focus, mark] = useState(false);
   const body = (
     <>
-      <Icon size={24} color={ink} strokeWidth={1.8} />
+      {Icon && <Icon size={24} color={ink} strokeWidth={1.8} />}
       <View style={s.fill}>
         <T c={gray} size={14}>
           {label}
@@ -703,7 +704,7 @@ export function Notice({ text }) {
     </T>
   ) : null;
 }
-const tabs = ["Home", "Budget", "Add", "Goals", "Insights"];
+const tabs = ["Home", "Insights", "Add", "Goals", "Settings"];
 export function Shell({
   children,
   title,
@@ -715,6 +716,8 @@ export function Shell({
   brand = false,
   right,
   noBack = false,
+  flush = false,
+  background,
 }) {
   const { go, reset, db, undo, restore, clearUndo, nav, dark, demo, hour } =
       useApp(),
@@ -758,53 +761,61 @@ export function Shell({
     />
   );
   return (
-    <Atmosphere dark={dark} hour={hour} sky={db.sky} night={db.night}>
+    <Atmosphere
+      background={background}
+      dark={dark}
+      hour={hour}
+      sky={db.sky}
+      night={db.night}
+    >
       <SafeAreaView style={s.fill} edges={["left", "right", "top"]}>
         <KeyboardAvoidingView
           style={s.main}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
-          <Animated.View
-            style={[
-              s.split,
-              { paddingHorizontal: 18, paddingVertical: 9 },
-              effect,
-            ]}
-          >
-            {left}
-            {!top &&
-              (brand ? (
-                <Logo />
+          {!flush && (
+            <Animated.View
+              style={[
+                s.split,
+                { paddingHorizontal: 18, paddingVertical: 9 },
+                effect,
+              ]}
+            >
+              {left}
+              {!top &&
+                (brand ? (
+                  <Logo />
+                ) : (
+                  <H size={23} style={{ flexShrink: 1, textAlign: "center" }}>
+                    {title}
+                  </H>
+                ))}
+              {top ? (
+                <Btn
+                  label="Notifications"
+                  style={s.round}
+                  onPress={() => go("Notifications")}
+                >
+                  <Bell size={23} color={ink} />
+                  {!db.read && db.alerts.some(Boolean) && (
+                    <View
+                      style={{
+                        position: "absolute",
+                        right: 8,
+                        top: 8,
+                        width: 10,
+                        height: 10,
+                        borderRadius: 6,
+                        backgroundColor: red,
+                      }}
+                    />
+                  )}
+                </Btn>
               ) : (
-                <H size={23} style={{ flexShrink: 1, textAlign: "center" }}>
-                  {title}
-                </H>
-              ))}
-            {top ? (
-              <Btn
-                label="Notifications"
-                style={s.round}
-                onPress={() => go("Notifications")}
-              >
-                <Bell size={23} color={ink} />
-                {!db.read && db.alerts.some(Boolean) && (
-                  <View
-                    style={{
-                      position: "absolute",
-                      right: 8,
-                      top: 8,
-                      width: 10,
-                      height: 10,
-                      borderRadius: 6,
-                      backgroundColor: red,
-                    }}
-                  />
-                )}
-              </Btn>
-            ) : (
-              right || <View style={{ width: 46 }} />
-            )}
-          </Animated.View>
+                right || <View style={{ width: 46 }} />
+              )}
+            </Animated.View>
+          )}
           <Animated.ScrollView
             keyboardShouldPersistTaps="handled"
             automaticallyAdjustKeyboardInsets
@@ -812,10 +823,10 @@ export function Shell({
             scrollEventThrottle={16}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{
-              paddingHorizontal: 18,
-              gap: 14,
-              paddingTop: 6,
-              paddingBottom: 22,
+              paddingHorizontal: flush ? 0 : 18,
+              gap: flush ? 0 : 14,
+              paddingTop: flush ? 0 : 6,
+              paddingBottom: flush ? 0 : 22,
               flexGrow: 1,
             }}
           >
@@ -838,56 +849,56 @@ export function Shell({
           )}
           <SafeAreaView
             edges={["bottom"]}
-            style={{ backgroundColor: setup ? "transparent" : white }}
+            style={{ backgroundColor: "transparent" }}
           >
             {!setup && (
               <View
                 style={[
                   s.split,
-                  { paddingVertical: 5, paddingHorizontal: 12, gap: 2 },
+                  {
+                    marginHorizontal: 14,
+                    marginVertical: 7,
+                    padding: 5,
+                    borderRadius: 35,
+                    backgroundColor: "#242429",
+                  },
                 ]}
               >
-                {[House, ChartPie, Plus, Target, ChartNoAxesColumn].map(
-                  (Icon, i) => (
-                    <Btn
-                      label={tabs[i]}
-                      selected={tab === i}
-                      outer={s.fill}
-                      key={i}
-                      onPress={() => (i === 2 ? go("Entry") : reset(tabs[i]))}
-                      style={[
-                        s.center,
-                        {
-                          alignSelf: "center",
-                          gap: 3,
-                          minHeight: 52,
-                          borderRadius: i === 2 ? 30 : 16,
-                          width: i === 2 ? 52 : "100%",
-                          backgroundColor:
-                            i === 2 ? (dark ? "#F3BC51" : "#103F31") : white,
-                        },
-                      ]}
-                    >
-                      <Icon
-                        color={
+                {[House, ChartNoAxesColumn, Plus, Target, UserRound].map(
+                  (Icon, i) => {
+                    const active = [0, 4, 2, 3, 5][i] === tab;
+                    return (
+                      <Btn
+                        key={i}
+                        label={tabs[i]}
+                        selected={active}
+                        outer={s.fill}
+                        onPress={() =>
                           i === 2
-                            ? dark
-                              ? "#103F31"
-                              : "#F3BC51"
-                            : tab === i
-                              ? ink
-                              : gray
+                            ? go("Entry")
+                            : i === 4
+                              ? go("Settings")
+                              : reset(tabs[i])
                         }
-                        size={i === 2 ? 30 : 23}
-                        strokeWidth={tab === i ? 2.5 : 1.8}
-                      />
-                      {i !== 2 && (
-                        <T b={tab === i} c={tab === i ? ink : gray} size={11}>
-                          {tabs[i]}
-                        </T>
-                      )}
-                    </Btn>
-                  ),
+                        style={[
+                          s.center,
+                          {
+                            width: 44,
+                            height: 44,
+                            borderRadius: 24,
+                            alignSelf: "center",
+                            backgroundColor:
+                              active || i === 2 ? "#c2a7ff" : "transparent",
+                          },
+                        ]}
+                      >
+                        <Icon
+                          color={active || i === 2 ? "#17161c" : "#fff"}
+                          size={i === 2 ? 28 : 24}
+                        />
+                      </Btn>
+                    );
+                  },
                 )}
               </View>
             )}

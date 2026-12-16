@@ -1,3 +1,4 @@
+import { planningScreens } from "./Planning";
 import { Identity } from "./Identity";
 import { Backup } from "./Backup";
 import { Reflection } from "./Reflection";
@@ -29,8 +30,8 @@ import { NavigationContainer, useNavigation } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useReducedMotion } from "react-native-reanimated";
 import { useFonts } from "expo-font";
-import { Manrope_800ExtraBold } from "@expo-google-fonts/manrope/800ExtraBold";
-import { Manrope_500Medium } from "@expo-google-fonts/manrope/500Medium";
+import { Outfit_800ExtraBold } from "@expo-google-fonts/outfit/800ExtraBold";
+import { Outfit_600SemiBold } from "@expo-google-fonts/outfit/600SemiBold";
 
 import * as Haptics from "expo-haptics";
 import { loadBudget, get, put } from "./storage";
@@ -71,6 +72,7 @@ import {
   Settings,
 } from "./More";
 const pages = {
+  ...planningScreens,
   Briefing,
   Studio,
   Coach,
@@ -143,8 +145,8 @@ export default function App() {
 }
 function BudgetApp() {
   const [fonts, fontError] = useFonts({
-    Title: Manrope_800ExtraBold,
-    Body: Manrope_500Medium,
+    Title: Outfit_800ExtraBold,
+    Body: Outfit_600SemiBold,
   });
   const [user, setUser] = useState(),
     [sample, setSample] = useState(example),
@@ -273,7 +275,7 @@ function BudgetApp() {
     setDemo(isDemo);
     month(isDemo ? "2026-12" : iso().slice(0, 7));
     deleted(null);
-    if (isDemo) setSample(example());
+    if (isDemo) setSample(example(true));
   }
   const money = (v, full) => fmt(v, db.currency, !!full, db.locale);
   function choose(title, items, selected, apply) {

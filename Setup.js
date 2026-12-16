@@ -1,3 +1,4 @@
+import { Hero, Panel, Big, Art, teal } from "./Scenes";
 import { LinearGradient } from "expo-linear-gradient";
 import { Penny, Atmosphere } from "./Penny";
 import { cents, reconcile } from "./wallet";
@@ -101,107 +102,55 @@ export function Welcome() {
       ? "Continue setup"
       : "Get started";
   return (
-    <Atmosphere dark={dark} full>
-      <SafeAreaView style={s.fill}>
-        <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
-          <View
-            style={{
-              flexGrow: 1,
-              alignSelf: "center",
-              width: "100%",
-              maxWidth: 480,
-              paddingHorizontal: 26,
-              paddingVertical: 22,
-              justifyContent: "space-between",
-              alignItems: "center",
-              gap: 16,
+    <Shell flush setup background="#ff587a">
+      <Hero welcome />
+      <View style={{ flex: 1, backgroundColor: teal }}>
+        <Panel
+          style={{
+            flex: 1,
+            borderBottomLeftRadius: 0,
+            borderBottomRightRadius: 0,
+            paddingVertical: 30,
+          }}
+        >
+          <Action
+            title="Create account"
+            press={() => {
+              begin(false);
+              go("Auth", { mode: "register" });
             }}
-          >
-            <Logo size={28} />
-            <LinearGradient
-              colors={["#114F3B", "#0B382B", "#365738"]}
-              style={{
-                width: "100%",
-                borderRadius: 30,
-                paddingVertical: 12,
-                overflow: "hidden",
-              }}
-            >
-              {[220, 260, 300].map((d) => (
-                <View
-                  key={d}
-                  style={{
-                    position: "absolute",
-                    width: d,
-                    height: d,
-                    right: -d * 0.45,
-                    bottom: -d * 0.6,
-                    borderRadius: d / 2,
-                    borderWidth: 1,
-                    borderColor: "#eac96740",
-                  }}
-                />
-              ))}
-              <Penny size={Math.min(285, width * 0.72, height * 0.31)} />
-            </LinearGradient>
-            <View style={{ alignItems: "center", gap: 12 }}>
-              <H
-                size={Math.min(width * 0.1, 42)}
-                style={{ letterSpacing: -1.7 }}
-              >
-                {user ? "Welcome back" : "Hi, I’m Penny"}
-              </H>
-              <T
-                size={18}
-                c={gray}
-                style={{ lineHeight: 27, textAlign: "center", maxWidth: 328 }}
-              >
-                I’ll help you see what you can spend between now and payday.
-              </T>
-            </View>
-            <View style={{ width: "100%", gap: 12 }}>
-              <Action
-                title="Sign up"
-                press={() => {
-                  begin(false);
-                  go("Auth", { mode: "register" });
-                }}
-              />
-              <Action
-                light
-                title="Sign in"
-                press={() => {
-                  begin(false);
-                  go("Auth", { mode: "login" });
-                }}
-              />
-              <View style={[s.split, { paddingHorizontal: 6 }]}>
-                <Link
-                  title={user || draft ? title : "Continue as guest"}
-                  press={() => {
-                    begin(false);
-                    if (user) reset("Home");
-                    else go(draft?.step || "Personal", draft?.params);
-                  }}
-                />
-                <Link
-                  title="Try demo"
-                  press={() => {
-                    begin(true);
-                    reset("Home");
-                  }}
-                />
-              </View>
-              {Platform.OS === "web" && (
-                <T size={12} c={gray} style={{ textAlign: "center" }}>
-                  Web preview saves locally without encryption.
-                </T>
-              )}
-            </View>
-          </View>
-        </ScrollView>
-      </SafeAreaView>
-    </Atmosphere>
+          />
+          <Action
+            title="Sign in"
+            light
+            press={() => {
+              begin(false);
+              go("Auth", { mode: "login" });
+            }}
+          />
+          <Link
+            title={user || draft ? title : "Continue as guest"}
+            press={() => {
+              begin(false);
+              if (user) reset("Home");
+              else go(draft?.step || "Personal", draft?.params);
+            }}
+          />
+          <Link
+            title="Try demo"
+            press={() => {
+              begin(true);
+              reset("Home");
+            }}
+          />
+          {Platform.OS === "web" && (
+            <T size={12} c={gray}>
+              Web preview saves locally without encryption.
+            </T>
+          )}
+        </Panel>
+      </View>
+    </Shell>
   );
 }
 export function Select({ label, items, value, set, icon = Coins }) {
@@ -339,7 +288,8 @@ export function Income() {
   }
   return (
     <Shell setup brand footer={<Action title="Continue" press={next} />}>
-      <H>When do you get paid?</H>
+      <H size={38}>Your income</H>
+      <Art index={1} size={145} />
       <T c={gray}>
         Use your expected total for the whole month. Record income separately
         when it arrives.
@@ -604,23 +554,40 @@ export function Plan() {
     reset("Ready");
   }
   return (
-    <Shell setup brand footer={<Action title="Save budget" press={finish} />}>
-      <H>Plan {monthName(m)}</H>
-      <T c={gray}>
-        Adjust this suggested split to assign all of your income. The savings
-        target is separate from money you’ve protected.
-      </T>
-      <View style={[s.dark, s.split]}>
-        <View style={s.fill}>
-          <T c={white}>Monthly income</T>
-          <H c={white} size={38}>
-            {money(p.amount)}
+    <Shell setup brand footer={<Action title="Approve plan" press={finish} />}>
+      <H size={38}>Your plan</H>
+      <Panel color="#fff8e8">
+        <View style={s.split}>
+          <H c="#161419" size={23}>
+            Proposed budget
           </H>
+          <T
+            c="#171519"
+            b
+            style={{ backgroundColor: "#ffd580", borderRadius: 14, padding: 8 }}
+          >
+            Draft
+          </T>
         </View>
-        <View style={[s.box, { backgroundColor: lime, height: 72, width: 58 }]}>
-          <ChartNoAxesColumn size={32} color={ink} />
+        <Big color="#161419">{money(p.amount)}</Big>
+        <View
+          style={{ flexDirection: "row", borderRadius: 14, overflow: "hidden" }}
+        >
+          {values.map((v, i) => (
+            <View
+              key={i}
+              style={{
+                height: 21,
+                backgroundColor:
+                  ["#ff5c7f", "#ff8b93", "#ffbf40", "#ffab66", "#ffe195", teal][
+                    i
+                  ] || teal,
+                flex: valid(v) ? +v : 0,
+              }}
+            />
+          ))}
         </View>
-      </View>
+      </Panel>
       <View style={s.split}>
         <T b size={16} style={s.fill}>
           Assign to categories

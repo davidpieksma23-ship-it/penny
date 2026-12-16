@@ -60,7 +60,7 @@ export function Lock() {
   );
 }
 export function Security() {
-  const { guard, guarded, lock, go } = useApp(),
+  const { guard, guarded, lock, go, db, save, syncStatus } = useApp(),
     [error, warn] = useState("");
   async function toggle() {
     try {
@@ -72,7 +72,18 @@ export function Security() {
     }
   }
   return (
-    <Shell title="Privacy & security" setup>
+    <Shell title="Privacy & sync">
+      <Row
+        title={syncStatus || "Sync settings"}
+        icon={Server}
+        press={() => go("Auth")}
+      />
+      <Row
+        title="AI memory"
+        value={db.memory ? "On" : "Off"}
+        press={() => save({ memory: !db.memory })}
+      />
+      <Row title="Backup & export" press={() => go("Backup")} />
       <T>
         Sign-in connects your cloud account. Signing out keeps your local budget
         on this device.

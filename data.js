@@ -66,7 +66,7 @@ export const blank = () => ({
   alerts: [true, true, true],
   started: iso().slice(0, 7),
 });
-export function example() {
+export function example(interactive = false) {
   const m = "2026-12";
   const rows = [
     [13, "Fresh Market", 1, 42],
@@ -133,6 +133,34 @@ export function example() {
     confirmed: true,
     accounts: ["Cash", "Debit card"],
   };
+  if (interactive) {
+    demo.rows.push({
+      id: "demo-income",
+      cat: -1,
+      name: "Paycheck",
+      amount: 3200,
+      day: "2026-12-01",
+      method: "Debit card",
+      note: "",
+    });
+    demo.suggestPercent = 10;
+    demo.debts = [
+      {
+        id: "loan",
+        name: "Student loan",
+        balance: 320000,
+        minimum: 12000,
+        apr: 6,
+      },
+      {
+        id: "card",
+        name: "Credit card",
+        balance: 75000,
+        minimum: 5000,
+        apr: 15,
+      },
+    ];
+  }
   demo.wallets = reconcile(demo, "Cash", 120, true, "Cash");
   demo.wallets = reconcile(demo, "Debit card", 1400);
   return demo;
@@ -283,7 +311,7 @@ export function paychecks(db, m) {
     );
   } else if (db.frequency === "Twice a month") {
     const second = db.secondDay || (first > 15 ? first - 15 : first + 15);
-    dates = [stamp(m, first), stamp(m, second)].sort();
+    dates = [...new Set([stamp(m, first), stamp(m, second)])].sort();
   } else dates = [stamp(m, first)];
   // Allocate integer cents exactly, including in five-paycheck months.
   const cents = Math.round(sum(db.plans[m] || db.base) * 100);
@@ -303,17 +331,26 @@ export function forecast(db, today, purchase = 0, cash = null) {
   const m = today.slice(0, 7),
     nextMonth = shift(m, 1);
   const checks = [...paychecks(db, m), ...paychecks(db, nextMonth)];
+  if (db.frequency === "Irregular" && db.anchor?.slice(0, 7) > nextMonth)
+    checks.push(...paychecks(db, db.anchor.slice(0, 7)));
   const next = checks.find((t) => t.day > today);
   if (!next) return null;
   const count = dayIndex(next.day) - dayIndex(today);
-  const bills = [...overdue(db, today), ...upcoming(db, today)].filter(
+  const horizon =
+    (Number(next.day.slice(0, 4)) - Number(m.slice(0, 4))) * 12 +
+    Number(next.day.slice(5, 7)) -
+    Number(m.slice(5, 7)) +
+    1;
+  if (horizon > 120 || !Number.isFinite(count)) return null;
+  const bills = [...overdue(db, today), ...upcoming(db, today, horizon)].filter(
     (b) => b.date < next.day,
   );
   const due = sum(bills.map((b) => b.price));
   const accounts = totals(db);
   if (!db.confirmed || !accounts) return null;
   const available = cash === null ? accounts.spendable : cents(cash);
-  const protectedMinor = db.protectedMinor ?? 0;
+  const protectedMinor =
+    (db.protectedMinor ?? 0) + (db.pendingMinor ?? 0) + (db.bufferMinor ?? 0);
   const freeMinor = available - cents(due) - protectedMinor - cents(purchase);
   const perDay = major(Math.floor(Math.max(0, freeMinor) / count));
   return {

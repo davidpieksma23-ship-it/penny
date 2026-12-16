@@ -1,4 +1,5 @@
 import { upcoming, paychecks, shift, asDate, sum } from "./data.js";
+import { savingDates } from "./depthLogic.js";
 import { later } from "./projections.js";
 export function remindersFor(db, today) {
   const byDay = new Map();
@@ -7,6 +8,12 @@ export function remindersFor(db, today) {
     if (!byDay.has(date)) byDay.set(date, new Set());
     byDay.get(date).add(text);
   }
+  if (db.reviewSubs?.notify)
+    add(db.reviewSubs.date, "Review your subscriptions.");
+  for (const goal of db.goals || [])
+    if (goal.notify)
+      for (const date of savingDates(goal))
+        add(date, "Check in on your savings goal.");
   if (db.remind)
     for (const b of upcoming(db, today, 6))
       add(b.date, "Review bills due today.");

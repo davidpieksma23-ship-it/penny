@@ -1,3 +1,4 @@
+import { Pace, Alerts, Reminders, CategoryView, FloatingPenny } from "./Depth";
 import React, { useState } from "react";
 import { View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
@@ -48,7 +49,9 @@ function Home() {
   return (
     <Shell top>
       <Btn label="Ask Penny" onPress={() => open("Companion")}>
-        <Print id="home" label="Penny. Save smarter" />
+        <FloatingPenny>
+          <Print id="home" label="Penny. Save smarter" max={280} />
+        </FloatingPenny>
       </Btn>
       <Btn label="Safe to spend" onPress={() => open(f ? "Safe" : "Wallets")}>
         <T b size={24}>
@@ -64,6 +67,9 @@ function Home() {
         )}
         <T style={{ textDecorationLine: "underline" }}>How it’s calculated</T>
       </Btn>
+      <Pace />
+      <Alerts />
+      <Reminders />
       <Strip
         Icon={I.Mic}
         title="Talk to Penny"
@@ -205,7 +211,7 @@ function Goals() {
         <>
           <Btn
             label={g.name}
-            onPress={() => go("Deposit", { id: g.id })}
+            onPress={() => go("CheckIn", { id: g.id })}
             style={{
               marginVertical: 16,
               padding: 20,
@@ -419,6 +425,9 @@ function Directory() {
   return (
     <Shell title="Penny tools">
       {Object.entries({
+        Upcoming: "Upcoming bills",
+        Subscriptions: "Subscriptions",
+        Week: "My week",
         Bills: "Bills calendar",
         Payday: "Payday split",
         Rules: "Savings rule",
@@ -452,6 +461,7 @@ function Directory() {
   );
 }
 export const edition = {
+  Category: CategoryView,
   Home,
   Safe,
   Budget,

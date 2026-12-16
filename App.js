@@ -70,7 +70,9 @@ import {
   Notifications,
   Settings,
 } from "./More";
+import { depthPages } from "./Depth";
 const pages = {
+  ...depthPages,
   Directory: edition.Directory,
   ...planningScreens,
   Briefing,
@@ -239,6 +241,8 @@ function BudgetApp() {
     );
   }, [
     user?.remind,
+    user?.reviewSubs,
+    user?.goals,
     user?.payPing,
     user?.weekPing,
     user?.wishPing,

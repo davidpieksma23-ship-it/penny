@@ -15,6 +15,10 @@ const sheets = [
   require("./assets/Penny-4.png"),
   require("./assets/Penny-5.png"),
   require("./assets/Penny-6.png"),
+  require("./assets/Penny-depth-1.png"),
+  require("./assets/Penny-depth-2.png"),
+  require("./assets/Penny-depth-3.png"),
+  require("./assets/Penny-depth-4.png"),
 ];
 export const colors = [
   "#ffda32",
@@ -28,6 +32,19 @@ export const colors = [
 ];
 // Artwork coordinates in half-resolution points. Clip only fixed illustrations and lettering.
 const art = {
+  myweek: [7, 270, 34, 170, 52],
+  planweek: [7, 524, 34, 226, 55],
+  limit: [8, 268, 39, 196, 154],
+  split: [8, 519, 37, 235, 62],
+  due: [9, 14, 36, 230, 63],
+  calendarCat: [9, 141, 326, 107, 83],
+  subs: [9, 272, 42, 227, 57],
+  renew: [9, 270, 314, 232, 89],
+  trim: [9, 520, 36, 235, 112],
+  savingCat: [10, 23, 292, 81, 66],
+  saveFirst: [10, 266, 33, 219, 163],
+  checkin: [10, 520, 33, 232, 62],
+  headphones: [10, 646, 96, 108, 82],
   welcome: [1, 12, 48, 150, 190],
   personal: [1, 179, 49, 145, 68],
   focus: [1, 348, 50, 153, 88],
@@ -97,8 +114,8 @@ export function Print({ id, label, max = 350 }) {
         source={sheets[n - 1]}
         style={{
           position: "absolute",
-          width: 512 * scale,
-          height: 768 * scale,
+          width: (n > 6 ? 768 : 512) * scale,
+          height: (n > 6 ? 512 : 768) * scale,
           left: -x * scale,
           top: -y * scale,
         }}

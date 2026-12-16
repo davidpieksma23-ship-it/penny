@@ -17,6 +17,7 @@ import { white, ink } from "./ui";
 import { Panel, Art, Big } from "./Scenes";
 import { Surface, Caption } from "./Surface";
 import { permit } from "./reminder";
+import { Purchase } from "./Depth";
 import React, { useState, useEffect } from "react";
 import { View, Switch, Platform } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
@@ -471,6 +472,7 @@ export function Companion() {
     [busy, wait] = useState(false),
     [consent, allow] = useState(false);
   const l = ledger(db, today.slice(0, 7), today);
+  const [purchase, priceFor] = useState(0);
   const [last, asked] = useState(""),
     [notice, notify] = useState(""),
     [spoken, read] = useState(!!db.spoken);
@@ -503,6 +505,7 @@ export function Companion() {
     const amount = /spend|buy|afford|purchase|cost|price/i.test(query)
       ? query.replace(/,(?=\d{3}\b)/g, "").match(/\d{1,9}(?:\.\d{1,2})?/)
       : null;
+    priceFor(amount ? +amount[0] : 0);
     const local = amount ? forecast(db, today, +amount[0]) : f;
     const summary = {
       available: local.free,
@@ -643,6 +646,7 @@ export function Companion() {
             </T>
           </View>
         </View>
+        {!busy && !!last && <Purchase key={last} amount={purchase} />}
         {!f ? (
           <Action
             title="Confirm pay and balance"

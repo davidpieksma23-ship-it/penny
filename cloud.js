@@ -14,6 +14,22 @@ export function isBudget(db) {
   const entity = (v) => v && text(v.id) && text(v.name);
   return !!(
     db &&
+    (!db.weekPlan ||
+      (date(db.weekPlan.start) &&
+        list(db.weekPlan.amounts, (n) => Number.isSafeInteger(n) && n >= 0))) &&
+    (!db.reviewSubs ||
+      (date(db.reviewSubs.date) && list(db.reviewSubs.ids, text))) &&
+    (!db.seenLimits || list(db.seenLimits, text)) &&
+    (!db.limitAlerts ||
+      Object.entries(db.limitAlerts).every(
+        ([i, v]) =>
+          /^\d+$/.test(i) &&
+          v &&
+          Number.isInteger(v.percent) &&
+          v.percent > 0 &&
+          v.percent <= 100 &&
+          [0, 1, 2].includes(v.quiet),
+      )) &&
     [db.pendingMinor, db.bufferMinor].every(
       (n) => n == null || (Number.isSafeInteger(n) && n >= 0),
     ) &&
@@ -159,6 +175,7 @@ export function isBudget(db) {
       db.goals,
       (g) =>
         entity(g) &&
+        (!g.schedule || list(g.schedule, date)) &&
         amount(g.target) &&
         month(g.deadline) &&
         amount(g.monthly) &&

@@ -732,7 +732,7 @@ export function Entry() {
     ),
     [note, write] = useState(item?.note || p.note || ""),
     [error, warn] = useState("");
-  function submit() {
+  function submit(split = false) {
     if (transfer && (!to || to === method))
       return warn("Choose two different accounts. Add accounts from Home.");
     if ((!name.trim() && !transfer) || !valid(amount))
@@ -749,6 +749,7 @@ export function Entry() {
       method,
       note,
     };
+    if (split === true) return nav.navigate("Split", { entry: t });
     if (!item && kind === 0 && part) {
       if (!valid(part) || +part >= +amount || second === cat)
         return warn(
@@ -822,7 +823,10 @@ export function Entry() {
           }
         />
         <Pad value={amount} set={set} />
-        <Link title="More options" press={() => more(true)} />
+        <View style={s.split}>
+          {!income && <Link title="Split expense" press={() => submit(true)} />}
+          <Link title="More options" press={() => more(true)} />
+        </View>
       </Shell>
     );
   return (
@@ -1114,6 +1118,7 @@ export function Bills() {
   return (
     <Shell brand>
       <Print id="bills" label="Bills calendar" />
+      <Link title="Upcoming bills" press={() => go("Upcoming")} />
       <T>Upcoming bills in {monthName(m)}</T>
       <View style={s.panel}>
         <View style={s.split}>
@@ -1195,6 +1200,11 @@ export function Bills() {
           title={draft.id ? "Recurring bill" : "Add monthly bill"}
           close={close}
         >
+          <Chips
+            items={["Bill", "Subscription"]}
+            index={draft.subscription ? 1 : 0}
+            change={(i) => set({ ...draft, subscription: i === 1 })}
+          />
           <Field
             icon={ReceiptText}
             label="Bill name"

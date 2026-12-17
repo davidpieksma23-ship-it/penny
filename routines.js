@@ -1,3 +1,4 @@
+import { review } from "./budgetActions.js";
 import { upcoming, paychecks, shift, asDate, sum } from "./data.js";
 import { savingDates } from "./depthLogic.js";
 import { later } from "./projections.js";
@@ -15,8 +16,22 @@ export function remindersFor(db, today) {
       for (const date of savingDates(goal))
         add(date, "Check in on your savings goal.");
   if (db.remind)
-    for (const b of upcoming(db, today, 6))
+    for (const b of upcoming(db, today, 6)) {
+      add(later(b.date, -1), "Check bills due tomorrow.");
       add(b.date, "Review bills due today.");
+    }
+  if (db.healthPing) {
+    const { tight, fast, f } = review(db, today);
+    for (const day of [today, later(today, 1)])
+      add(
+        day,
+        tight || fast
+          ? "Your last check showed spending pressure. Review your plan."
+          : f
+            ? "Your last budget check was on track. Keep it up!"
+            : "Confirm your balance for a budget check.",
+      );
+  }
   if (db.payPing)
     for (let i = 0; i < 6; i++)
       for (const t of paychecks(db, shift(today.slice(0, 7), i)))

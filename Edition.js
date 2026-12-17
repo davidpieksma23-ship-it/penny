@@ -1,3 +1,4 @@
+import {ReviewLink} from "./Advisor";
 import { Pace, Alerts, Reminders, CategoryView, FloatingPenny } from "./Depth";
 import React, { useState } from "react";
 import { View } from "react-native";
@@ -78,6 +79,7 @@ function Home() {
         on={() => open("Companion")}
         value=" "
       />
+      <ReviewLink/>
       <T b size={23}>
         Quick actions
       </T>

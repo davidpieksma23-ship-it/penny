@@ -1,3 +1,4 @@
+import { Advisor } from "./Advisor";
 import { Portrait } from "./Portrait";
 import { edition } from "./Edition";
 import { planningScreens } from "./Planning";
@@ -23,6 +24,7 @@ import {
   StatusBar,
   Platform,
   Keyboard,
+  Linking,
   AppState,
   useColorScheme,
 } from "react-native";
@@ -99,6 +101,7 @@ const pages = {
   Wallets,
   Forecast,
   Companion,
+  Advisor,
   Preferences,
   ImportCSV,
   Security,
@@ -172,6 +175,26 @@ function BudgetApp() {
     [guard, guarded] = useState(false),
     [date, setDate] = useState(iso());
   const [home, atHome] = useState(true);
+  const navigationRef = useRef(null);
+  const [reviewRequested, requestReview] = useState(false);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+    const open = (url) => {
+      if (url === "com.paytin.budget://transaction-review") requestReview(true);
+    };
+    Linking.getInitialURL()
+      .then(open)
+      .catch(() => {});
+    const sub = Linking.addEventListener("url", (e) => open(e.url));
+    return () => sub.remove();
+  }, []);
+  useEffect(() => {
+    if (!ready || !reviewRequested || locked || !user || demo) return;
+    requestReview(false);
+    if (navigationRef.current?.getCurrentRoute()?.name !== "Advisor")
+      navigationRef.current?.navigate("Advisor");
+  }, [ready, reviewRequested, locked, user, demo]);
   const syncStatus = useSync(
     user,
     home && !demo && !locked && !modal && !undo && !error,
@@ -242,6 +265,14 @@ function BudgetApp() {
       warn("Couldn’t schedule reminders. Check device permissions."),
     );
   }, [
+    user?.healthPing,
+    user?.wallets,
+    user?.base,
+    user?.plans,
+    user?.protectedMinor,
+    user?.bufferMinor,
+    user?.pendingMinor,
+    user?.confirmed,
     user?.remind,
     user?.reviewSubs,
     user?.goals,
@@ -375,6 +406,8 @@ function BudgetApp() {
         >
           {error && <T>{error}</T>}
           <NavigationContainer
+            ref={navigationRef}
+            onReady={() => setReady(true)}
             onStateChange={(state) =>
               atHome(state.routes[state.index]?.name === "Home")
             }

@@ -1,0 +1,39 @@
+package com.paytin.budget;
+import com.facebook.react.ReactPackage;
+import com.facebook.react.bridge.*;
+import com.facebook.react.uimanager.ViewManager;
+import android.content.*;
+import java.util.*;
+import org.json.*;
+public class PennyMessagesPackage implements ReactPackage {
+ public List createViewManagers(ReactApplicationContext c){return Collections.emptyList();}
+ public List<NativeModule> createNativeModules(ReactApplicationContext c){return Collections.singletonList(new Messages(c));}
+ public static class Messages extends ReactContextBaseJavaModule {
+ final ReactApplicationContext ctx;
+ final SharedPreferences prefs;
+ Messages(ReactApplicationContext c){super(c);ctx=c;prefs=PennyListener.prefs(c);}
+ public String getName(){return "PennyMessages";}
+ @ReactMethod public void configure(boolean on,Promise promise){
+ try{
+ if(on)prefs.edit().putBoolean("on",true).apply();
+ else {prefs.edit().clear().apply();ctx.getSystemService(android.app.NotificationManager.class).cancel(7601);}
+ ctx.startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+ promise.resolve(true);
+ }catch(Exception e){promise.reject("settings",e);}
+ }
+ @ReactMethod public void status(Promise promise){
+ String access=android.provider.Settings.Secure.getString(ctx.getContentResolver(),"enabled_notification_listeners");
+ WritableMap m=Arguments.createMap();
+ m.putBoolean("enabled",prefs.getBoolean("on",false));
+ m.putBoolean("allowed",access!=null&&access.contains(ctx.getPackageName()+"/"));
+ m.putString("queue",prefs.getString("queue","[]"));promise.resolve(m);
+ }
+ @ReactMethod public void dismiss(String id,Promise promise){
+ try{
+ JSONArray list=new JSONArray(prefs.getString("queue","[]"));
+ for(int i=list.length()-1;i>=0;i--)if(list.getJSONObject(i).getString("id").equals(id))list.remove(i);
+ prefs.edit().putString("queue",list.toString()).apply();promise.resolve(true);
+ }catch(Exception e){promise.reject("draft",e);}
+ }
+ }
+}

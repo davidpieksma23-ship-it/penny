@@ -1,3 +1,5 @@
+import { Approval } from "./Advisor";
+import { propose } from "./budgetActions";
 import { interpret, reactionFacts } from "./reactions";
 import { ChatSticker, Thinking } from "./ChatSticker";
 import { Graph as Plot } from "./Scenes";
@@ -159,7 +161,8 @@ export function Preferences() {
         <>
           <T b>Device reminders</T>
           {Object.entries({
-            remind: "Bills due today",
+            remind: "Bills tomorrow and today",
+            healthPing: "Budget warnings and wins",
             payPing: "Expected payday",
             wishPing: "Wish list review",
             weekPing: "Sunday reflection",
@@ -180,7 +183,11 @@ export function Preferences() {
               }}
             />
           ))}
-          {(db.remind || db.payPing || db.wishPing || db.weekPing) && (
+          {(db.remind ||
+            db.healthPing ||
+            db.payPing ||
+            db.wishPing ||
+            db.weekPing) && (
             <Select
               label="Reminder time"
               items={["8:00", "9:00", "12:00", "17:00", "19:00"]}
@@ -500,6 +507,7 @@ export function Companion() {
   const { db, today, go, money, demo, save, nav } = useApp(),
     f = forecast(db, today);
   const identity = useIdentity();
+  const [proposal, previewChange] = useState(null);
   const [pending, setPending] = useState(null);
   const [query, type] = useState(""),
     [menu, show] = useState(""),
@@ -628,7 +636,17 @@ export function Companion() {
     notify("");
     requireLogin(false);
     priceFor(0);
+    const action = propose(db, today, question);
     const summary = {
+      preferredName: db.nickname || db.name,
+      categories: l.used.map((amount, i) => ({
+        name: db.names[i],
+        spent: amount,
+        limit: l.limits[i],
+      })),
+      income: l.income,
+      expected: l.expected,
+      preview: action?.change ? "pending" : action ? "blocked" : "",
       available: f.free,
       daily: f.perDay,
       ...facts,
@@ -649,7 +667,9 @@ export function Companion() {
       const auth = identity?.account || JSON.parse(await session.get());
       const answer = await askOnline(request, auth, question, summary);
       storeRow({ ...row, answer });
-      if (mood === "check") priceFor(intent.price);
+      if (action) priceFor(0);
+      previewChange(action);
+      if (!action && mood === "check") priceFor(intent.price);
       if (spoken) audio.speak(answer);
     } catch (e) {
       requireLogin(e.status === 401 || /sign in/i.test(e.message));
@@ -812,7 +832,12 @@ export function Companion() {
           )}
         </Animated.View>
       ))}
-      {!busy && purchase > 0 && (
+      <Approval
+        proposal={proposal}
+        set={previewChange}
+        done={() => notify("Change saved.")}
+      />
+      {!busy && !proposal && purchase > 0 && (
         <Purchase key={messages.length} amount={purchase} />
       )}
       {!f && (
@@ -831,8 +856,9 @@ export function Companion() {
             <>
               <T>
                 To reply, Penny sends your question and a budget summary to the
-                online AI provider. This includes totals, country, goals and
-                tone. Leave private details out.
+                online AI provider. This includes your preferred name, category
+                names, spending, limits, income, country, goals and tone. Leave
+                private details out.
               </T>
               <T c={gray} size={14}>
                 Permission lasts until you leave this chat screen. If the
@@ -898,6 +924,14 @@ export function Companion() {
             </>
           ) : (
             <>
+              <Row
+                title="Budget check-in"
+                icon={Wallet}
+                press={() => {
+                  show("");
+                  go("Advisor");
+                }}
+              />
               <Row
                 title="New chat"
                 icon={Plus}

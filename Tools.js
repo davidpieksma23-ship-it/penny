@@ -1,3 +1,5 @@
+import { interpret, reactionReply } from "./reactions";
+import { ChatSticker, Thinking } from "./ChatSticker";
 import { Graph as Plot } from "./Scenes";
 import { outlook as project } from "./projections";
 import {
@@ -506,6 +508,8 @@ export function Companion() {
   const l = ledger(db, today.slice(0, 7), today);
   const [purchase, priceFor] = useState(0);
   const scrollRef = React.useRef(null);
+  const [fresh, markFresh] = useState("");
+  const reducedChat = useMotionOff();
   const stored = db.conversations || [];
   const groups = threads(
     temporary.length
@@ -517,6 +521,7 @@ export function Companion() {
   const thread = selected || groups.keys().next().value || "first";
   const messages = groups.get(thread) || [];
   function switchChat(id) {
+    markFresh("");
     select(id);
     show("");
     find("");
@@ -545,7 +550,43 @@ export function Companion() {
   async function send() {
     if (busy || !query.trim() || !f) return;
     const id = Date.now().toString(36);
-    const row = { id, thread, question: query.trim(), date: today, answer: "" };
+    const intent = interpret(
+      query,
+      messages.at(-1)?.question,
+      db.currency,
+      messages.at(-1)?.carGoal,
+    );
+    const local = intent.price ? forecast(db, today, intent.price) : f;
+    const response = reactionReply(
+      intent,
+      f.free,
+      local.free,
+      local.perDay,
+      f.count,
+      money,
+      db.currency,
+      db.personality,
+    );
+    markFresh(id);
+    const row = {
+      id,
+      thread,
+      question: query.trim(),
+      date: today,
+      answer: "",
+      mood: response.mood,
+      ...(intent.mood === "fund" && intent.target > intent.saved
+        ? {
+            carGoal: {
+              remaining: Math.round((intent.target - intent.saved) * 100) / 100,
+              currency: db.currency,
+            },
+          }
+        : {}),
+      ...(intent.mood === "goal" && intent.price
+        ? { carGoal: { price: intent.price, currency: db.currency } }
+        : {}),
+    };
     select(thread);
     const remember = db.memory !== false;
     if (remember)
@@ -568,11 +609,11 @@ export function Companion() {
       if (spoken) audio.speak(text);
     }
     requireLogin(false);
-    const amount = /spend|buy|afford|purchase|cost|price/i.test(query)
-      ? query.replace(/,(?=\d{3}\b)/g, "").match(/\d{1,9}(?:\.\d{1,2})?/)
-      : null;
-    priceFor(amount ? +amount[0] : 0);
-    const local = amount ? forecast(db, today, +amount[0]) : f;
+    priceFor(response.mood === "check" ? intent.price : 0);
+    if (response.text) {
+      set(response.text);
+      return;
+    }
     const summary = {
       available: local.free,
       daily: local.perDay,
@@ -587,12 +628,10 @@ export function Companion() {
       personality: db.personality || "Warm",
     };
     const fallback =
-      amount && local.free < 0
-        ? "That would leave a " +
-          money(-local.free) +
-          " shortfall. Try a smaller amount or wait until payday."
-        : amount
-          ? `After ${money(+amount[0])}, you’d have ${money(local.free)} left, or ${money(local.perDay)} per day.`
+      response.mood === "care"
+        ? "I’m here with you. Was that expense already recorded? Let’s check what’s left for essentials before making another decision."
+        : response.mood === "love"
+          ? "Hey, I’m glad you’re here! What’s on your mind?"
           : /bill/i.test(query)
             ? money(f.due) +
               " in unpaid bills before " +
@@ -714,7 +753,15 @@ export function Companion() {
         </View>
       )}
       {messages.map((v, i) => (
-        <View key={v.id || i} style={{ gap: 12 }}>
+        <Animated.View
+          key={v.id || i}
+          entering={
+            fresh === v.id && !reducedChat
+              ? FadeInDown.duration(190)
+              : undefined
+          }
+          style={{ gap: 12 }}
+        >
           <View
             style={{
               alignSelf: "flex-end",
@@ -733,7 +780,18 @@ export function Companion() {
               disabled={!v.answer}
               onPress={() => audio.speak(v.answer)}
             >
-              <Print id="face" max={40} />
+              {v.mood ? (
+                <ChatSticker
+                  mood={
+                    !v.answer && busy && i === messages.length - 1
+                      ? "thinking"
+                      : v.mood
+                  }
+                  fresh={v.id === fresh}
+                />
+              ) : (
+                <Print id="face" max={40} />
+              )}
             </Btn>
             <View
               style={{
@@ -745,15 +803,16 @@ export function Companion() {
                 borderTopLeftRadius: 4,
               }}
             >
-              <T accessibilityLiveRegion="polite">
-                {v.answer ||
-                  (busy && i === messages.length - 1
-                    ? "Thinking…"
-                    : "Reply interrupted. Please ask again.")}
-              </T>
+              {!v.answer && busy && i === messages.length - 1 ? (
+                <Thinking />
+              ) : (
+                <T accessibilityLiveRegion="polite">
+                  {v.answer || "Reply interrupted. Please ask again."}
+                </T>
+              )}
             </View>
           </View>
-        </View>
+        </Animated.View>
       ))}
       {!busy && purchase > 0 && (
         <Purchase key={messages.length} amount={purchase} />

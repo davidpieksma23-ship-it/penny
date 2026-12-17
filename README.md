@@ -140,3 +140,9 @@ Screen review
 - Account & sync had several equally prominent actions. The account identity and Penny Cloud comparison now come first, followed by linked services and account controls.
 - Drive used the sign-in email as a proxy for storage access. Only a successful API call shows a connected state. Renewal checks the verified Google account ID, and the server selects its matching token. Deploy the updated server and app together. For Google OAuth use custom Google credentials in Clerk with Drive API enabled, the drive.appdata scope allowed and the native callback allowlisted.
 - Manual export and import work independently of Drive authorization. The JSON file contains sensitive information, so only share it to a private destination. It is separate from the automatic Penny Cloud copy and the private appDataFolder snapshot.
+
+### Ask Penny reactions (3.2.8)
+
+Chat review found one static face for every reply and a four-week plan appearing even for a shortfall. New replies use expressive cat stickers with brief, reduced-motion-aware animation. The purchase shortcut appears only for a comfortable forecast. A local check handles recognised prices, cautions when at least half the remaining cash goes on one purchase with multiple days left, and pushes back firmly on shortfalls. It leaves the ledger untouched.
+
+The English rules cover simple purchases, progress and a car goal dialogue. Price, current car savings and monthly deposits are separate steps. The timeline assumes a fixed price with no interest or withdrawals. Ambiguous questions may need rephrasing. The online prompt update requires deploying the corresponding server revision.

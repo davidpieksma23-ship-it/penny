@@ -1,4 +1,4 @@
-import { interpret, reactionReply } from "./reactions";
+import { interpret, reactionFacts } from "./reactions";
 import { ChatSticker, Thinking } from "./ChatSticker";
 import { Graph as Plot } from "./Scenes";
 import { outlook as project } from "./projections";
@@ -13,7 +13,9 @@ import {
 } from "./Paper";
 import { Dictate } from "./Speak";
 import { usePennyVoice } from "./PennyVoice";
-import { threads } from "./chat";
+import { useIdentity } from "./Identity";
+import { MoneySticker } from "./MoneySticker";
+import { askOnline, cleanReply, stickerFor, threads } from "./chat";
 import { Menu, Send, ChevronLeft, Volume2 } from "lucide-react-native";
 import { TextInput } from "react-native";
 import { white, ink } from "./ui";
@@ -496,8 +498,9 @@ export function Forecast() {
 }
 export function Companion() {
   const { db, today, go, money, demo, save, nav } = useApp(),
-    f = forecast(db, today),
-    tip = guidance(db, today, f);
+    f = forecast(db, today);
+  const identity = useIdentity();
+  const [pending, setPending] = useState(null);
   const [query, type] = useState(""),
     [menu, show] = useState(""),
     [search, find] = useState(""),
@@ -547,34 +550,50 @@ export function Companion() {
     notify,
     onlineVoice && synthesize,
   );
-  async function send() {
-    if (busy || !query.trim() || !f) return;
-    const id = Date.now().toString(36);
+  async function send(retry = null, approved = false) {
+    const question = retry?.question || query.trim();
+    if (busy || !question || !f) return;
+    if (demo) {
+      notify(
+        "Online chat isn’t available in the demo. Exit the demo and sign in to chat.",
+      );
+      return;
+    }
+    if (!consent && !approved) {
+      setPending(retry);
+      show("Online chat");
+      return;
+    }
+    const previous =
+      messages[
+        retry
+          ? messages.findIndex((v) => v.id === retry.id) - 1
+          : messages.length - 1
+      ];
+    const id = retry?.id || Date.now().toString(36);
     const intent = interpret(
-      query,
-      messages.at(-1)?.question,
+      question,
+      previous?.question,
       db.currency,
-      messages.at(-1)?.carGoal,
+      previous?.carGoal,
     );
     const local = intent.price ? forecast(db, today, intent.price) : f;
-    const response = reactionReply(
+    const { mood, ...facts } = reactionFacts(
       intent,
       f.free,
       local.free,
       local.perDay,
       f.count,
-      money,
-      db.currency,
-      db.personality,
     );
     markFresh(id);
     const row = {
       id,
       thread,
-      question: query.trim(),
+      question,
       date: today,
       answer: "",
-      mood: response.mood,
+      mood,
+      sticker: stickerFor(question, mood),
       ...(intent.mood === "fund" && intent.target > intent.saved
         ? {
             carGoal: {
@@ -588,35 +607,33 @@ export function Companion() {
         : {}),
     };
     select(thread);
-    const remember = db.memory !== false;
-    if (remember)
-      save((current) => ({
-        conversations: [row, ...(current.conversations || [])],
-      }));
-    else keep((old) => [row, ...old]);
-    type("");
-    notify("");
-    function set(text) {
-      const update = (rows) =>
-        rows.map((v) => (v.id === id ? { ...v, answer: text } : v));
+    const remember = retry
+      ? stored.some((v) => v.id === id)
+      : db.memory !== false;
+    function storeRow(value) {
+      const write = (rows) =>
+        rows.some((v) => v.id === id)
+          ? rows.map((v) => (v.id === id ? value : v))
+          : value.answer
+            ? rows
+            : [value, ...rows];
       if (remember)
-        save((current) =>
-          current.conversations?.some((v) => v.id === id)
-            ? { conversations: update(current.conversations) }
-            : null,
-        );
-      else keep(update);
-      if (spoken) audio.speak(text);
+        save((current) => ({
+          conversations: write(current.conversations || []),
+        }));
+      else keep(write);
     }
+    storeRow(row);
+    if (!retry) type("");
+    notify("");
     requireLogin(false);
-    priceFor(response.mood === "check" ? intent.price : 0);
-    if (response.text) {
-      set(response.text);
-      return;
-    }
+    priceFor(0);
     const summary = {
-      available: local.free,
-      daily: local.perDay,
+      available: f.free,
+      daily: f.perDay,
+      ...facts,
+      intent: intent.mood,
+      yearEnd: intent.yearEnd,
       days: f.count,
       protected: f.protected,
       bills: f.due,
@@ -627,49 +644,22 @@ export function Companion() {
       focus: db.focus || "",
       personality: db.personality || "Warm",
     };
-    const fallback =
-      response.mood === "care"
-        ? "I’m here with you. Was that expense already recorded? Let’s check what’s left for essentials before making another decision."
-        : response.mood === "love"
-          ? "Hey, I’m glad you’re here! What’s on your mind?"
-          : /bill/i.test(query)
-            ? money(f.due) +
-              " in unpaid bills before " +
-              short(f.next.day) +
-              "."
-            : /pace|today|day/i.test(query)
-              ? money(Math.max(0, f.free)) +
-                " left after bills, or " +
-                money(f.perDay) +
-                " per day."
-              : /sav/i.test(query)
-                ? `Your savings plan has ${money(l.available)} unassigned. Check your available cash before moving it.`
-                : /^(hi|hey|hello|good (morning|evening|afternoon))\b/i.test(
-                      query.trim(),
-                    )
-                  ? "Hi! I’m Penny. What would you like to plan today?"
-                  : /balance|left|short|payday|available/i.test(query)
-                    ? tip.text
-                    : "Offline, I can check bills, savings or a purchase. Try asking “Can I spend 100 today?”";
-    if (!consent || demo) {
-      set(fallback);
-      return;
-    }
     wait(true);
     try {
-      const auth = JSON.parse(await session.get());
-      if (!auth?.token) throw Error("Sign in for online answers.");
-      const result = await request(
-        auth.base,
-        "guidance",
-        { question: query, summary },
-        auth.token,
-      );
-      set(result.answer);
+      const auth = identity?.account || JSON.parse(await session.get());
+      const answer = await askOnline(request, auth, question, summary);
+      storeRow({ ...row, answer });
+      if (mood === "check") priceFor(intent.price);
+      if (spoken) audio.speak(answer);
     } catch (e) {
-      set(fallback);
       requireLogin(e.status === 401 || /sign in/i.test(e.message));
-      notify("Offline answer · " + e.message);
+      notify(
+        e.status === 429
+          ? "Daily online limit reached. Retry tomorrow."
+          : e.status === 401
+            ? "Sign in to retry."
+            : "No online reply received. Check your connection and retry.",
+      );
     } finally {
       wait(false);
     }
@@ -716,7 +706,7 @@ export function Companion() {
                 value={query}
                 onChangeText={type}
                 maxLength={360}
-                onSubmitEditing={send}
+                onSubmitEditing={() => send()}
                 placeholder="Ask Penny…"
                 placeholderTextColor={gray}
                 style={{
@@ -731,7 +721,7 @@ export function Companion() {
               <Btn
                 label="Send"
                 disabled={busy || !query.trim()}
-                onPress={send}
+                onPress={() => send()}
                 style={[
                   s.round,
                   { backgroundColor: query.trim() ? paint[6] : white },
@@ -774,44 +764,52 @@ export function Companion() {
           >
             <T>{v.question}</T>
           </View>
-          <View style={[s.row, { alignItems: "flex-start", gap: 8 }]}>
-            <Btn
-              label="Read reply"
-              disabled={!v.answer}
-              onPress={() => audio.speak(v.answer)}
-            >
-              {v.mood ? (
-                <ChatSticker
-                  mood={
-                    !v.answer && busy && i === messages.length - 1
-                      ? "thinking"
-                      : v.mood
-                  }
-                  fresh={v.id === fresh}
-                />
-              ) : (
-                <Print id="face" max={40} />
-              )}
-            </Btn>
-            <View
-              style={{
-                flexShrink: 1,
-                maxWidth: "80%",
-                backgroundColor: paint[3],
-                padding: 14,
-                borderRadius: 18,
-                borderTopLeftRadius: 4,
-              }}
-            >
-              {!v.answer && busy && i === messages.length - 1 ? (
-                <Thinking />
-              ) : (
-                <T accessibilityLiveRegion="polite">
-                  {v.answer || "Reply interrupted. Please ask again."}
-                </T>
-              )}
+          {!v.answer && !(busy && fresh === v.id) ? (
+            <View style={{ alignSelf: "flex-end" }}>
+              <Link
+                title="No reply · Retry online"
+                press={() => !busy && send(v)}
+              />
             </View>
-          </View>
+          ) : (
+            <View style={[s.row, { alignItems: "flex-start", gap: 8 }]}>
+              <Btn
+                label="Read reply"
+                disabled={!v.answer}
+                onPress={() => audio.speak(cleanReply(v.answer))}
+              >
+                {v.mood ? (
+                  <ChatSticker
+                    mood={
+                      !v.answer && busy && v.id === fresh ? "thinking" : v.mood
+                    }
+                    fresh={v.id === fresh}
+                  />
+                ) : (
+                  <Print id="face" max={40} />
+                )}
+              </Btn>
+              <View
+                style={{
+                  flexShrink: 1,
+                  maxWidth: "80%",
+                  backgroundColor: paint[3],
+                  padding: 14,
+                  borderRadius: 18,
+                  borderTopLeftRadius: 4,
+                }}
+              >
+                {!v.answer && busy && v.id === fresh ? (
+                  <Thinking />
+                ) : (
+                  <T accessibilityLiveRegion="polite">{cleanReply(v.answer)}</T>
+                )}
+              </View>
+            </View>
+          )}
+          {!!v.answer && !!v.sticker && (
+            <MoneySticker name={v.sticker} fresh={v.id === fresh} />
+          )}
         </Animated.View>
       ))}
       {!busy && purchase > 0 && (
@@ -829,7 +827,35 @@ export function Companion() {
       )}
       {!!menu && (
         <Sheet title={menu} close={() => show("")}>
-          {menu === "History" ? (
+          {menu === "Online chat" ? (
+            <>
+              <T>
+                To reply, Penny sends your question and a budget summary to the
+                online AI provider. This includes totals, country, goals and
+                tone. Leave private details out.
+              </T>
+              <T c={gray} size={14}>
+                Permission lasts until you leave this chat screen. If the
+                service is unavailable, you can retry later.
+              </T>
+              <Action
+                title="Send online"
+                press={() => {
+                  allow(true);
+                  show("");
+                  send(pending, true);
+                  setPending(null);
+                }}
+              />
+              <Link
+                title="Cancel"
+                press={() => {
+                  show("");
+                  setPending(null);
+                }}
+              />
+            </>
+          ) : menu === "History" ? (
             <>
               <Field label="Search chats" value={search} set={find} />
               {[...groups]
@@ -929,12 +955,18 @@ export function Companion() {
               />
               {!demo && (
                 <>
-                  <Toggle title="Online guidance" value={consent} set={allow} />
+                  <T c={gray} size={14}>
+                    Replies require an internet connection and a signed-in
+                    account.
+                  </T>
                   {consent && (
-                    <T c={gray} size={14}>
-                      Your question, country, tone, goal and totals go to your
-                      server and AI provider. Leave personal details out.
-                    </T>
+                    <Link
+                      title="Ask before sending again"
+                      press={() => {
+                        allow(false);
+                        show("");
+                      }}
+                    />
                   )}
                 </>
               )}

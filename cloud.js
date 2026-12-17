@@ -231,7 +231,10 @@ export async function request(base, action, body, token) {
   }
   const url = endpoint(base) + "/v1/" + action;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
+  const timer = setTimeout(
+    () => controller.abort(),
+    action === "guidance" ? 40000 : 15000,
+  );
   try {
     const res = await fetch(url, {
       method: body ? "POST" : "GET",

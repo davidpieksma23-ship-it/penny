@@ -891,6 +891,17 @@ export function Settings() {
           reset("Welcome");
         }}
       />
+      <T
+        size={14}
+        c={gray}
+        style={{ textAlign: "center", paddingVertical: 12 }}
+      >
+        Made with{" "}
+        <T c={paint[6]} size={16}>
+          ♥
+        </T>{" "}
+        by Stalon Wangechi
+      </T>
       {!!section && (
         <Sheet title={section} close={close}>
           {section === "Profile" && (

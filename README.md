@@ -146,3 +146,9 @@ Screen review
 Chat review found one static face for every reply and a four-week plan appearing even for a shortfall. New replies use expressive cat stickers with brief, reduced-motion-aware animation. The purchase shortcut appears only for a comfortable forecast. A local check handles recognised prices, cautions when at least half the remaining cash goes on one purchase with multiple days left, and pushes back firmly on shortfalls. It leaves the ledger untouched.
 
 The English rules cover simple purchases, progress and a car goal dialogue. Price, current car savings and monthly deposits are separate steps. The timeline assumes a fixed price with no interest or withdrawals. Ambiguous questions may need rephrasing. The online prompt update requires deploying the corresponding server revision.
+
+### Online chat and stickers (3.2.9)
+
+- Ask Penny previously mixed locally written replies and online answers. The chat now asks for permission before sending the first question on a visit. It requires a signed-in session and an online response. Failed or interrupted messages can be retried in place. No offline AI replies are generated. Previously saved conversations remain readable. The server retains its per-account quota and same-day cache for identical requests.
+- New and saved answers are cleaned for display and speech. Plain-language instructions and verified purchase and goal facts require the updated server. The local budget and forecasts still work without a network connection.
+- The chat uses 13 locally redrawn finance stickers based on the supplied references. New stickers animate unless reduced motion is on. The compact Profile footer credits Stalon Wangechi above the navigation bar.

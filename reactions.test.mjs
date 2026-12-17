@@ -1,24 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { interpret, reactionReply } from "./reactions.js";
+import { interpret, reactionFacts } from "./reactions.js";
 const check = (text, previous, goal) => interpret(text, previous, "KES", goal);
-const answer = (intent, mode) =>
-  reactionReply(
-    intent,
-    2500,
-    2500 - (intent.price || 0),
-    100,
-    15,
-    (n) => "KES " + n,
-    "KES",
-    mode,
-  );
-test("clothing shortfall is firm in every personality and never invents spending room", () => {
-  for (const tone of ["Direct", "Warm", "Playful"]) {
-    const response = answer(check("Can I buy a clothes worth 5000"), tone);
-    assert.equal(response.mood, "stop");
-    assert.match(response.text, /KES 2500 short/);
-  }
+const answer = (intent) =>
+  reactionFacts(intent, 2500, 2500 - (intent.price || 0), 100, 15);
+test("shortfall facts contain no canned answer", () => {
+  const response = answer(check("Can I buy a clothes worth 5000"));
+  assert.equal(response.mood, "stop");
+  assert.equal(response.shortfall, 2500);
+  assert.equal(response.text, undefined);
   assert.equal(answer(check("Can I spend KES 2,500?")).mood, "pause");
   assert.equal(answer(check("Can I spend 100?")).mood, "check");
 });
@@ -26,7 +16,7 @@ test("car follow-up keeps year-end context without assuming daily saving capacit
   const prev = "How about a car by the end of the year";
   const intent = check("The car is 2000000", prev);
   assert.equal(intent.price, 2000000);
-  assert.match(answer(intent).text, /year-end/);
+  assert.equal(intent.yearEnd, true);
   assert.equal(answer(check("The car is 2 million", prev)).mood, "plan");
   const progress = answer(
     check("I’ve saved 100,000", "The car is 2000000", {
@@ -35,7 +25,7 @@ test("car follow-up keeps year-end context without assuming daily saving capacit
     }),
   );
   assert.equal(progress.mood, "win");
-  assert.match(progress.text, /1900000 to go/);
+  assert.equal(progress.remaining, 1900000);
   assert.equal(
     answer(check("Can I buy the car today for 2m?", prev)).mood,
     "stop",
@@ -64,9 +54,6 @@ test("protect essentials and respond to the emotion", () => {
 
 test("estimate car timeline from the stated monthly amount, never the daily guide", () => {
   const goal = { remaining: 1900000, currency: "KES" };
-  assert.match(
-    answer(check("50,000 a month", "", goal)).text,
-    /38 monthly deposits/,
-  );
+  assert.equal(answer(check("50,000 a month", "", goal)).deposits, 38);
   assert.notEqual(check("I can spend 5000", "", goal).mood, "timeline");
 });

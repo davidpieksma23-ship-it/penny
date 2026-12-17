@@ -136,135 +136,46 @@ export function interpret(query, previous = "", currency = "", goal = null) {
   };
 }
 
-export function reactionReply(
-  intent,
-  free,
-  after,
-  daily,
-  days,
-  money,
-  currency,
-  personality,
-) {
+// Only calculate facts for the provider. All conversational copy comes from the server.
+export function reactionFacts(intent, free, after, daily, days) {
   const { mood, price } = intent;
-  const direct = personality === "Direct",
-    play = personality === "Playful";
-  if (mood === "timeline")
+  if (mood === "check" || (mood === "goal" && price)) {
+    const risk =
+      after < 0
+        ? "stop"
+        : after === 0 || (days > 1 && price >= free / 2)
+          ? "pause"
+          : "check";
     return {
-      mood: "plan",
-      text:
-        "At " +
-        money(intent.monthly) +
-        " a month, you’d need about " +
-        intent.months +
-        " monthly deposits for the car. That assumes a steady price and no withdrawals. If that misses your deadline, choose a less expensive car or give yourself more time.",
+      mood: mood === "goal" ? "plan" : risk,
+      price,
+      afterPurchase: after,
+      dailyAfterPurchase: daily,
+      shortfall: Math.max(0, -after),
     };
+  }
   if (mood === "fund") {
-    const gap = Math.round((intent.target - intent.saved) * 100) / 100;
-    if (gap <= 0)
-      return {
-        mood: "win",
-        text: "You’ve reached the car price! Before you commit, leave room for insurance, registration and maintenance.",
-      };
+    const remaining = Math.max(
+      0,
+      Math.round((intent.target - intent.saved) * 100) / 100,
+    );
     return {
       mood: intent.saved ? "win" : "plan",
-      text:
-        (intent.saved
-          ? money(intent.saved) + " saved already! "
-          : "We can start from zero. ") +
-        money(gap) +
-        " to go. How much can you put aside each month after essentials?",
+      target: intent.target,
+      saved: intent.saved,
+      remaining,
     };
   }
-  if (mood === "debt")
-    return {
-      mood: "stop",
-      text: "I’d skip the loan. Interest makes this treat more expensive. Start a separate savings goal and buy it when you can pay in full.",
-    };
-  if (mood === "stop")
-    return {
-      mood,
-      text: "No. Don’t bet money you need for essentials or borrow to gamble. Keep those funds aside and close the betting app.",
-    };
-  if (mood === "currency")
-    return {
-      mood: "curious",
-      text:
-        "What’s the total in " +
-        currency +
-        "? I need the converted price before I can check it.",
-    };
-  if (mood === "goal") {
-    if (!price)
-      return {
-        mood: "plan",
-        text: "I like that goal! What’s the car’s price?",
-      };
-    const date = intent.yearEnd ? " by year-end" : "";
-    return {
-      mood: "plan",
-      text:
-        "For a " +
-        money(price) +
-        " car" +
-        date +
-        ", let’s build a separate fund. " +
-        (free < price
-          ? "Buying it outright today would leave a " + money(-after) + " gap. "
-          : "") +
-        "How much have you saved for it?",
-    };
-  }
-  if (mood === "check") {
-    if (after < 0)
-      return {
-        mood: "stop",
-        text:
-          (direct
-            ? "Don’t buy it now. "
-            : play
-              ? "Hard stop. Leave it in the cart. "
-              : "I’ve got your back. No, not today. ") +
-          (free < 0
-            ? "You’re already " + money(-free) + " short. "
-            : "You have " + money(free) + ". ") +
-          "Spending " +
-          money(price) +
-          " would leave you " +
-          money(-after) +
-          " short. Wait until payday.",
-      };
-    if (after === 0 || (days > 1 && price >= free / 2))
-      return {
-        mood: "pause",
-        text:
-          "Hold off for now. That would leave " +
-          money(after) +
-          " for " +
-          days +
-          (days === 1 ? " day. " : " days. ") +
-          "Check food and transport costs before committing.",
-      };
-    return {
-      mood: "check",
-      text:
-        "That fits the current forecast. After " +
-        money(price) +
-        ", you’d have " +
-        money(after) +
-        " left, about " +
-        money(daily) +
-        " a day. Does that cover your essentials?",
-    };
-  }
-  if (mood === "win")
-    return {
-      mood,
-      text: direct
-        ? "Nice progress. Record it so your forecast stays accurate."
-        : play
-          ? "Look at you go! That deserves a little victory dance. Have you logged it yet?"
-          : "I’m happy for you! That took effort. Have you recorded it in your budget yet?",
-    };
-  return { mood };
+  if (mood === "timeline")
+    return { mood: "plan", monthly: intent.monthly, deposits: intent.months };
+  return {
+    mood:
+      mood === "debt"
+        ? "stop"
+        : mood === "goal"
+          ? "plan"
+          : mood === "currency"
+            ? "curious"
+            : mood,
+  };
 }

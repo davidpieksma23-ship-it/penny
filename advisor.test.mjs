@@ -73,3 +73,39 @@ test("tight cash flow suggests holding back optional spending without creating c
     100,
   );
 });
+
+import { entryDraft } from "./transactionIntent.js";
+test("family donations are income, source-linked and recorded only once", () => {
+  const message = {
+    id: "a",
+    question: "Add 5000 as donations I got from my family for food",
+  };
+  const d = entryDraft(db, message);
+  assert.equal(d.income, true);
+  assert.equal(d.amount, "5000");
+  assert.equal(d.method, "");
+  const draft = { ...d, method: "Bank", amount: Number(d.amount) };
+  const p = propose(db, today, "", draft);
+  assert.equal(balance(db, "Bank"), 10000);
+  const updated = { ...db, ...applyProposal(p, db, today) };
+  assert.equal(balance(updated, "Bank"), 510000);
+  assert.equal(review(updated, today).l.income, 5000);
+  assert.ok(isBudget(updated));
+  assert.equal(propose(updated, today, "", draft).change, undefined);
+  const follow = entryDraft(
+    db,
+    { id: "b", question: "Please add it to my accounts" },
+    { id: "a", question: "I was donated 5000" },
+  );
+  assert.equal(follow.id, d.id);
+  assert.equal(follow.income, true);
+});
+test("direction and currency are checked before preparing a transaction", () => {
+  const draft = (question) => entryDraft(db, { id: "m", question });
+  assert.equal(draft("Add 500 donations").income, null);
+  assert.equal(draft("I donated 500 to charity").income, false);
+  assert.equal(draft("I paid 500 for food").cat, 1);
+  assert.equal(draft("I received KES 5,000").amount, "");
+  assert.equal(draft("Should I donate 500?"), null);
+  assert.equal(draft("I received 500 and spent 300"), null);
+});

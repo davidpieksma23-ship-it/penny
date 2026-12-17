@@ -1,3 +1,5 @@
+import { ChatEntry } from "./ChatEntry";
+import { entryDraft } from "./transactionIntent";
 import { Approval } from "./Advisor";
 import { propose } from "./budgetActions";
 import { interpret, reactionFacts } from "./reactions";
@@ -507,6 +509,7 @@ export function Companion() {
   const { db, today, go, money, demo, save, nav } = useApp(),
     f = forecast(db, today);
   const identity = useIdentity();
+  const [entry, editEntry] = useState(null);
   const [proposal, previewChange] = useState(null);
   const [pending, setPending] = useState(null);
   const [query, type] = useState(""),
@@ -636,7 +639,10 @@ export function Companion() {
     notify("");
     requireLogin(false);
     priceFor(0);
-    const action = propose(db, today, question);
+    const draftEntry = entryDraft(db, row, previous);
+    const recorded =
+      draftEntry && db.rows.some((t) => t.sourceId === draftEntry.id);
+    const action = draftEntry ? null : propose(db, today, question);
     const summary = {
       preferredName: db.nickname || db.name,
       categories: l.used.map((amount, i) => ({
@@ -646,7 +652,15 @@ export function Companion() {
       })),
       income: l.income,
       expected: l.expected,
-      preview: action?.change ? "pending" : action ? "blocked" : "",
+      preview: recorded
+        ? "recorded"
+        : draftEntry
+          ? "entry"
+          : action?.change
+            ? "pending"
+            : action
+              ? "blocked"
+              : "",
       available: f.free,
       daily: f.perDay,
       ...facts,
@@ -668,8 +682,9 @@ export function Companion() {
       const answer = await askOnline(request, auth, question, summary);
       storeRow({ ...row, answer });
       if (action) priceFor(0);
+      if (draftEntry && !recorded) editEntry(draftEntry);
       previewChange(action);
-      if (!action && mood === "check") priceFor(intent.price);
+      if (!draftEntry && !action && mood === "check") priceFor(intent.price);
       if (spoken) audio.speak(answer);
     } catch (e) {
       requireLogin(e.status === 401 || /sign in/i.test(e.message));
@@ -827,11 +842,18 @@ export function Companion() {
               </View>
             </View>
           )}
+          <EntryLink
+            message={v}
+            previous={messages[i - 1]}
+            edit={editEntry}
+            busy={busy}
+          />
           {!!v.answer && !!v.sticker && (
             <MoneySticker name={v.sticker} fresh={v.id === fresh} />
           )}
         </Animated.View>
       ))}
+      <ChatEntry draft={entry} edit={editEntry} preview={previewChange} />
       <Approval
         proposal={proposal}
         set={previewChange}
@@ -930,6 +952,20 @@ export function Companion() {
                 press={() => {
                   show("");
                   go("Advisor");
+                }}
+              />
+              <Row
+                title="Record a transaction"
+                icon={Wallet}
+                press={() => {
+                  show("");
+                  editEntry({
+                    amount: "",
+                    name: "",
+                    income: null,
+                    cat: -1,
+                    method: db.wallets?.[0]?.name || "",
+                  });
                 }}
               />
               <Row
@@ -1126,4 +1162,20 @@ export function ImportCSV() {
       )}
     </Shell>
   );
+}
+
+function EntryLink({ message, previous, edit, busy }) {
+  const { db, money } = useApp();
+  const draft = entryDraft(db, message, previous);
+  if (!draft) return null;
+  const row = db.rows.find((t) => t.sourceId === draft.id);
+  if (row)
+    return (
+      <T b>
+        {row.cat === -1 ? "Income" : "Expense"} saved · {money(row.amount)} ·{" "}
+        {row.method}
+      </T>
+    );
+  if (busy) return null;
+  return <Link title="Review transaction" press={() => edit(draft)} />;
 }

@@ -884,14 +884,16 @@ export function Settings() {
           press={() => go("Auth", { deletion: true })}
         />
       )}
-      <Action
-        light
-        title={demo ? "Exit demo" : "Back to welcome"}
-        press={() => {
-          begin(false);
-          reset("Welcome");
-        }}
-      />
+      {demo && (
+        <Action
+          light
+          title="Exit demo"
+          press={() => {
+            begin(false);
+            reset("Welcome");
+          }}
+        />
+      )}
       <T
         size={14}
         c={gray}

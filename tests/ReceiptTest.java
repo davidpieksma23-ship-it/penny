@@ -14,6 +14,14 @@ class ReceiptTest {
   String ten="XY12345678 Confirmed. Ksh10.00 sent to LUCY NG'ANG'A 0700000000 on 17/12/26 at 10:00 PM. New M-PESA balance is Ksh0.00. Transaction cost, Ksh0.00.";
   var latest=TransactionParser.draft("MPESA","ABCD123456 Confirmed. Ksh800.00 sent to JOHN EXAMPLE 0700000000. "+ten,3);
   assert latest.amount.equals("10.00")&&latest.fee.equals("0.00")&&latest.party.equals("Lucy Ng'ang'a")&&latest.reference.equals("XY12345678")&&latest.time>p.time;
+  assert latest.channel.equals("Send Money");
+  var gift=TransactionParser.draft("MPESA","AA12345678 Confirmed. You have received Ksh5,000.00 from MARY DOE 254700000000 on 17/12/26 at 10:30 PM. New M-PESA balance is Ksh5,000.00.",5);
+  assert gift.party.equals("Mary Doe")&&gift.kind.equals("income")&&gift.amount.equals("5000.00");
+  var shop=TransactionParser.draft("MPESA","BB12345678 Confirmed. Ksh140.00 paid to SUN & MOON STORE on 17/12/26 at 8:00 PM.",6);
+  assert shop.party.equals("Sun & Moon Store")&&shop.channel.equals("Buy Goods and Services");
+  var pochi=TransactionParser.draft("MPESA","CC12345678 Confirmed. Ksh300.00 sent to 0700000000 JANE DOE via Pochi la Biashara on 17/12/26 at 8:30 PM.",7);
+  assert pochi.party.equals("Jane Doe")&&pochi.channel.equals("Pochi la Biashara");
+  assert TransactionParser.draft("MPESA","DD12345678 Confirmed. Ksh50 paid to POWER for account 123456",8).channel.equals("PayBill");
   System.out.println("Receipt samples passed");
  }
 }

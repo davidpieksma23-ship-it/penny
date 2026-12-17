@@ -128,7 +128,7 @@ export function pennyServer(file, origin, send, coach, clerk, speak = elevenVoic
     if (req.method === "GET" && req.url === "/health") {
       try {
         await db.check();
-        res.setHeader("X-Penny-Version", "3.3.7");
+        res.setHeader("X-Penny-Version", "3.3.8");
         return reply(200, { ok: true });
       } catch {
         return fail(503, "Database unavailable or schema missing.");

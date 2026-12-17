@@ -103,7 +103,16 @@ export function receiptProposal(db, today, item, method, cat, note) {
       return fail("Choose a spending category.");
     const name =
       item.party || note.trim() || (income ? "Money received" : db.names[cat]);
-    rows.push({ ...row, cat: income ? -1 : cat, name });
+    rows.push({
+      ...row,
+      cat: income ? -1 : cat,
+      name,
+      party: item.party || "",
+      channel: item.channel || "",
+      provider: item.provider || "",
+    });
+    if (item.party) lines.push((income ? "From " : "To ") + item.party);
+    if (item.channel) lines.push(item.channel);
     lines.push((income ? "Received" : db.names[cat]) + " · " + money(amount));
   }
   if (fee) {

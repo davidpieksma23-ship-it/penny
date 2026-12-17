@@ -64,11 +64,25 @@ public class PennyListener extends NotificationListenerService {
  String link=d.reference.isEmpty()?digest(text+time/60000):digest(d.reference);
  String id=digest(link+(d.kind.equals("fuliza")?"credit":"payment"));
  String seen=p.getString("seen","");
- if(seen.contains(id))return null;
+
  JSONArray list=new JSONArray(p.getString("queue","[]"));
+ // Expanded Android notifications may supply details missing in the first preview.
+ for(int i=0;i<list.length();i++){
+   JSONObject old=list.getJSONObject(i);
+   if(!id.equals(old.optString("id")))continue;
+   if(old.optDouble("amount")!=Double.parseDouble(d.amount)||!d.kind.equals(old.optString("kind")))return null;
+   if(!old.optBoolean("edited")){
+     if(!d.party.isEmpty()&&(old.optString("party").isEmpty()||d.party.startsWith(old.optString("party")+" ")))old.put("party",d.party);
+     if(!d.channel.isEmpty()&&(old.optString("channel").isEmpty()||d.channel.equals("Pochi la Biashara")))old.put("channel",d.channel);
+   }
+   if(!old.has("fee")&&!d.fee.isEmpty())old.put("fee",Double.parseDouble(d.fee));
+   p.edit().putString("queue",list.toString()).apply();
+   return null;
+ }
+ if(seen.contains(id))return null;
  JSONObject entry=new JSONObject().put("id",id).put("link",link).put("currency",d.currency)
  .put("amount",Double.parseDouble(d.amount)).put("income",d.kind.equals("income")).put("time",d.time)
- .put("provider",d.provider).put("kind",d.kind).put("party",d.party).put("due",d.due);
+ .put("provider",d.provider).put("kind",d.kind).put("party",d.party).put("channel",d.channel).put("due",d.due);
  if(!d.fee.isEmpty())entry.put("fee",Double.parseDouble(d.fee));
  if(d.outstanding!=null)entry.put("outstanding",Double.parseDouble(d.outstanding));
  if(d.savingsBalance!=null&&!d.savingsBalance.isEmpty())entry.put("savingsBalance",Double.parseDouble(d.savingsBalance));

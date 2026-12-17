@@ -146,7 +146,7 @@ function CheckIn({ requested }) {
               " " +
               v.amount
             }
-            sub={[v.party, new Date(v.time).toLocaleString()]
+            sub={[v.party, v.channel, new Date(v.time).toLocaleString()]
               .filter(Boolean)
               .join(" · ")}
             press={() => {

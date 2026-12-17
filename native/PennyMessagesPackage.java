@@ -40,6 +40,22 @@ public class PennyMessagesPackage implements ReactPackage {
  m.putBoolean("allowed",access!=null&&access.contains(ctx.getPackageName()+"/"));
  m.putString("queue",prefs.getString("queue","[]"));promise.resolve(m);
  }
+ @ReactMethod public void editParty(String id,String name,String channel,Promise promise){
+ try{
+ synchronized(PennyListener.class){
+ JSONArray list=new JSONArray(prefs.getString("queue","[]"));
+ for(int i=0;i<list.length();i++){
+   JSONObject row=list.getJSONObject(i);
+   if(id.equals(row.optString("id"))){
+     row.put("party",name.trim()).put("channel",channel).put("edited",true);
+     prefs.edit().putString("queue",list.toString()).apply();
+     promise.resolve(true);return;
+   }
+ }
+ }
+ promise.reject("draft","Receipt unavailable");
+ }catch(Exception e){promise.reject("draft",e);}
+ }
  @ReactMethod public void dismiss(String id,Promise promise){
  try{
  synchronized(PennyListener.class){

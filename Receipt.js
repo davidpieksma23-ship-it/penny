@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, useWindowDimensions } from "react-native";
+import { NativeModules, View, useWindowDimensions } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import {
   ArrowUpRight,
@@ -11,6 +11,8 @@ import {
 } from "lucide-react-native";
 import {
   T,
+  Sheet,
+  Row,
   Shell,
   Btn,
   Action,
@@ -61,7 +63,26 @@ export function Receipt({ item, clear, Approval, pendingCount, openList }) {
   const { db, today, choose, go } = useApp(),
     still = useMotionOff(),
     { width } = useWindowDimensions();
-  const { kind, income, amount, fee, provider, party, currency } = item;
+  const { kind, amount, fee, provider, currency } = item;
+  const income = kind === "income" || item.income;
+  const [correction, correct] = useState(null),
+    [editing, edit] = useState(null),
+    [warning, warn] = useState("");
+  const { party = "", channel = "" } = correction || item;
+  async function updateDetails() {
+    try {
+      const next = { party: editing.party.trim(), channel: editing.channel };
+      await NativeModules.PennyMessages.editParty(
+        item.id,
+        next.party,
+        next.channel,
+      );
+      correct(next);
+      edit(null);
+    } catch {
+      warn("Couldn’t update this draft. Reopen it and try again.");
+    }
+  }
   const credit = kind === "fuliza",
     savings = kind === "invest" || kind === "withdraw",
     incoming = income || kind === "withdraw" || credit;
@@ -131,8 +152,8 @@ export function Receipt({ item, clear, Approval, pendingCount, openList }) {
       >
         <View style={s.row}>
           <Arrow size={23} color={ink} />
-          <T b size={16}>
-            {provider || "Transaction"} · {label}
+          <T b size={16} style={s.fill}>
+            {provider || "Transaction"} · {channel || label}
           </T>
         </View>
         <View style={[s.row, { gap: 2 }]}>
@@ -230,6 +251,49 @@ export function Receipt({ item, clear, Approval, pendingCount, openList }) {
           This records the credit and fee separately from the original payment.
         </T>
       )}
+      {!credit && !savings && (
+        <Link
+          title={
+            (party ? "Edit " : "Add ") +
+            (income ? "sender" : "recipient and payment type")
+          }
+          icon={Pencil}
+          press={() => {
+            warn("");
+            edit({ party, channel });
+          }}
+        />
+      )}
+      {editing && (
+        <Sheet
+          title={income ? "Sender details" : "Payment details"}
+          close={() => edit(null)}
+        >
+          <Field
+            label={income ? "Sender" : "Recipient or business"}
+            value={editing.party}
+            set={(v) => edit({ ...editing, party: v })}
+          />
+          {!income &&
+            provider !== "Bank" &&
+            [
+              "Send Money",
+              "Pochi la Biashara",
+              "Buy Goods and Services",
+              "PayBill",
+            ].map((label) => (
+              <Row
+                key={label}
+                small
+                title={label}
+                value={editing.channel === label ? "✓" : ""}
+                press={() => edit({ ...editing, channel: label })}
+              />
+            ))}
+          {!!warning && <T>{warning}</T>}
+          <Action title="Save draft details" press={updateDetails} />
+        </Sheet>
+      )}
       <Field
         label="Note"
         icon={Pencil}
@@ -261,7 +325,18 @@ export function Receipt({ item, clear, Approval, pendingCount, openList }) {
       />
       <Action
         title="Review entry"
-        press={() => set(receiptProposal(db, today, item, method, cat, note))}
+        press={() =>
+          set(
+            receiptProposal(
+              db,
+              today,
+              { ...item, party, channel },
+              method,
+              cat,
+              note,
+            ),
+          )
+        }
       />
       <View style={s.center}>
         <Link title="Dismiss" press={clear} />

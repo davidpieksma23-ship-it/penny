@@ -1,4 +1,4 @@
-import {BillAlerts} from "./BillAlerts";
+import { BillAlerts } from "./BillAlerts";
 import {
   Columns,
   Print,
@@ -185,7 +185,7 @@ function Transaction({ t, recent = false }) {
             ? "Transfer"
             : t.refund
               ? "Refund"
-              : db.names[t.cat] || "Income"
+              : t.channel || db.names[t.cat] || "Income"
       }
       value={
         (t.to ? "↔ " : t.cat < 0 || t.refund ? "+" : "−") +
@@ -1047,6 +1047,10 @@ export function Details() {
         {[
           ["Category", Tag, t.to ? "Transfer" : db.names[t.cat] || "Income"],
           ["Date", CalendarDays, short(t.day)],
+          ...(t.party
+            ? [[t.cat === -1 ? "Sender" : "Recipient", Tag, t.party]]
+            : []),
+          ...(t.channel ? [["Payment type", Banknote, t.channel]] : []),
           ["Payment", Banknote, t.method || "Unspecified"],
           ["Note", MessageSquareText, t.note || "None"],
         ].map(([title, Icon, v]) => (
@@ -1124,7 +1128,7 @@ export function Bills() {
   return (
     <Shell brand>
       <Print id="bills" label="Bills calendar" />
-      <BillAlerts/>
+      <BillAlerts />
       <Link title="Upcoming bills" press={() => go("Upcoming")} />
       <T>Upcoming bills in {monthName(m)}</T>
       <View style={s.panel}>

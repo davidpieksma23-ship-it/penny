@@ -75,3 +75,43 @@ test("new payment comes before a legacy draft and the notification targets one r
   assert.deepEqual(pendingReceipts(queue, [], [old.id]), [fresh]);
   assert.equal(receiptTarget("com.paytin.budget://transaction-review"), true);
 });
+test("donations received are income and preserve the sender and note after reload", () => {
+  const item = {
+    id: "gift",
+    time,
+    currency: "KES",
+    amount: 5000,
+    kind: "income",
+    party: "Mary Doe",
+    channel: "Money received",
+  };
+  const p = receiptProposal(db, today, item, "Cash", -1, "Family donation");
+  assert.ok(p.lines.includes("From Mary Doe"));
+  const next = decode(encode({ ...db, ...p.change }));
+  const row = next.rows[0];
+  assert.equal(row.name, "Mary Doe");
+  assert.equal(row.party, "Mary Doe");
+  assert.equal(row.note, "Family donation");
+  assert.equal(row.cat, -1);
+  assert.equal(ledger(next, "2026-12", today).income, 5000);
+  assert.equal(ledger(next, "2026-12", today).spent, 0);
+});
+test("outgoing payment types preserve the payee independently of the budget category", () => {
+  for (const channel of [
+    "Send Money",
+    "Pochi la Biashara",
+    "Buy Goods and Services",
+  ]) {
+    const next = post(db, {
+      id: channel,
+      amount: 10,
+      kind: "expense",
+      party: "Jane Doe",
+      provider: "M-PESA",
+      channel,
+    });
+    assert.equal(next.rows[0].name, "Jane Doe");
+    assert.equal(next.rows[0].channel, channel);
+    assert.equal(ledger(next, "2026-12", today).spent, 10);
+  }
+});

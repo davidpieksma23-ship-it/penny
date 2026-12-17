@@ -263,3 +263,24 @@ test("Dahl fails closed when unavailable or returning partial output", async () 
       null,
     );
 });
+
+test("sign-out backup survives a fresh login and rejects a stale replacement",async t=>{
+ const {backupBeforeLogout,recover}=await import("./recovery.js");
+ let code;
+ const server=pennyServer(":memory:",null,(_,v)=>{code=v});
+ await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+ t.after(()=>server.close());
+ const base="http://127.0.0.1:"+server.address().port;
+ const credentials={email:"return@example.org",password:"test phrase 123"};
+ await request(base,"register",credentials);
+ const {token}=await request(base,"verify",{email:credentials.email,code});
+ const reviewed=await request(base,"budget",null,token);
+ const db={...example(true),nickname:"Stalon",conversations:[{question:"Budget?",answer:"Ready",date:"2026-12-18"}]};
+ const upload=body=>request(base,"budget",body,token);
+ await backupBeforeLogout(db,reviewed,upload);
+ await assert.rejects(backupBeforeLogout({...db,rows:[]},reviewed,upload),{status:409});
+ await request(base,"logout",{},token);
+ const next=await request(base,"login",credentials);
+ const result=await recover({...next,base},null,()=>null,account=>request(base,"budget",null,account.token));
+ assert.deepEqual(result.copies[0].budget,db);
+});

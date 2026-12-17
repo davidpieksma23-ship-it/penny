@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { beforeLogout, recoveryKey, recover } from "./recovery.js";
+import {
+  backupBeforeLogout,
+  beforeLogout,
+  recoveryKey,
+  recover,
+} from "./recovery.js";
 import { example } from "./data.js";
 import { remindersFor } from "./routines.js";
 const a = {
@@ -17,12 +22,17 @@ test("session rotation preserves the checkpoint, current entries and sync prefer
     store.set(k, JSON.parse(JSON.stringify(v))),
   );
   const signedIn = { ...a, token: "session2" };
-  const restored = await recover(signedIn, null, get, () => assert.fail());
+  const {
+    copies: [restored],
+  } = await recover(signedIn, null, get, () => {
+    throw Error("offline");
+  });
   assert.deepEqual(restored.budget.rows, db.rows);
   assert.deepEqual(restored.budget.bills, db.bills);
   assert.deepEqual(restored.sync, sync);
   assert.equal(
-    (await recover(signedIn, db, get, () => assert.fail())).local,
+    (await recover(signedIn, db, get, () => ({ revision: 0, budget: null })))
+      .copies[0].local,
     true,
   );
   assert.notEqual(recoveryKey(a), recoveryKey({ ...a, clerk: true }));
@@ -50,7 +60,7 @@ test("a failed checkpoint blocks sign-out and a missing copy checks cloud before
         () => null,
         () => ({ revision: 1, budget: db }),
       )
-    ).budget,
+    ).copies[0].budget,
     db,
   );
   assert.deepEqual(
@@ -98,5 +108,55 @@ test("bill schedule identifies tomorrow and due-day reminders even in a merged d
       (d) => d.bill && d.date.startsWith("2026-12"),
     ),
     false,
+  );
+});
+
+test("a new phone budget cannot mask the signed-out or cloud budget", async () => {
+  const store = new Map(),
+    get = (k) => store.get(k);
+  const saved = example(true);
+  await beforeLogout(a, saved, get, (k, v) => store.set(k, v));
+  const local = { ...saved, rows: [] };
+  const remote = { ...saved, name: "Other device" };
+  const result = await recover(a, local, get, () => ({
+    revision: 2,
+    budget: remote,
+  }));
+  assert.deepEqual(
+    result.copies.map((c) => c.from),
+    ["This phone", "Last sign-out", "Penny Cloud"],
+  );
+  assert.deepEqual(result.copies[1].budget.rows, saved.rows);
+  const offline = await recover(a, null, get, () => {
+    throw Error("offline");
+  });
+  assert.equal(offline.offline, true);
+  assert.equal(offline.copies.length, 1);
+  const matched = await recover(a, saved, get, () => ({
+    revision: 1,
+    budget: saved,
+  }));
+  assert.equal(matched.copies.length, 1);
+  assert.equal(matched.copies[0].inCloud, true);
+});
+
+test("missing or damaged cloud responses never count as an empty account", async () => {
+  for (const copy of [
+    { revision: 1, budget: null },
+    { revision: 0 },
+    { revision: -1, budget: null },
+  ]) {
+    await assert.rejects(
+      recover(
+        a,
+        null,
+        () => null,
+        () => copy,
+      ),
+    );
+  }
+  await assert.rejects(
+    backupBeforeLogout(example(), { revision: 0, budget: null }, () => ({})),
+    /not confirmed/,
   );
 });

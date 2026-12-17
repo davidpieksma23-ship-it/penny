@@ -1,4 +1,12 @@
-import { beforeLogout, recoveryKey, recover, sameSync } from "./recovery";
+import {
+  backupBeforeLogout,
+  checkedCopy,
+  sameBudget,
+  beforeLogout,
+  recoveryKey,
+  recover,
+  sameSync,
+} from "./recovery";
 import {
   Print,
   Strip,
@@ -146,6 +154,9 @@ export function Auth() {
     [cloudSetup, chooseCloud] = useState(false);
   const [found, foundCopy] = useState(null),
     [attempt, retryLookup] = useState(0);
+  const [checkingSaved, checkSaved] = useState(false);
+  const [leaving, setLeaving] = useState(null);
+  const [choice, selectCopy] = useState(null);
   const [automatic, auto] = useState(false);
   const provider = useIdentity();
   const [legacy, setLegacy] = useState(false);
@@ -239,8 +250,10 @@ export function Auth() {
       .catch(() => connect(null));
   }, [legacy, clerk?.ready, clerk?.account?.token, clerk?.account?.email]);
   useEffect(() => {
-    if (!account || p.deletion || (!completed && user)) return;
+    if (!account || p.deletion || (!completed && !checkingSaved && user))
+      return;
     let active = true;
+    selectCopy(null);
     foundCopy(null);
     recover(account, user, get, (a) => request(a.base, "budget", null, a.token))
       .then((result) => {
@@ -252,15 +265,28 @@ export function Auth() {
     return () => {
       active = false;
     };
-  }, [account?.token, account?.email, completed, user, attempt, p.deletion]);
-  async function resumeSaved() {
-    if (busy || !found) return;
+  }, [
+    account?.token,
+    account?.email,
+    completed,
+    checkingSaved,
+    user,
+    attempt,
+    p.deletion,
+  ]);
+  async function resumeSaved(copy) {
+    if (busy || !found?.copies?.includes(copy)) return;
     wait(true);
     try {
-      if (!user && found.budget) await replaceBudget(found.budget);
-      if (sameSync(found.sync, account) && !(await get("sync")))
-        await put("sync", found.sync);
-      await put(recoveryKey(account), null);
+      if (!copy.local) await replaceBudget(copy.budget);
+      if (
+        !checkingSaved &&
+        !found.offline &&
+        found.copies.length === 1 &&
+        sameSync(copy.sync, account)
+      )
+        await put("sync", copy.sync);
+      else if (found.copies.length > 1) await put("sync", null);
       reset("Home");
     } catch {
       warn("Couldn’t open this budget. Try again before starting a new one.");
@@ -277,6 +303,8 @@ export function Auth() {
     enter("");
   }
   async function clear() {
+    checkSaved(false);
+    setLeaving(null);
     await put("sync", null);
     auto(false);
     await session.save(null);
@@ -353,7 +381,33 @@ export function Auth() {
         return;
       }
       if (account) {
-        if (action === "logout") await beforeLogout(account, user, get, put);
+        if (action === "reviewLogout") {
+          setLeaving({ checking: true });
+          try {
+            const copy = checkedCopy(
+              await request(account.base, "budget", null, account.token),
+            );
+            setLeaving({ copy });
+          } catch {
+            setLeaving({ failed: true });
+          }
+          return;
+        }
+        if (action === "backupLogout" || action === "logout") {
+          await beforeLogout(account, user, get, put);
+          if (action === "backupLogout") {
+            try {
+              await backupBeforeLogout(user, leaving.copy, (body) =>
+                request(account.base, "budget", body, account.token),
+              );
+            } catch (e) {
+              setLeaving({ failed: true });
+              warn(e.message);
+              return;
+            }
+            action = "logout";
+          }
+        }
         if (clerk && action === "logout") {
           await clerk.logout();
           await clear();
@@ -502,60 +556,148 @@ export function Auth() {
         <Notice text={error} />
       </Shell>
     );
-  if (account && !user && !found?.empty)
+  if (account && leaving)
     return (
-      <Shell setup title="Welcome back">
+      <Shell setup title="Sign out" back={() => !busy && setLeaving(null)}>
         <T b>{account.email}</T>
-        {!found ? (
-          <T>Checking for saved budgets…</T>
-        ) : found.failed ? (
+        <T>
+          This phone · {user.name} · {user.rows.length} entries ·{" "}
+          {user.bills.length} bills
+        </T>
+        {leaving.checking ? (
+          <T>Checking Penny Cloud…</T>
+        ) : leaving.failed ? (
           <>
-            <T>Couldn’t check Penny Cloud. Your data hasn’t been replaced.</T>
+            <T>Cloud backup isn’t confirmed. Your phone copy is still here.</T>
             <Action
               title="Check again"
-              press={() => retryLookup(attempt + 1)}
-            />
-            <Link
-              title="Continue without restoring"
-              press={() => foundCopy({ empty: true })}
+              disabled={busy}
+              press={() => run("reviewLogout")}
             />
           </>
+        ) : sameBudget(user, leaving.copy.budget) ? (
+          <T>Penny Cloud already has this budget.</T>
         ) : (
           <>
+            {leaving.copy.budget ? (
+              <T>
+                Penny Cloud · {leaving.copy.budget.name} ·{" "}
+                {leaving.copy.budget.rows.length} entries ·{" "}
+                {new Date(Number(leaving.copy.updated)).toLocaleString()}.
+                Backing up replaces this cloud copy.
+              </T>
+            ) : (
+              <T>No cloud backup yet.</T>
+            )}
             <T>
-              {found.budget.name} · {found.budget.rows.length} entries saved on{" "}
-              {found.from}
+              Save your full budget, including notes, chats and photo, to this
+              account before signing out?
             </T>
             <Action
-              title="Restore and open budget"
+              title="Back up and sign out"
               disabled={busy}
-              press={resumeSaved}
+              press={() => run("backupLogout")}
             />
           </>
         )}
+        <T>Signing out keeps your local budget accessible on this phone.</T>
+        <Link
+          title={
+            sameBudget(user, leaving.copy?.budget)
+              ? "Sign out"
+              : "Sign out without uploading"
+          }
+          disabled={busy}
+          press={() => run("logout")}
+        />
+        <Link title="Cancel" disabled={busy} press={() => setLeaving(null)} />
+        <Notice text={error} />
+      </Shell>
+    );
+  if (account && (!user || completed || checkingSaved) && !found?.empty)
+    return (
+      <Shell
+        setup
+        title={checkingSaved ? "Saved budgets" : "Welcome back"}
+        back={checkingSaved ? () => checkSaved(false) : undefined}
+      >
+        <T b>{account.email}</T>
+        {!found && <T>Checking for saved budgets…</T>}
+        {(found?.failed || found?.offline || found?.invalid) && (
+          <>
+            <T>
+              {found.invalid
+                ? "Couldn’t read the last sign-out copy."
+                : "Couldn’t verify Penny Cloud."}{" "}
+              Your data hasn’t been replaced.
+            </T>
+            <Action
+              title="Check again"
+              disabled={busy}
+              press={() => retryLookup(attempt + 1)}
+            />
+          </>
+        )}
+        {found?.copies?.length > 1 && (
+          <T>
+            These budgets differ. Choose which to open. Automatic sync will
+            pause.
+          </T>
+        )}
+        {found?.copies?.map((copy) => (
+          <View key={copy.from} style={s.panel}>
+            <T b>
+              {copy.from}
+              {copy.inCloud ? " · Also in Penny Cloud" : ""}
+            </T>
+            <T>
+              {copy.budget.name} · {copy.budget.rows.length} entries ·{" "}
+              {copy.budget.bills.length} bills
+            </T>
+            {!!copy.saved && (
+              <T>{new Date(Number(copy.saved)).toLocaleString()}</T>
+            )}
+            {user && choice === copy ? (
+              <>
+                <T>
+                  This replaces your current phone budget. Export any changes
+                  you want to keep first.
+                </T>
+                <Action
+                  title="Confirm replacement"
+                  disabled={busy}
+                  press={() => resumeSaved(copy)}
+                />
+                <Link
+                  title="Cancel"
+                  disabled={busy}
+                  press={() => selectCopy(null)}
+                />
+              </>
+            ) : (
+              <Action
+                title={
+                  copy.local ? "Open phone budget" : "Restore and open budget"
+                }
+                disabled={busy}
+                press={() =>
+                  user && !copy.local ? selectCopy(copy) : resumeSaved(copy)
+                }
+              />
+            )}
+          </View>
+        ))}
         <Link
           title="Check Google Drive"
+          disabled={busy}
           press={() => go("Backup", { drive: true })}
         />
         <Notice text={error} />
-        <Link title="Sign out" disabled={busy} press={() => run("logout")} />
-      </Shell>
-    );
-  if (account && user && completed)
-    return (
-      <Shell setup title="Welcome back">
-        <T b>{account.email}</T>
-        <T>
-          Your saved budget is on this phone. {user.rows.length} entries ·{" "}
-          {user.bills.length} bills
-        </T>
-        <Action
-          title="Open saved budget"
-          disabled={!found || busy}
-          press={resumeSaved}
+        <Link
+          title="Sign out"
+          disabled={busy}
+          press={() => run(user ? "reviewLogout" : "logout")}
         />
-        <Link title="Compare cloud copy" press={() => finish(false)} />
-        <Notice text={error} />
       </Shell>
     );
   if (account && completed)
@@ -610,6 +752,17 @@ export function Auth() {
             </T>
           </View>
         </View>
+        {!!user && (
+          <Row
+            small
+            title="Find saved budgets"
+            icon={HardDrive}
+            press={() => {
+              foundCopy(null);
+              checkSaved(true);
+            }}
+          />
+        )}
         {account.base && (
           <>
             <Strip
@@ -760,7 +913,7 @@ export function Auth() {
             small
             title="Sign out"
             icon={LogOut}
-            press={() => !busy && run("logout")}
+            press={() => !busy && run(user ? "reviewLogout" : "logout")}
           />
           <Row
             small

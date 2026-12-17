@@ -1,3 +1,4 @@
+import { resizePlan } from "./categories";
 import * as Symbols from "lucide-react-native";
 import { TextInput as Edit } from "react-native";
 import {
@@ -609,7 +610,7 @@ export function Plan() {
         ? L.limits
         : db.names.length === 6
           ? allocate(p.amount, p.focus)
-          : [p.amount, ...db.names.slice(1).map(() => 0)]
+          : resizePlan(db.plans[m] || db.base, p.amount)
       ).map(String),
     ),
     [error, warn] = useState("");

@@ -1,3 +1,4 @@
+import {CategoryArt,fallbackIcon} from "./CategoryArt";
 import { compactPhone, typeSize } from "./typeScale";
 import { NavigationBar } from "./NavigationBar";
 import { Atmosphere } from "./Penny";
@@ -332,12 +333,20 @@ export function Avatar({ size = 46 }) {
     </View>
   );
 }
-export function catIcon(i, count = 6) {
-  return i < 0
-    ? Wallet
-    : i === count - 1
-      ? PiggyBank
-      : [House, ShoppingCart, Bus, ReceiptText, Gamepad2][i] || Folder;
+const categoryComponents = new Map();
+export function catIcon(i, count) {
+  if (i < 0) return Wallet;
+  if (count && i === count - 1) return PiggyBank;
+  if (!categoryComponents.has(i)) {
+    function CategorySymbol(props) {
+      const {db} = useApp();
+      const still = useMotionOff();
+      const name = db.categoryIcons?.[i] || fallbackIcon(i);
+      return <CategoryArt {...props} name={name} still={still || !db.categoryIcons?.[i]} />;
+    }
+    categoryComponents.set(i, CategorySymbol);
+  }
+  return categoryComponents.get(i);
 }
 export const goalIcon = (g) =>
   g.name.toLowerCase().includes("trip")

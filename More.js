@@ -1,3 +1,7 @@
+import { categoryChanges } from "./categories";
+import { CategoryArt, fallbackIcon } from "./CategoryArt";
+import { IconPicker } from "./IconPicker";
+import { useMotionOff } from "./ui";
 import {
   Columns,
   Print,
@@ -706,12 +710,21 @@ export function Settings() {
     [name, setName] = useState(db.name),
     [email, setEmail] = useState(db.email),
     [items, set] = useState([]),
+    [icons, setIcons] = useState([]),
+    [picking, pickIcon] = useState(-1),
+    still = useMotionOff(),
     [error, warn] = useState("");
   const close = () => {
     warn("");
     open("");
   };
   function edit(k) {
+    pickIcon(-1);
+    setIcons(
+      db.names
+        .slice(0, -1)
+        .map((_, i) => db.categoryIcons?.[i] || fallbackIcon(i)),
+    );
     set(k === "Categories" ? db.names.slice(0, -1) : db.accounts);
     open(k);
   }
@@ -778,11 +791,13 @@ export function Settings() {
         new Set(list.map((v) => v.toLowerCase())).size !== list.length
       )
         return warn("Use a different name for each item.");
-      save(
-        section === "Categories"
-          ? { names: [...list, "Savings"] }
-          : { accounts: list },
-      );
+      if (section === "Categories") {
+        try {
+          save(categoryChanges(db, list, icons));
+        } catch (e) {
+          return warn(e.message);
+        }
+      } else save({ accounts: list });
     }
     close();
   }
@@ -906,7 +921,19 @@ export function Settings() {
         by Stalon Wangechi
       </T>
       {!!section && (
-        <Sheet title={section} close={close}>
+        <Sheet
+          key={section === "Categories" ? picking : -1}
+          title={
+            section === "Categories" && picking >= 0
+              ? "Choose an icon"
+              : section
+          }
+          close={
+            section === "Categories" && picking >= 0
+              ? () => pickIcon(-1)
+              : close
+          }
+        >
           {section === "Profile" && (
             <>
               <Field label="Call me" value={nickname} set={call} icon={User} />
@@ -960,19 +987,85 @@ export function Settings() {
               />
             </>
           )}
-          {["Categories", "Accounts"].includes(section) &&
+          {section === "Categories" && picking >= 0 && (
+            <IconPicker
+              value={icons[picking]}
+              cancel={() => pickIcon(-1)}
+              select={(name) => {
+                setIcons(icons.map((v, i) => (i === picking ? name : v)));
+                pickIcon(-1);
+              }}
+            />
+          )}
+          {section === "Categories" && picking < 0 && (
+            <>
+              <T size={14} c={gray}>
+                Tap an icon to change it. New categories start with a zero
+                limit.
+              </T>
+              {items.map((v, i) => (
+                <View key={i} style={s.row}>
+                  <Btn
+                    label={"Choose icon for " + (v || "category " + (i + 1))}
+                    onPress={() => pickIcon(i)}
+                    style={[
+                      s.center,
+                      {
+                        width: 48,
+                        height: 48,
+                        borderRadius: 15,
+                        backgroundColor: paint[i % 5],
+                      },
+                    ]}
+                  >
+                    <CategoryArt
+                      name={icons[i]}
+                      size={25}
+                      color={ink}
+                      still={still}
+                    />
+                  </Btn>
+                  <View style={s.fill}>
+                    <Field
+                      label={"Category " + (i + 1)}
+                      placeholder="Category name"
+                      autoFocus={
+                        i === items.length - 1 && i >= db.names.length - 1 && !v
+                      }
+                      value={v}
+                      set={(value) =>
+                        set(items.map((a, j) => (i === j ? value : a)))
+                      }
+                    />
+                  </View>
+                  {i >= db.names.length - 1 && (
+                    <Link
+                      title="Undo"
+                      press={() => {
+                        set(items.filter((_, j) => j !== i));
+                        setIcons(icons.filter((_, j) => j !== i));
+                      }}
+                    />
+                  )}
+                </View>
+              ))}
+              <Link
+                title="Add category"
+                icon={Plus}
+                press={() => {
+                  set([...items, ""]);
+                  setIcons([...icons, "Folder"]);
+                  warn("");
+                }}
+              />
+            </>
+          )}
+          {section === "Accounts" &&
             items.map((v, i) => (
               <Field
                 key={i}
-                icon={
-                  section === "Categories"
-                    ? catIcon(i, db.names.length)
-                    : Wallet
-                }
-                label={
-                  (section === "Categories" ? "Category " : "Payment method ") +
-                  (i + 1)
-                }
+                icon={Wallet}
+                label={"Payment method " + (i + 1)}
                 value={v}
                 set={(value) => set(items.map((a, j) => (i === j ? value : a)))}
               />
@@ -985,9 +1078,10 @@ export function Settings() {
             />
           )}
           <Notice text={error} />
-          {["Categories", "Accounts", "Profile"].includes(section) && (
-            <Action title="Save changes" press={submit} />
-          )}
+          {(section !== "Categories" || picking < 0) &&
+            ["Categories", "Accounts", "Profile"].includes(section) && (
+              <Action title="Save changes" press={submit} />
+            )}
         </Sheet>
       )}
     </Shell>

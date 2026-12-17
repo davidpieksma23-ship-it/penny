@@ -159,6 +159,7 @@ export function isBudget(db) {
     text(db.frequency) &&
     list(db.names, text) &&
     db.names.length >= 6 &&
+    (db.categoryIcons === undefined || (list(db.categoryIcons, name => text(name) && /^[A-Za-z][A-Za-z0-9]{0,79}$/.test(name)) && db.categoryIcons.length === db.names.length - 1)) &&
     list(db.accounts, text) &&
     db.accounts.length &&
     list(db.alerts, (v) => typeof v === "boolean") &&

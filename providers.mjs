@@ -9,7 +9,16 @@ export async function driveBackup(token, owner, data, transport = fetch) {
       redirect: "error",
       signal: AbortSignal.timeout(10000),
     });
-    if (!result.ok) throw Error("Drive unavailable");
+    if (!result.ok) {
+      const body = await result.json().catch(() => null);
+      const disabled =
+        body?.error?.details?.some((d) => d.reason === "SERVICE_DISABLED") ||
+        body?.error?.errors?.some((e) => e.reason === "accessNotConfigured");
+      throw Object.assign(Error("Drive unavailable"), {
+        status: result.status,
+        disabled,
+      });
+    }
     return result.json();
   }
   const query = new URLSearchParams({

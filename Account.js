@@ -14,10 +14,21 @@ import { white } from "./ui";
 import { enableSync } from "./sync";
 import React, { useState, useEffect } from "react";
 import { View, Modal, Platform } from "react-native";
-import { Mail, LockKeyhole, Server, ShieldCheck } from "lucide-react-native";
+import {
+  Cloud,
+  HardDrive,
+  Users,
+  LogOut,
+  House,
+  Mail,
+  LockKeyhole,
+  Server,
+  ShieldCheck,
+} from "lucide-react-native";
 import * as Local from "expo-local-authentication";
 import {
   T,
+  Avatar,
   H,
   Shell,
   Field,
@@ -487,122 +498,174 @@ export function Auth() {
   if (account)
     return (
       <Shell setup title="Account & sync">
-        <H size={22}>{account.email}</H>
-        {!account.base && (
-          <>
-            <Action
-              title={user ? "Open budget" : "Start a budget"}
-              press={() => (user ? reset("Home") : nav.replace("Personal"))}
-            />
-            <Link title="Sign out" press={() => run("logout")} />
-          </>
-        )}
+        <View style={s.row}>
+          <Avatar size={50} />
+          <View style={s.fill}>
+            <H size={20}>{user?.nickname || user?.name || "Penny account"}</H>
+            <T size={14} c={gray}>
+              {account.email}
+            </T>
+          </View>
+        </View>
         {account.base && (
           <>
-            <T>
-              Uploading saves your whole budget, including notes, in the cloud.
-              Downloading replaces your device budget.
+            <Strip
+              title="Penny Cloud"
+              color={2}
+              Icon={Cloud}
+              sub={automatic ? "Automatic sync on" : "Manual sync"}
+            />
+            <T size={14} c={gray}>
+              {automatic
+                ? syncStatus ||
+                  "Checks every 30 seconds on Home. Pauses if both copies change."
+                : "Compare your budget with the cloud before choosing what to sync."}
             </T>
-            <T>
-              Automatic sync checks every 30 seconds on Home. It replaces an
-              unchanged copy and pauses if both copies changed. Enable after
-              confirming identical copies.
-            </T>
-            {automatic ? (
-              <>
-                <T>{syncStatus || "Automatic sync enabled"}</T>
-                <Action
-                  title="Disable automatic sync"
-                  press={async () => {
-                    await put("sync", null);
-                    auto(false);
-                  }}
-                />
-              </>
-            ) : user &&
-              remote?.budget &&
-              JSON.stringify(user) === JSON.stringify(remote.budget) ? (
-              <Action
-                title="Enable automatic sync"
-                press={async () => {
-                  try {
-                    await enableSync(account, user);
-                    auto(true);
-                  } catch {
-                    warn("Could not enable sync.");
-                  }
-                }}
-              />
-            ) : null}
-            <Action title="Shared household" press={() => go("Household")} />
             <Action
-              title="Check cloud copy"
+              title={
+                busy
+                  ? "Connecting…"
+                  : remote
+                    ? "Refresh comparison"
+                    : "Check cloud copy"
+              }
               disabled={busy}
               press={() => run("check")}
             />
+            <Notice text={error} />
+            {!!note && <T size={14}>{note}</T>}
             {remote && (
               <>
-                <T>
-                  {remote.budget
-                    ? "Cloud · " +
-                      remote.budget.name +
-                      " · " +
-                      remote.budget.rows.length +
-                      " entries · " +
-                      new Date(remote.updated).toLocaleString()
-                    : "No cloud budget yet."}
-                </T>
-                {!!user && (
-                  <Action
-                    light
-                    title="Upload device budget"
-                    press={() => ask("upload")}
-                  />
+                <View style={s.panel}>
+                  <T b>On this device</T>
+                  <T size={14}>
+                    {user
+                      ? user.name + " · " + user.rows.length + " entries"
+                      : "No local budget"}
+                  </T>
+                  <T b>In Penny Cloud</T>
+                  <T size={14}>
+                    {remote.budget
+                      ? remote.budget.name +
+                        " · " +
+                        remote.budget.rows.length +
+                        " entries · " +
+                        new Date(remote.updated).toLocaleString()
+                      : "No cloud budget yet"}
+                  </T>
+                </View>
+                {user &&
+                remote.budget &&
+                JSON.stringify(user) === JSON.stringify(remote.budget) ? (
+                  <T b>Both copies match.</T>
+                ) : (
+                  !confirm && (
+                    <>
+                      {!!user && (
+                        <Action
+                          light
+                          disabled={busy}
+                          title="Upload device budget"
+                          press={() => ask("upload")}
+                        />
+                      )}
+                      {!!remote.budget && (
+                        <Action
+                          light
+                          disabled={busy}
+                          title="Download cloud budget"
+                          press={() => ask("download")}
+                        />
+                      )}
+                    </>
+                  )
                 )}
-                {!!remote.budget && (
-                  <Action
-                    light
-                    title="Download cloud budget"
-                    press={() => ask("download")}
-                  />
+                {confirm && (
+                  <View style={s.panel}>
+                    <T>
+                      {confirm === "upload"
+                        ? "Save your full budget, including notes, photo and chats? This replaces any Penny Cloud copy."
+                        : "Replace the budget on this device with the cloud copy? Export local changes first."}
+                    </T>
+                    <Action
+                      title={"Confirm " + confirm}
+                      disabled={busy}
+                      press={() => run(confirm)}
+                    />
+                    <Link title="Cancel" press={() => ask("")} />
+                  </View>
                 )}
               </>
             )}
-            {!user && (
-              <Link
-                title="Start a new budget"
-                press={() => nav.replace("Personal")}
-              />
-            )}
-            <Link title="Sign out" press={() => !busy && run("logout")} />
-            <Link title="Delete account" press={() => ask("delete")} />
-            {confirm && (
-              <View style={s.panel}>
-                <T>
-                  {confirm === "delete"
-                    ? "Delete your Penny account and cloud budget? Device data and Google Drive backups remain."
-                    : confirm === "upload"
-                      ? "Replace the cloud copy with this device’s data?"
-                      : "Replace this device’s budget with the cloud copy? Export any changes first."}
-                </T>
-                {confirm === "delete" && !clerk && pass}
-                <Action
-                  title={"Confirm " + confirm}
+            {(automatic ||
+              (user &&
+                remote?.budget &&
+                JSON.stringify(user) === JSON.stringify(remote.budget))) && (
+              <View style={s.row}>
+                <View style={s.fill}>
+                  <T b>Automatic sync</T>
+                  {!automatic && (
+                    <T size={14} c={gray}>
+                      Sync the full budget every 30 seconds on Home. Pause if
+                      both copies change.
+                    </T>
+                  )}
+                </View>
+                <Switch
+                  accessibilityLabel="Automatic sync"
+                  value={automatic}
                   disabled={busy}
-                  press={() => run(confirm)}
+                  onValueChange={async (value) => {
+                    try {
+                      if (value) await enableSync(account, user);
+                      else await put("sync", null);
+                      auto(value);
+                    } catch {
+                      warn("Couldn’t change automatic sync.");
+                    }
+                  }}
                 />
-                <Link title="Cancel" press={() => ask("")} />
               </View>
             )}
+            <View>
+              {!!user && (
+                <Row
+                  small
+                  title="Google Drive backup"
+                  icon={HardDrive}
+                  sub="Separate, manual snapshot"
+                  press={() => go("Backup", { drive: true })}
+                />
+              )}
+              <Row
+                small
+                title="Shared household"
+                icon={Users}
+                press={() => go("Household")}
+              />
+            </View>
           </>
         )}
-
-        {user && account.base && (
-          <Action title="Open budget" press={() => reset("Home")} />
-        )}
-        {busy && <T>Connecting…</T>}
-        <Notice text={error} />
-        {!!note && <T>{note}</T>}
+        <View>
+          <Row
+            small
+            title={user ? "Open budget" : "Start a budget"}
+            icon={House}
+            press={() => (user ? reset("Home") : nav.replace("Personal"))}
+          />
+          <Row
+            small
+            title="Sign out"
+            icon={LogOut}
+            press={() => !busy && run("logout")}
+          />
+          <Row
+            small
+            title="Delete account"
+            icon={LockKeyhole}
+            press={() => !busy && nav.replace("Auth", { deletion: true })}
+          />
+        </View>
       </Shell>
     );
   const verify = ["verify", "second", "recover"].includes(mode);

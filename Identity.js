@@ -1,3 +1,4 @@
+import { authorizeDrive } from "./driveAccess";
 import { makeRedirectUri } from "expo-auth-session";
 import {
   openAuthSessionAsync,
@@ -62,31 +63,10 @@ function Bridge({ children }) {
             scheme: "com.paytin.budget",
             path: "sso-callback",
           });
-          const options = {
-            redirectUrl,
-            additionalScopes: ["https://www.googleapis.com/auth/drive.appdata"],
-            oidcPrompt: "consent",
-          };
-          const google = user.externalAccounts.find(
-            (a) => a.provider === "google",
-          );
-          const linked = google
-            ? await google.reauthorize(options)
-            : await user.createExternalAccount({
-                ...options,
-                strategy: "oauth_google",
-              });
-          const url = linked.verification?.externalVerificationRedirectURL;
-          if (url) {
-            const result = await openAuthSessionAsync(
-              url.toString(),
-              redirectUrl,
-            );
-            if (result.type !== "success") return false;
-          }
-          await user.reload();
-          return true;
+          return authorizeDrive(user, redirectUrl, openAuthSessionAsync);
         },
+        googleId: user?.externalAccounts.find((a) => a.provider === "google")
+          ?.id,
         account:
           marker && email
             ? { email, token: marker, base: server, clerk: true }

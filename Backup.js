@@ -1,6 +1,10 @@
+import { exportText } from "./exportText";
+import { Strip } from "./Paper";
+import { HardDrive, Upload, Download } from "lucide-react-native";
+import { Row } from "./ui";
 import { useIdentity } from "./Identity";
 import React, { useState, useEffect } from "react";
-import { Platform } from "react-native";
+import { Platform, View } from "react-native";
 import { File } from "expo-file-system";
 import * as Picker from "expo-document-picker";
 import { request, isBudget } from "./cloud";
@@ -10,16 +14,31 @@ import { Shell, Action, Link, T, Notice, Section, useApp, gray } from "./ui";
 export function Backup() {
   const identity = useIdentity();
   async function connect() {
-    if (!identity?.account) return go("Auth");
+    if (!identity?.account) {
+      const account = JSON.parse(await session.get().catch(() => null));
+      if (account && !account.clerk && account.expires > Date.now()) {
+        warn(
+          "This older Penny sign-in supports Penny Cloud. Use a manual Drive file below or sign in with Google from Account & sync.",
+        );
+        return;
+      }
+      return go("Auth");
+    }
     wait(true);
     warn("");
     setDrive(null);
     show(null);
     try {
-      if (await identity.connectDrive()) await sync("check");
-    } catch {
+      const id = await identity.connectDrive();
+      if (id) await sync("check", id);
+      else warn("Permission request cancelled. No backup was changed.");
+    } catch (e) {
       warn(
-        "Couldn’t connect Google Drive. Check account permissions and try again.",
+        e.message === "verification"
+          ? "Google didn’t verify this connection. Try again with the same account."
+          : e.status === 422 || e.status === 400
+            ? "Drive permission couldn’t be requested for this app. Save a file manually for now."
+            : "Unable to finish Google authorization. Try again or save a file manually.",
       );
     } finally {
       wait(false);
@@ -42,22 +61,41 @@ export function Backup() {
   }, []);
   const [drive, setDrive] = useState(null),
     [confirm, ask] = useState(false);
-  async function sync(action) {
+  async function manual() {
+    wait(true);
+    warn("");
+    try {
+      await exportText(
+        "Penny-backup-" + new Date().toISOString().slice(0, 10) + ".json",
+        JSON.stringify(db),
+        "application/json",
+      );
+    } catch {
+      warn("Couldn’t share the backup file. Check available storage.");
+    } finally {
+      wait(false);
+    }
+  }
+  async function sync(action, googleId = identity?.googleId) {
     wait(true);
     warn("");
     show(null);
     ask(false);
     try {
-      const auth = JSON.parse(await session.get());
+      const auth = identity?.account || JSON.parse(await session.get());
       if (!auth?.clerk)
         throw Error("Sign in with Google to use Drive backups.");
-      if (action !== "check" && drive?.owner !== auth.token)
+      if (
+        action !== "check" &&
+        (drive?.owner !== auth.token || drive.googleId !== googleId)
+      )
         throw Error("Account changed. Check the backup again.");
       const result = await request(
         auth.base,
         "drive",
         {
           action,
+          googleId,
           ...(action === "save" ? { budget: db, updated: drive.updated } : {}),
         },
         auth.token,
@@ -65,9 +103,14 @@ export function Backup() {
       if (action === "restore") {
         if (!isBudget(result.budget)) throw Error("Invalid backup.");
         show(decode(encode(result.budget)));
-      } else setDrive({ ...result, owner: auth.token, email: auth.email });
+      } else setDrive({ ...result, owner: auth.token, googleId });
     } catch (e) {
-      warn(e.message);
+      warn(
+        identity?.googleId &&
+          e.message === "Connect a Google account to use Drive backups."
+          ? "Google is linked, but Penny couldn’t get Drive access. Renew permission or use a manual file."
+          : e.message,
+      );
       setDrive(null);
     } finally {
       wait(false);
@@ -127,31 +170,43 @@ export function Backup() {
     <Shell setup title={p.drive ? "Google Drive backup" : "Restore budget"}>
       {p.drive ? (
         <>
-          <T>
-            Save a private copy in the Google Drive linked to your Penny
-            account. Backups include your full budget, notes, saved chats and
-            profile photo.
-          </T>
-          {identity?.googleEmail && <T b>{identity.googleEmail}</T>}
-          <Action
-            light
+          <Strip
+            Icon={HardDrive}
+            color={4}
             title={
-              identity?.googleEmail
-                ? "Update Google permissions"
-                : identity?.account
-                  ? "Connect Google"
-                  : "Sign in to connect Google"
+              drive
+                ? "Drive connected"
+                : identity?.googleEmail
+                  ? "Google account"
+                  : "Private backup"
             }
-            disabled={busy}
-            press={connect}
+            sub={identity?.googleEmail || "Use your own Google Drive"}
           />
-          <Action
-            title="Check Google Drive"
-            disabled={busy}
-            press={() => sync("check")}
-          />
-          {!!error && (
-            <Link title="Account & sign-in" press={() => go("Auth")} />
+          <T size={14} c={gray}>
+            Backups include your budget, notes, chats and photo. Only Penny can
+            open its private Drive folder.
+          </T>
+          {!drive && (
+            <Action
+              title={
+                busy
+                  ? "Checking…"
+                  : !identity?.account
+                    ? "Connect Google"
+                    : identity.googleId
+                      ? "Check backup"
+                      : "Allow Drive access"
+              }
+              disabled={busy}
+              press={() => (identity?.googleId ? sync("check") : connect())}
+            />
+          )}
+          <Notice text={error} />
+          {identity?.googleId && (
+            <Link
+              title="Renew Drive permission"
+              press={() => !busy && connect()}
+            />
           )}
           {drive && (
             <>
@@ -179,6 +234,29 @@ export function Backup() {
               )}
             </>
           )}
+          <View>
+            <Section title="Manual backup" />
+            <T size={14} c={gray}>
+              This file is unencrypted. Choose a private folder in Drive or on
+              your device.
+            </T>
+            <Row
+              small
+              title={
+                Platform.OS === "web"
+                  ? "Download backup file"
+                  : "Share backup file"
+              }
+              icon={Upload}
+              press={() => !busy && manual()}
+            />
+            <Row
+              small
+              title="Restore from file"
+              icon={Download}
+              press={() => !busy && choose()}
+            />
+          </View>
         </>
       ) : (
         <>
@@ -222,7 +300,7 @@ export function Backup() {
           <Link title="Cancel restore" press={() => show(null)} />
         </>
       )}
-      <Notice text={error} />
+      {!p.drive && <Notice text={error} />}
     </Shell>
   );
 }

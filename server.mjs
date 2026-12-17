@@ -1,3 +1,4 @@
+import { driveToken } from "./driveAccess.js";
 import { driveBackup, uploadPortrait, removePortrait } from "./providers.mjs";
 // Penny Cloud. Run behind an HTTPS reverse proxy on a persistent volume.
 import nodemailer from "nodemailer";
@@ -64,11 +65,12 @@ function clerkAdapter({
         id: issuer + "|" + user.id,
         email: address.emailAddress.trim().toLowerCase(),
         subject: user.id,
+        googleIds:user.externalAccounts.filter(a=>["google","oauth_google"].includes(a.provider)).map(a=>a.id),
       };
     },
-    async google(subject) {
+    async google(subject,accountId) {
       const {data}=await client.users.getUserOauthAccessToken(subject,"google");
-      return data.length===1 ? data[0].token : null;
+      return driveToken(data,accountId);
     },
     remove: (subject) => client.users.deleteUser(subject),
   };
@@ -283,17 +285,32 @@ export function pennyServer(file, origin, send, coach, clerk, speak = elevenVoic
             ["DELETE FROM codes WHERE email=?", email],
           ]);
         }
-        session = { email, subject, clerk: true };
+        session = { email, subject, clerk: true, googleIds:identity.googleIds };
       }
       if (!session) return fail(401, "Session expired. Sign in again.");
       if (post && req.url === "/v1/drive") {
         if (!session.clerk) return fail(403,"Sign in with Google first.");
-        const access=await clerk.google(session.subject).catch(()=>null);
-        if (!access) return fail(403,"Connect a Google account to use Drive backups.");
+        const ids = session.googleIds || [];
+        const accountId = data.googleId || (ids.length === 1 ? ids[0] : null);
+        if (!accountId || !ids.includes(accountId))
+          return fail(403, "Choose a linked Google account and allow Drive access.");
+        let access;
         try {
-          return reply(200,await driveBackup(access,hash(session.subject),data));
+          access = await clerk.google(session.subject, accountId);
         } catch {
-          return fail(409,"Check Google Drive permissions and refresh your backup before retrying.");
+          return fail(503, "Penny couldn’t check Google access. Try again or save a file manually.");
+        }
+        if (!access)
+          return fail(403, "Google sign-in is linked. Allow access to Penny’s private Drive folder.");
+        try {
+          return reply(200, await driveBackup(access, hash(session.subject), data));
+        } catch (error) {
+          if (error.disabled) return fail(503, "Drive backups aren’t enabled for this app. Save a file manually for now.");
+          if (error.status === 401 || error.status === 403)
+            return fail(403, "Google denied Drive access. Renew permission or save a file manually.");
+          if (error.message === "Recheck backup")
+            return fail(409, "The backup changed. Check Drive before replacing it.");
+          return fail(502, "Couldn’t read or write the Drive backup. Try again or save a file manually.");
         }
       }
       if (post && req.url === "/v1/portrait") {

@@ -777,10 +777,14 @@ export function Shell({
       onPress={() => go("Settings")}
       style={s.row}
     >
-      <Image
-        source={require("./assets/penny.png")}
-        style={{ width: 36, height: 36, borderRadius: 18 }}
-      />
+      {db.photo && !demo ? (
+        <Avatar size={36} />
+      ) : (
+        <Image
+          source={require("./assets/penny.png")}
+          style={{ width: 36, height: 36, borderRadius: 18 }}
+        />
+      )}
       <T b size={28}>
         PENNY
       </T>

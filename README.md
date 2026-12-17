@@ -133,3 +133,10 @@ Screen review
 - History separates threads and offers search. Existing saved messages form one previous thread. New chats save by default unless disabled. Online guidance sends the current question and summary only.
 - Profile groups photo and Drive actions with the account. Deletion is separated below the groups with explicit confirmation.
 - Photo distinguishes local selection from private upload. Drive separates checking a snapshot from replacing either copy.
+
+### Sync review (3.2.7)
+
+- Home used fixed artwork beside PENNY. It now shows the saved profile photo, keeping the original mascot as the fallback.
+- Account & sync had several equally prominent actions. The account identity and Penny Cloud comparison now come first, followed by linked services and account controls.
+- Drive used the sign-in email as a proxy for storage access. Only a successful API call shows a connected state. Renewal checks the verified Google account ID, and the server selects its matching token. Deploy the updated server and app together. For Google OAuth use custom Google credentials in Clerk with Drive API enabled, the drive.appdata scope allowed and the native callback allowlisted.
+- Manual export and import work independently of Drive authorization. The JSON file contains sensitive information, so only share it to a private destination. It is separate from the automatic Penny Cloud copy and the private appDataFolder snapshot.

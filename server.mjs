@@ -1,3 +1,4 @@
+import { driveBackup, uploadPortrait, removePortrait } from "./providers.mjs";
 // Penny Cloud. Run behind an HTTPS reverse proxy on a persistent volume.
 import nodemailer from "nodemailer";
 import { createServer } from "node:http";
@@ -64,6 +65,10 @@ function clerkAdapter({
         email: address.emailAddress.trim().toLowerCase(),
         subject: user.id,
       };
+    },
+    async google(subject) {
+      const {data}=await client.users.getUserOauthAccessToken(subject,"google");
+      return data.length===1 ? data[0].token : null;
     },
     remove: (subject) => client.users.deleteUser(subject),
   };
@@ -256,7 +261,7 @@ export function pennyServer(file, origin, send, coach, clerk, speak = elevenVoic
         try {
           identity = await clerk.identify(token);
         } catch {
-          return fail(401, "Sign in with a verified Clerk account.");
+          return fail(401, "Sign in with a verified account.");
         }
         const { email, id, subject } = identity;
         const mapped = await db.get(
@@ -281,6 +286,24 @@ export function pennyServer(file, origin, send, coach, clerk, speak = elevenVoic
         session = { email, subject, clerk: true };
       }
       if (!session) return fail(401, "Session expired. Sign in again.");
+      if (post && req.url === "/v1/drive") {
+        if (!session.clerk) return fail(403,"Sign in with Google first.");
+        const access=await clerk.google(session.subject).catch(()=>null);
+        if (!access) return fail(403,"Connect a Google account to use Drive backups.");
+        try {
+          return reply(200,await driveBackup(access,hash(session.subject),data));
+        } catch {
+          return fail(409,"Check Google Drive permissions and refresh your backup before retrying.");
+        }
+      }
+      if (post && req.url === "/v1/portrait") {
+        if (!process.env.IMAGEKIT_PRIVATE_KEY) return fail(503,"Photo uploads aren’t available yet.");
+        if(typeof data.photo!=="string" || data.photo.length>700000 || !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(data.photo))
+          return fail(400,"Choose a smaller JPEG photo.");
+        try {
+          return reply(200,await uploadPortrait(process.env.IMAGEKIT_PRIVATE_KEY,hash(session.subject||session.email),data.photo));
+        } catch {return fail(503,"Couldn’t upload this photo.");}
+      }
       if (post && req.url === "/v1/household") {
         const me = session.email,
           owner = data.owner || me;
@@ -397,7 +420,7 @@ export function pennyServer(file, origin, send, coach, clerk, speak = elevenVoic
         if (session.clerk) {
           if (data.confirm !== true)
             return fail(400, "Confirm deletion first.");
-          await clerk.remove(session.subject);
+
         } else {
           const user = await db.get(
             "SELECT salt,verifier FROM users WHERE email=?",
@@ -416,6 +439,9 @@ export function pennyServer(file, origin, send, coach, clerk, speak = elevenVoic
           if (!timingSafeEqual(user.verifier, key))
             return fail(403, "Incorrect password.");
         }
+        if(process.env.IMAGEKIT_PRIVATE_KEY)
+          await removePortrait(process.env.IMAGEKIT_PRIVATE_KEY,hash(session.subject||session.email));
+        if(session.clerk) await clerk.remove(session.subject);
         await db.batch([
           ...["members", "shared", "homes"].map((table) => [
             "DELETE FROM " + table + " WHERE owner=?",

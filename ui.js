@@ -297,6 +297,17 @@ export function Logo({ size = 24 }) {
 }
 export function Avatar({ size = 46 }) {
   const { demo, db } = useApp();
+  if (
+    !demo &&
+    typeof db.photo === "string" &&
+    db.photo.startsWith("data:image/jpeg;base64,")
+  )
+    return (
+      <Image
+        source={{ uri: db.photo }}
+        style={{ width: size, height: size, borderRadius: size }}
+      />
+    );
   return demo ? (
     <Image
       source={require("./assets/avatar.png")}
@@ -740,6 +751,7 @@ export function Shell({
   brand = false,
   right,
   noBack = false,
+  scrollRef,
   flush = false,
   background,
 }) {
@@ -835,6 +847,12 @@ export function Shell({
             </Animated.View>
           )}
           <Animated.ScrollView
+            ref={scrollRef}
+            onContentSizeChange={
+              scrollRef
+                ? () => scrollRef.current?.scrollToEnd({ animated: false })
+                : undefined
+            }
             keyboardShouldPersistTaps="handled"
             automaticallyAdjustKeyboardInsets
             onScroll={handle}

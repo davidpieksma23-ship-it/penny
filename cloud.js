@@ -14,6 +14,21 @@ export function isBudget(db) {
   const entity = (v) => v && text(v.id) && text(v.name);
   return !!(
     db &&
+    (db.photo == null ||
+      (text(db.photo) &&
+        db.photo.startsWith("data:image/jpeg;base64,") &&
+        db.photo.length <= 700000)) &&
+    (db.conversations == null ||
+      list(
+        db.conversations,
+        (v) =>
+          v &&
+          text(v.question) &&
+          text(v.answer) &&
+          text(v.date) &&
+          (v.thread == null || text(v.thread)) &&
+          (v.id == null || text(v.id)),
+      )) &&
     (!db.weekPlan ||
       (date(db.weekPlan.start) &&
         list(db.weekPlan.amounts, (n) => Number.isSafeInteger(n) && n >= 0))) &&

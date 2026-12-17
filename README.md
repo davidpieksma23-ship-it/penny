@@ -119,3 +119,17 @@ Screen review
 - Account & sync exposed the endpoint. The email identifies the account.
 - Profile repeated account and currency entries. One grouped list separates budget currency from exchange rates.
 - Privacy led back to Profile. It opens the dedicated controls directly.
+
+### Chat and profile (3.2.6)
+
+Deploy this revision to Render before using the new provider routes.
+
+- ImageKit uploads use the server-only IMAGEKIT_PRIVATE_KEY. Allow private file upload, list and delete access. The backend stores a private file in /penny/avatars. The budget contains its own inline copy for offline use. Removing the local photo does not delete the remote copy. Account deletion checks for and removes the matching ImageKit file when configured.
+- Use a Google OAuth client in Clerk with the Google Drive API enabled in Google Cloud. Allow the https://www.googleapis.com/auth/drive.appdata scope in OAuth consent and the existing native callback in Clerk. Connect or renew Google permissions from Profile. The server requests the linked account token through Clerk. Drive holds one manual backup per Penny identity in appDataFolder. Replacements require confirmation. A restore disables sync and retains the previous local snapshot. Independent Drive backups remain after deleting Penny. The server request limit is 4 MiB.
+- Verify a real provider round trip with a disposable account before production. No Sentry configuration in this release.
+
+Screen review
+- Chat had competing settings and a single reply. A pinned composer, chronological thread and menu keep the conversation visible.
+- History separates threads and offers search. Existing saved messages form one previous thread. New chats save by default unless disabled. Online guidance sends the current question and summary only.
+- Profile groups photo and Drive actions with the account. Deletion is separated below the groups with explicit confirmation.
+- Photo distinguishes local selection from private upload. Drive separates checking a snapshot from replacing either copy.

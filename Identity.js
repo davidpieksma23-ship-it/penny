@@ -1,5 +1,8 @@
 import { makeRedirectUri } from "expo-auth-session";
-import { maybeCompleteAuthSession } from "expo-web-browser";
+import {
+  openAuthSessionAsync,
+  maybeCompleteAuthSession,
+} from "expo-web-browser";
 import { clerkFlow, socialLogin } from "./clerkFlow";
 import React, { createContext, useContext, useEffect } from "react";
 import { ClerkProvider, useSSO, useAuth, useUser } from "@clerk/expo";
@@ -52,6 +55,38 @@ function Bridge({ children }) {
     <identity.Provider
       value={{
         ready: isLoaded,
+        googleEmail: user?.externalAccounts.find((a) => a.provider === "google")
+          ?.emailAddress,
+        async connectDrive() {
+          const redirectUrl = makeRedirectUri({
+            scheme: "com.paytin.budget",
+            path: "sso-callback",
+          });
+          const options = {
+            redirectUrl,
+            additionalScopes: ["https://www.googleapis.com/auth/drive.appdata"],
+            oidcPrompt: "consent",
+          };
+          const google = user.externalAccounts.find(
+            (a) => a.provider === "google",
+          );
+          const linked = google
+            ? await google.reauthorize(options)
+            : await user.createExternalAccount({
+                ...options,
+                strategy: "oauth_google",
+              });
+          const url = linked.verification?.externalVerificationRedirectURL;
+          if (url) {
+            const result = await openAuthSessionAsync(
+              url.toString(),
+              redirectUrl,
+            );
+            if (result.type !== "success") return false;
+          }
+          await user.reload();
+          return true;
+        },
         account:
           marker && email
             ? { email, token: marker, base: server, clerk: true }

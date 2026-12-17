@@ -91,9 +91,9 @@ export function Security() {
         />
       )}
       <Row
-        title="AI memory"
-        value={db.memory ? "On" : "Off"}
-        press={() => save({ memory: !db.memory })}
+        title="Save chats"
+        value={db.memory !== false ? "On" : "Off"}
+        press={() => save({ memory: db.memory === false })}
       />
       {demo ? (
         <T>Demo changes are temporary and never sync.</T>
@@ -422,6 +422,28 @@ export function Auth() {
         <T>Checking session…</T>
       </Shell>
     );
+  if (account && p.deletion)
+    return (
+      <Shell setup title="Delete account">
+        <T b>{account.email}</T>
+        <T>
+          This permanently deletes your Penny account and its cloud budget. This
+          device’s budget and independent Google Drive backups remain.
+        </T>
+        {!clerk && pass}
+        {confirm === "delete" ? (
+          <Action
+            disabled={busy}
+            title="Permanently delete account"
+            press={() => run("delete")}
+          />
+        ) : (
+          <Action title="Delete account" press={() => ask("delete")} />
+        )}
+        <Link title="Cancel" disabled={busy} press={() => nav.goBack()} />
+        <Notice text={error} />
+      </Shell>
+    );
   if (account && completed)
     return (
       <Shell setup brand back={() => finish(false)}>
@@ -558,7 +580,7 @@ export function Auth() {
               <View style={s.panel}>
                 <T>
                   {confirm === "delete"
-                    ? "Delete this account and all cloud data permanently?"
+                    ? "Delete your Penny account and cloud budget? Device data and Google Drive backups remain."
                     : confirm === "upload"
                       ? "Replace the cloud copy with this device’s data?"
                       : "Replace this device’s budget with the cloud copy? Export any changes first."}
@@ -608,6 +630,9 @@ export function Auth() {
   return (
     <Shell setup brand back={back}>
       <View style={{ gap: 10 }}>
+        {p.deletion && !note && (
+          <T>Sign in to the account you want to delete.</T>
+        )}
         <Print
           key={mode}
           id={mode === "second" ? "verify" : mode}

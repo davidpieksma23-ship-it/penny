@@ -821,6 +821,12 @@ export function Settings() {
         [
           "Account & privacy",
           [
+            !demo && ["Profile photo", User, () => go("Portrait")],
+            !demo && [
+              "Google Drive backup",
+              Upload,
+              () => go("Backup", { drive: true }),
+            ],
             !demo && ["Account & sync", ShieldCheck, () => go("Auth")],
             ["Privacy", LockKeyhole, () => go("Security")],
             Platform.OS === "android" &&
@@ -891,6 +897,13 @@ export function Settings() {
           ))}
         </View>
       ))}
+      {!demo && (
+        <Row
+          title="Delete account"
+          icon={LockKeyhole}
+          press={() => go("Auth", { deletion: true })}
+        />
+      )}
       <Action
         light
         title={demo ? "Exit demo" : "Back to welcome"}

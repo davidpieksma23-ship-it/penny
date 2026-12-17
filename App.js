@@ -1,3 +1,4 @@
+import { Portrait } from "./Portrait";
 import { edition } from "./Edition";
 import { planningScreens } from "./Planning";
 import { Identity } from "./Identity";
@@ -72,6 +73,7 @@ import {
 } from "./More";
 import { depthPages } from "./Depth";
 const pages = {
+  Portrait,
   ...depthPages,
   Directory: edition.Directory,
   ...planningScreens,
@@ -261,8 +263,14 @@ function BudgetApp() {
     month(now);
   }, [now]);
   theme(dark);
+  const currentBudget = useRef(db);
+  currentBudget.current = db;
   function save(changes) {
-    const next = { ...db, ...changes };
+    const current = currentBudget.current;
+    if (typeof changes === "function") changes = changes(current);
+    if (!changes) return;
+    const next = { ...current, ...changes };
+    currentBudget.current = next;
     if (demo) setSample(next);
     else {
       setUser(next);

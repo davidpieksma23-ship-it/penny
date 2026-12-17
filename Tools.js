@@ -11,7 +11,8 @@ import {
 } from "./Paper";
 import { Dictate } from "./Speak";
 import { usePennyVoice } from "./PennyVoice";
-import { Send, ChevronLeft, Volume2 } from "lucide-react-native";
+import { threads } from "./chat";
+import { Menu, Send, ChevronLeft, Volume2 } from "lucide-react-native";
 import { TextInput } from "react-native";
 import { white, ink } from "./ui";
 import { Panel, Art, Big } from "./Scenes";
@@ -496,13 +497,36 @@ export function Companion() {
     f = forecast(db, today),
     tip = guidance(db, today, f);
   const [query, type] = useState(""),
-    [answer, setAnswer] = useState(""),
+    [menu, show] = useState(""),
+    [search, find] = useState(""),
+    [temporary, keep] = useState([]),
+    [selected, select] = useState(null),
     [busy, wait] = useState(false),
     [consent, allow] = useState(false);
   const l = ledger(db, today.slice(0, 7), today);
   const [purchase, priceFor] = useState(0);
-  const [last, asked] = useState(""),
-    [notice, notify] = useState(""),
+  const scrollRef = React.useRef(null);
+  const stored = db.conversations || [];
+  const groups = threads(
+    temporary.length
+      ? [...temporary, ...stored].sort(
+          (a, b) => parseInt(b.id || "0", 36) - parseInt(a.id || "0", 36),
+        )
+      : stored,
+  );
+  const thread = selected || groups.keys().next().value || "first";
+  const messages = groups.get(thread) || [];
+  function switchChat(id) {
+    select(id);
+    show("");
+    find("");
+    priceFor(0);
+    type("");
+    notify("");
+    requireLogin(false);
+    audio.stop();
+  }
+  const [notice, notify] = useState(""),
     [spoken, read] = useState(!!db.spoken);
   const [onlineVoice, enableVoice] = useState(false);
   const [needsLogin, requireLogin] = useState(false);
@@ -512,23 +536,37 @@ export function Companion() {
     const result = await request(auth.base, "voice", { text }, auth.token);
     return result.audio;
   }
-  const audio = usePennyVoice(spoken, db.locale, notify, onlineVoice && synthesize);
-  function set(text) {
-    asked(query);
-    setAnswer(text);
-    type("");
-    notify("");
-    if (spoken) audio.speak(text);
-    if (db.memory)
-      save({
-        conversations: [
-          { question: query, answer: text, date: today },
-          ...(db.conversations || []),
-        ].slice(0, 20),
-      });
-  }
+  const audio = usePennyVoice(
+    spoken,
+    db.locale,
+    notify,
+    onlineVoice && synthesize,
+  );
   async function send() {
     if (busy || !query.trim() || !f) return;
+    const id = Date.now().toString(36);
+    const row = { id, thread, question: query.trim(), date: today, answer: "" };
+    select(thread);
+    const remember = db.memory !== false;
+    if (remember)
+      save((current) => ({
+        conversations: [row, ...(current.conversations || [])],
+      }));
+    else keep((old) => [row, ...old]);
+    type("");
+    notify("");
+    function set(text) {
+      const update = (rows) =>
+        rows.map((v) => (v.id === id ? { ...v, answer: text } : v));
+      if (remember)
+        save((current) =>
+          current.conversations?.some((v) => v.id === id)
+            ? { conversations: update(current.conversations) }
+            : null,
+        );
+      else keep(update);
+      if (spoken) audio.speak(text);
+    }
     requireLogin(false);
     const amount = /spend|buy|afford|purchase|cost|price/i.test(query)
       ? query.replace(/,(?=\d{3}\b)/g, "").match(/\d{1,9}(?:\.\d{1,2})?/)
@@ -567,7 +605,9 @@ export function Companion() {
                 " per day."
               : /sav/i.test(query)
                 ? `Your savings plan has ${money(l.available)} unassigned. Check your available cash before moving it.`
-                : /^(hi|hey|hello|good (morning|evening|afternoon))\b/i.test(query.trim())
+                : /^(hi|hey|hello|good (morning|evening|afternoon))\b/i.test(
+                      query.trim(),
+                    )
                   ? "Hi! I’m Penny. What would you like to plan today?"
                   : /balance|left|short|payday|available/i.test(query)
                     ? tip.text
@@ -597,7 +637,18 @@ export function Companion() {
   }
   return (
     <Shell
-      brand
+      title="Ask Penny"
+      scrollRef={scrollRef}
+      right={
+        <Btn
+          label="Chat menu"
+          disabled={busy}
+          style={s.round}
+          onPress={() => show("Chat menu")}
+        >
+          <Menu color={ink} size={23} />
+        </Btn>
+      }
       setup
       footer={
         f ? (
@@ -638,146 +689,217 @@ export function Companion() {
                   minHeight: 44,
                 }}
               />
+              <Btn
+                label="Send"
+                disabled={busy || !query.trim()}
+                onPress={send}
+                style={[
+                  s.round,
+                  { backgroundColor: query.trim() ? paint[6] : white },
+                ]}
+              >
+                <Send color={query.trim() ? white : gray} size={21} />
+              </Btn>
             </View>
-            <Action
-              title={busy ? "Thinking…" : "Send"}
-              style={{ backgroundColor: paint[6] }}
-              disabled={busy || !query.trim()}
-              press={send}
-            />
           </>
         ) : null
       }
       footerColor={white}
     >
-      <Print id="chat" label="Ask Penny" />
-      <Link
-        title={audio.playing ? "Stop greeting" : "Hear Penny’s greeting"}
-        press={audio.playing ? audio.stop : audio.greet}
-      />
-      <Panel>
-        {!!last && (
-          <View style={s.row}>
-            <Print id="avatar" max={60} />
-            <View
-              style={[
-                s.fill,
-                { padding: 13, backgroundColor: paint[2], borderRadius: 18 },
-              ]}
+      {!messages.length && (
+        <View style={[s.fill, s.center, { gap: 12 }]}>
+          <Print id="face" max={84} />
+          <H size={21}>What’s on your mind?</H>
+          <T c={gray}>Ask about bills, savings or a purchase.</T>
+        </View>
+      )}
+      {messages.map((v, i) => (
+        <View key={v.id || i} style={{ gap: 12 }}>
+          <View
+            style={{
+              alignSelf: "flex-end",
+              maxWidth: "84%",
+              backgroundColor: paint[2],
+              padding: 14,
+              borderRadius: 18,
+              borderBottomRightRadius: 4,
+            }}
+          >
+            <T>{v.question}</T>
+          </View>
+          <View style={[s.row, { alignItems: "flex-start", gap: 8 }]}>
+            <Btn
+              label="Read reply"
+              disabled={!v.answer}
+              onPress={() => audio.speak(v.answer)}
             >
-              <T b size={18}>
-                {last}
+              <Print id="face" max={40} />
+            </Btn>
+            <View
+              style={{
+                flexShrink: 1,
+                maxWidth: "80%",
+                backgroundColor: paint[3],
+                padding: 14,
+                borderRadius: 18,
+                borderTopLeftRadius: 4,
+              }}
+            >
+              <T accessibilityLiveRegion="polite">
+                {v.answer ||
+                  (busy && i === messages.length - 1
+                    ? "Thinking…"
+                    : "Reply interrupted. Please ask again.")}
               </T>
             </View>
-          </View>
-        )}
-        <View style={s.row}>
-          <Btn
-            label="Read reply"
-            onPress={() => audio.speak(answer || voice(db, tip.text))}
-          >
-            <Print id="face" max={60} />
-          </Btn>
-          <View
-            style={[
-              s.fill,
-              { padding: 14, backgroundColor: paint[4], borderRadius: 18 },
-            ]}
-          >
-            <T b size={18} accessibilityLiveRegion="polite">
-              {busy ? "Thinking…" : answer || voice(db, tip.text)}
-            </T>
           </View>
         </View>
-        {!busy && !!last && <Purchase key={last} amount={purchase} />}
-        {!f ? (
-          <Action
-            title="Confirm pay and balance"
-            press={() => go("Income", { edit: true })}
-          />
-        ) : (
-          <>
-            <View style={s.split}>
-              <Link title="See forecast ›" press={() => go("Projection")} />
-              <Link title="What if?" press={() => go("Simulation")} />
-            </View>
-            {!last && (
-              <Chips
-                items={["Savings", "Pace", "Purchase"]}
-                index={-1}
-                change={(i) =>
-                  type(
-                    [
-                      "How can I save more?",
-                      "How is my spending pace?",
-                      "Can I spend 100 today?",
-                    ][i],
-                  )
-                }
-              />
-            )}
-            <View style={{ flexGrow: 1 }} />
-            <Toggle
-              title="Remember this"
-              value={!!db.memory}
-              set={(memory) => save({ memory })}
-            />
-            {db.memory && (
-              <T size={13} c={gray}>
-                Keep the last 20 exchanges in your budget and backups.
-              </T>
-            )}
-            <Toggle
-              title="Speak replies"
-              value={spoken}
-              set={(v) => {
-                read(v);
-                save({ spoken: v });
-                if (v) audio.greet();
-                else { enableVoice(false); audio.stop(); }
-              }}
-            />
-            {!demo && (
-              <>
-                <Toggle title="Online guidance" value={consent} set={allow} />
-                {consent && (
-                  <T c={gray} size={14}>
-                    Your question, country, tone, goal and totals go to your
-                    server and AI provider. Leave personal details out.
-                  </T>
-                )}
-              </>
-            )}
-            {!demo && spoken && (
-              <>
-                <Toggle title="ElevenLabs voice" value={onlineVoice} set={(v) => {
-                  audio.stop();
-                  enableVoice(v);
-                }} />
-                <T c={gray} size={14}>
-                  Sends spoken reply text, including any amounts, to ElevenLabs through your account. Uses your phone voice if unavailable.
-                </T>
-              </>
-            )}
-            {!!notice && <T>{notice}</T>}
-            {needsLogin && <Link title="Sign in for online answers" press={() => go("Auth")} />}
-            {!!db.conversations?.length && (
-              <>
-                <Link
-                  title="Clear saved conversations"
-                  press={() => save({ conversations: [] })}
-                />
-                {db.conversations.map((v, i) => (
-                  <Panel key={i}>
-                    <T b>{v.question}</T>
-                    <T>{v.answer}</T>
-                  </Panel>
+      ))}
+      {!busy && purchase > 0 && (
+        <Purchase key={messages.length} amount={purchase} />
+      )}
+      {!f && (
+        <Action
+          title="Confirm pay and balance"
+          press={() => go("Income", { edit: true })}
+        />
+      )}
+      {!!notice && <T c={gray}>{notice}</T>}
+      {needsLogin && (
+        <Link title="Sign in for online answers" press={() => go("Auth")} />
+      )}
+      {!!menu && (
+        <Sheet title={menu} close={() => show("")}>
+          {menu === "History" ? (
+            <>
+              <Field label="Search chats" value={search} set={find} />
+              {[...groups]
+                .filter(([, rows]) =>
+                  rows.some((v) =>
+                    v.question.toLowerCase().includes(search.toLowerCase()),
+                  ),
+                )
+                .map(([id, rows]) => (
+                  <Row
+                    key={id}
+                    title={rows[0].question.slice(0, 62)}
+                    sub={rows.at(-1).date + " · " + rows.length + " exchanges"}
+                    press={() => switchChat(id)}
+                  />
                 ))}
-              </>
-            )}
-          </>
-        )}
-      </Panel>
+              {!groups.size && <T>No conversations yet.</T>}
+              {!!messages.length && (
+                <Link
+                  title="Delete current chat"
+                  press={() => show("Delete chat?")}
+                />
+              )}
+            </>
+          ) : menu === "Delete chat?" ? (
+            <>
+              <T>
+                This removes this conversation from your budget. Existing
+                backups may still contain it.
+              </T>
+              <Action
+                title="Delete chat"
+                press={() => {
+                  const other = (v) => (v.thread || "previous") !== thread;
+                  save({ conversations: stored.filter(other) });
+                  keep(temporary.filter(other));
+                  switchChat(null);
+                }}
+              />
+            </>
+          ) : (
+            <>
+              <Row
+                title="New chat"
+                icon={Plus}
+                press={() => switchChat(Date.now().toString(36))}
+              />
+              <Row
+                title="History"
+                icon={MessageCircle}
+                press={() => show("History")}
+              />
+              <Row
+                title={
+                  audio.playing ? "Stop greeting" : "Hear Penny’s greeting"
+                }
+                icon={Volume2}
+                press={audio.playing ? audio.stop : audio.greet}
+              />
+              <View style={s.split}>
+                <Link
+                  title="See forecast"
+                  press={() => {
+                    show("");
+                    go("Projection");
+                  }}
+                />
+                <Link
+                  title="What if?"
+                  press={() => {
+                    show("");
+                    go("Simulation");
+                  }}
+                />
+              </View>
+              <Toggle
+                title="Save chats"
+                value={db.memory !== false}
+                set={(memory) => save({ memory })}
+              />
+              <T c={gray} size={14}>
+                Saved chats are included in your budget and backups. Unsaved
+                messages disappear when you leave.
+              </T>
+              <Toggle
+                title="Speak replies"
+                value={spoken}
+                set={(v) => {
+                  read(v);
+                  save({ spoken: v });
+                  if (v) audio.greet();
+                  else {
+                    enableVoice(false);
+                    audio.stop();
+                  }
+                }}
+              />
+              {!demo && (
+                <>
+                  <Toggle title="Online guidance" value={consent} set={allow} />
+                  {consent && (
+                    <T c={gray} size={14}>
+                      Your question, country, tone, goal and totals go to your
+                      server and AI provider. Leave personal details out.
+                    </T>
+                  )}
+                </>
+              )}
+              {!demo && spoken && (
+                <>
+                  <Toggle
+                    title="ElevenLabs voice"
+                    value={onlineVoice}
+                    set={(v) => {
+                      audio.stop();
+                      enableVoice(v);
+                    }}
+                  />
+                  <T c={gray} size={14}>
+                    Sends spoken reply text, including any amounts, to
+                    ElevenLabs through your account. Uses your phone voice if
+                    unavailable.
+                  </T>
+                </>
+              )}
+            </>
+          )}
+        </Sheet>
+      )}
     </Shell>
   );
 }

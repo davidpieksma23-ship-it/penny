@@ -194,7 +194,11 @@ export function Debts() {
             <Row
               key={d.id}
               title={d.name}
-              sub={d.apr + "% APR · " + money(major(d.minimum)) + " minimum"}
+              sub={
+                d.due
+                  ? "Due " + d.due + " · Check daily charges"
+                  : d.apr + "% APR · " + money(major(d.minimum)) + " minimum"
+              }
               value={money(major(d.balance))}
               press={() =>
                 edit({

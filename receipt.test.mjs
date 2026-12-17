@@ -1,0 +1,60 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { receiptProposal } from "./receiptLogic.js";
+import { blank, ledger } from "./data.js";
+import { balance, reconcile, encode, decode } from "./wallet.js";
+import { isBudget } from "./cloud.js";
+const db = {
+  ...blank(),
+  currency: "KES",
+  wallets: reconcile(blank(), "Cash", 765.11),
+};
+const today = "2026-12-17",
+  time = new Date(today + "T12:00:00").getTime();
+function post(b, item) {
+  const p = receiptProposal(
+    b,
+    today,
+    { currency: "KES", time, ...item },
+    "Cash",
+    1,
+    "",
+  );
+  assert.ok(p.change, p.title);
+  const updated = decode(encode({ ...b, ...p.change }));
+  assert.ok(isBudget(updated));
+  return updated;
+}
+test("Fuliza is funding and only the fee increases spending", () => {
+  const paid = post(db, { kind: "expense", amount: 800, fee: 13, id: "one" });
+  assert.equal(balance(paid, "Cash"), -4789);
+  const next = post(paid, {
+    kind: "fuliza",
+    amount: 47.89,
+    outstanding: 48.37,
+    fee: 0.48,
+    id: "two",
+  });
+  assert.equal(balance(next, "Cash"), 0);
+  assert.equal(next.debts[0].balance, 4837);
+  const l = ledger(next, "2026-12", today);
+  assert.equal(l.income, 0);
+  assert.equal(l.spent, 813.48);
+  assert.equal(
+    receiptProposal(next, today, { id: "two" }, "Cash", 1, "").change,
+    undefined,
+  );
+});
+test("Ziidi moves assets without inflating income or expenses", () => {
+  const moved = post(db, {
+    kind: "invest",
+    amount: 67,
+    id: "z",
+    savingsBalance: 12175.89,
+  });
+  assert.equal(balance(moved, "Ziidi"), 1217589);
+  const back = post(moved, { kind: "withdraw", amount: 67, id: "w" });
+  assert.equal(balance(back, "Cash"), 76511);
+  const l = ledger(back, "2026-12", today);
+  assert.equal(l.income + l.spent, 0);
+});

@@ -306,6 +306,8 @@ export function applyProposal(p, current, today) {
     "currency",
     "rows",
     "plans",
+    "debts",
+    "accounts",
     "base",
     "bills",
     "goals",

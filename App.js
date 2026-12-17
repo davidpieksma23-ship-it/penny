@@ -24,6 +24,7 @@ import {
   StatusBar,
   Platform,
   Keyboard,
+  DeviceEventEmitter,
   Linking,
   AppState,
   useColorScheme,
@@ -189,8 +190,18 @@ function BudgetApp() {
     Linking.getInitialURL()
       .then(open)
       .catch(() => {});
+    const instant = DeviceEventEmitter.addListener("PennyTransaction", () => {
+      if (
+        AppState.currentState === "active" &&
+        navigationRef.current?.getCurrentRoute()?.name === "Home"
+      )
+        requestReview(true);
+    });
     const sub = Linking.addEventListener("url", (e) => open(e.url));
-    return () => sub.remove();
+    return () => {
+      instant.remove();
+      sub.remove();
+    };
   }, []);
   useEffect(() => {
     if (!ready || !reviewRequested || locked || !user || demo) return;

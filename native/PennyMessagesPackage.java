@@ -6,16 +6,21 @@ import android.content.*;
 import java.util.*;
 import org.json.*;
 public class PennyMessagesPackage implements ReactPackage {
+ static java.lang.ref.WeakReference<ReactApplicationContext> active=new java.lang.ref.WeakReference<>(null);
+ static void signal(){
+   ReactApplicationContext context=active.get();
+   if(context!=null&&context.hasActiveReactInstance())context.emitDeviceEvent("PennyTransaction",null);
+ }
  public List createViewManagers(ReactApplicationContext c){return Collections.emptyList();}
  public List<NativeModule> createNativeModules(ReactApplicationContext c){return Collections.singletonList(new Messages(c));}
  public static class Messages extends ReactContextBaseJavaModule {
  final ReactApplicationContext ctx;
  final SharedPreferences prefs;
- Messages(ReactApplicationContext c){super(c);ctx=c;prefs=PennyListener.prefs(c);}
+ Messages(ReactApplicationContext c){super(c);ctx=c;active=new java.lang.ref.WeakReference<>(c);prefs=PennyListener.prefs(c);}
  public String getName(){return "PennyMessages";}
  @ReactMethod public void configure(boolean on,Promise promise){
  try{
- if(on)prefs.edit().putBoolean("on",true).apply();
+ if(on)prefs.edit().putBoolean("on",true).putLong("since",prefs.getLong("since",System.currentTimeMillis())).apply();
  else {prefs.edit().clear().apply();ctx.getSystemService(android.app.NotificationManager.class).cancel(7601);}
  ctx.startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
  promise.resolve(true);

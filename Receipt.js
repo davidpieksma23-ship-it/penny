@@ -1,0 +1,266 @@
+import React, { useState } from "react";
+import { View, useWindowDimensions } from "react-native";
+import Animated, { FadeInDown } from "react-native-reanimated";
+import {
+  ArrowUpRight,
+  ArrowDownLeft,
+  Wallet,
+  LayoutGrid,
+  Pencil,
+  ChevronRight,
+} from "lucide-react-native";
+import {
+  T,
+  Shell,
+  Btn,
+  Action,
+  Field,
+  Link,
+  s,
+  gray,
+  ink,
+  mint,
+  useApp,
+  useMotionOff,
+  catIcon,
+} from "./ui";
+import { ReceiptCat } from "./ReceiptCat";
+import { receiptProposal } from "./receiptLogic";
+import { round } from "./data";
+import { colors } from "./Paper";
+
+function Option({ Icon, title, value, on, color }) {
+  return (
+    <Btn
+      onPress={on}
+      label={title + ", " + (value || "Choose")}
+      style={[
+        s.row,
+        { minHeight: 60, borderTopWidth: 1, borderColor: "#dfd7cc" },
+      ]}
+    >
+      <View
+        style={[
+          s.center,
+          { width: 40, height: 40, borderRadius: 12, backgroundColor: color },
+        ]}
+      >
+        <Icon size={22} color={ink} />
+      </View>
+      <T b style={s.fill}>
+        {title}
+      </T>
+      <T c={gray} style={{ maxWidth: "44%" }}>
+        {value || "Choose"}
+      </T>
+      <ChevronRight color={ink} size={20} />
+    </Btn>
+  );
+}
+export function Receipt({ item, clear, Approval }) {
+  const { db, today, choose, go } = useApp(),
+    still = useMotionOff(),
+    { width } = useWindowDimensions();
+  const { kind, income, amount, fee, provider, party, currency } = item;
+  const credit = kind === "fuliza",
+    savings = kind === "invest" || kind === "withdraw",
+    incoming = income || kind === "withdraw" || credit;
+  const methods = (db.wallets || [])
+    .map((w) => w.name)
+    .filter((n) => !savings || n.toLowerCase() !== "ziidi");
+  const linked =
+    item.link && db.rows.find((t) => t.link === item.link && t.cat >= 0);
+  const [method, setMethod] = useState(
+    linked?.method ||
+      methods.find((n) => provider !== "Bank" && /^m[- ]?pesa$/i.test(n)) ||
+      (methods.length === 1 ? methods[0] : ""),
+  );
+  const [note, type] = useState(""),
+    [cat, pick] = useState(-1),
+    [preview, set] = useState(null);
+  const money = (v) =>
+    currency + " " + v.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  const date = new Date(item.time);
+  const label = credit
+    ? "Overdraft"
+    : savings
+      ? incoming
+        ? "Withdrawal"
+        : "Investment"
+      : income
+        ? "Money received"
+        : "Money sent";
+  const Arrow = incoming ? ArrowDownLeft : ArrowUpRight;
+  const line = (name, value, b = false) => (
+    <View style={s.split}>
+      <T b={b} size={16} style={s.fill}>
+        {name}
+      </T>
+      <T b={b} size={16}>
+        {value}
+      </T>
+    </View>
+  );
+  const size = Math.min(134, width * 0.31);
+  return (
+    <Shell
+      setup
+      title={
+        credit
+          ? "Review Fuliza"
+          : savings
+            ? "Review transfer"
+            : income
+              ? "Review income"
+              : "Review payment"
+      }
+    >
+      <View
+        style={{
+          backgroundColor: "#ffe89b",
+          padding: 17,
+          borderRadius: 22,
+          gap: 9,
+        }}
+      >
+        <View style={s.row}>
+          <Arrow size={23} color={ink} />
+          <T b size={16}>
+            {provider || "Transaction"} · {label}
+          </T>
+        </View>
+        <View style={[s.row, { gap: 2 }]}>
+          <View style={[s.fill, { gap: 6 }]}>
+            <T b size={36} adjustsFontSizeToFit numberOfLines={1}>
+              {money(amount)}
+            </T>
+            {!!party && (
+              <T b size={19}>
+                {income ? "From " : "To "}
+                {party}
+              </T>
+            )}
+            <T size={14}>
+              {date.toLocaleDateString("en-GB", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+              })}{" "}
+              ·{" "}
+              {date.toLocaleTimeString("en-US", {
+                hour: "numeric",
+                minute: "2-digit",
+              })}
+            </T>
+          </View>
+          <Animated.View
+            entering={still ? undefined : FadeInDown.duration(300)}
+          >
+            <ReceiptCat size={size} />
+          </Animated.View>
+        </View>
+        <View style={{ height: 16, justifyContent: "center" }}>
+          <View
+            style={{
+              borderTopWidth: 1.5,
+              borderStyle: "dashed",
+              borderColor: ink,
+            }}
+          />
+          {["left", "right"].map((side) => (
+            <View
+              key={side}
+              style={{
+                position: "absolute",
+                [side]: -29,
+                width: 24,
+                height: 24,
+                borderRadius: 12,
+                backgroundColor: mint,
+              }}
+            />
+          ))}
+        </View>
+        {fee != null &&
+          line(credit ? "Access fee" : "Transaction fee", money(fee))}
+        {credit ? (
+          <>
+            {line("Outstanding", money(item.outstanding), true)}
+            {!!item.due && line("Due", item.due)}
+          </>
+        ) : savings ? (
+          line(
+            "Ziidi balance",
+            item.savingsBalance == null
+              ? "Not reported"
+              : money(item.savingsBalance),
+            true,
+          )
+        ) : (
+          line(
+            income
+              ? "Net received"
+              : fee == null
+                ? "Amount paid"
+                : "Total spent",
+            money(round(amount + (income ? -1 : 1) * (fee || 0))),
+            true,
+          )
+        )}
+      </View>
+      <T b size={22}>
+        {credit
+          ? "Which account used Fuliza?"
+          : savings
+            ? incoming
+              ? "Where did it go?"
+              : "Where did it come from?"
+            : income
+              ? "What was this income for?"
+              : "What was this for?"}
+      </T>
+      {credit && (
+        <T size={14}>
+          This records the credit and fee separately from the original payment.
+        </T>
+      )}
+      <Field
+        label="Note"
+        icon={Pencil}
+        placeholder="Add a note (optional)"
+        value={note}
+        set={type}
+      />
+      {!income && !credit && !savings && (
+        <Option
+          title="Category"
+          value={db.names[cat]}
+          color={colors[4]}
+          Icon={cat < 0 ? LayoutGrid : catIcon(cat)}
+          on={() => choose("Category", db.names.slice(0, -1), cat, pick)}
+        />
+      )}
+      <Option
+        title="Account"
+        value={method}
+        color={colors[2]}
+        Icon={Wallet}
+        on={() =>
+          methods.length
+            ? choose("Account", methods, methods.indexOf(method), (i) =>
+                setMethod(methods[i]),
+              )
+            : go("Wallets")
+        }
+      />
+      <Action
+        title="Review entry"
+        press={() => set(receiptProposal(db, today, item, method, cat, note))}
+      />
+      <View style={s.center}>
+        <Link title="Dismiss" press={clear} />
+      </View>
+      <Approval proposal={preview} set={set} done={clear} />
+    </Shell>
+  );
+}

@@ -1,3 +1,5 @@
+import { Receipt } from "./Receipt";
+import { DeviceEventEmitter } from "react-native";
 import React, { useState, useEffect } from "react";
 import { Linking, NativeModules, AppState } from "react-native";
 import { T, Shell, Field, Row, Action, Link, Sheet, useApp, gray } from "./ui";
@@ -20,10 +22,12 @@ function useInbox() {
       } catch {}
     };
     refresh();
+    const instant = DeviceEventEmitter.addListener("PennyTransaction", refresh);
     const event = AppState.addEventListener("change", refresh),
       timer = setInterval(refresh, 5000);
     return () => {
       live = false;
+      instant.remove();
       event.remove();
       clearInterval(timer);
     };
@@ -78,62 +82,6 @@ export function Approval({ proposal: p, set, done }) {
     </Sheet>
   );
 }
-function Draft({ item, clear }) {
-  const { db, today, money } = useApp();
-  const [name, type] = useState(""),
-    [category, pick] = useState(""),
-    [method, choose] = useState(db.wallets?.[0]?.name || ""),
-    [p, set] = useState(null);
-  const day = iso(new Date(item.time));
-  return (
-    <>
-      <T b>What was this transaction for?</T>
-      <T>
-        {day} · {item.income ? "Received" : "Paid"} {item.currency}{" "}
-        {item.amount}
-      </T>
-      {db.currency !== item.currency ? (
-        <T>
-          Different currency. Enter a converted amount manually in Activity.
-        </T>
-      ) : (
-        <>
-          <Field label="Purpose" value={name} set={type} />
-          {!item.income && (
-            <Select
-              label="Category"
-              items={db.names.slice(0, -1)}
-              value={category}
-              set={pick}
-            />
-          )}
-          <Select
-            label="Account"
-            items={(db.wallets || []).map((w) => w.name)}
-            value={method}
-            set={choose}
-          />
-          <Action
-            title="Review entry"
-            press={() =>
-              set(
-                propose(db, today, "", {
-                  ...item,
-                  day,
-                  name,
-                  method,
-                  cat: db.names.indexOf(category),
-                }),
-              )
-            }
-          />
-          <Approval proposal={p} set={set} done={clear} />
-        </>
-      )}
-      <Link title="Dismiss transaction" press={clear} />
-    </>
-  );
-}
 const products = [
   [
     "NCBA fixed deposit",
@@ -171,20 +119,22 @@ export function Advisor() {
       },
     );
   const category = l.used.reduce((a, v, i) => (v > l.used[a] ? i : a), 0);
+  if (item)
+    return (
+      <Receipt
+        key={item.id}
+        item={item}
+        Approval={Approval}
+        clear={() =>
+          bridge
+            .dismiss(item.id)
+            .then(() => hide([...dismissed, item.id]))
+            .catch(() => tell("Couldn’t clear that transaction."))
+        }
+      />
+    );
   return (
     <Shell setup title="Budget check-in">
-      {item && (
-        <Draft
-          key={item.id}
-          item={item}
-          clear={() =>
-            bridge
-              .dismiss(item.id)
-              .then(() => hide([...dismissed, item.id]))
-              .catch(() => tell("Couldn’t clear that transaction."))
-          }
-        />
-      )}
       <T b size={22}>
         {title}
       </T>
@@ -346,8 +296,9 @@ export function Advisor() {
           <T>
             Android notification access can expose all notifications. Penny
             checks new M-PESA and supported bank alerts from Messages on this
-            phone. It keeps up to 50 dates, amounts and directions privately
-            until review. No message text is saved or sent. Confirm each entry
+            phone. It keeps up to 50 receipts on this phone until review,
+            including fees, abbreviated names and reported savings or loan
+            balances. No message text is saved or sent. Confirm each entry
             before adding it to your budget.
           </T>
           <Action

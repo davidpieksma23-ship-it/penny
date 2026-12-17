@@ -1,4 +1,6 @@
-import {BillAlerts} from "./BillAlerts";
+import { Personalisation, DataHelp, EditProfile } from "./Profile";
+import { Palette } from "lucide-react-native";
+import { BillAlerts } from "./BillAlerts";
 import { categoryChanges } from "./categories";
 import { CategoryArt, fallbackIcon } from "./CategoryArt";
 import { IconPicker } from "./IconPicker";
@@ -707,8 +709,6 @@ export function Settings() {
       begin,
     } = useApp(),
     [section, open] = useState(p.section || ""),
-    [nickname, call] = useState(db.nickname || ""),
-    [name, setName] = useState(db.name),
     [email, setEmail] = useState(db.email),
     [items, set] = useState([]),
     [icons, setIcons] = useState([]),
@@ -777,14 +777,10 @@ export function Settings() {
     }
   }
   function submit() {
-    if (section === "Profile") {
-      if (!name.trim() || (email && !/^\S+@\S+\.\S+$/.test(email)))
-        return warn("Enter your name and a valid email or leave email blank.");
-      save({
-        name: name.trim(),
-        email: email.trim(),
-        nickname: nickname.trim(),
-      });
+    if (section === "Email") {
+      if (email.trim() && !/^\S+@\S+\.\S+$/.test(email.trim()))
+        return warn("Enter a valid email or leave email blank.");
+      save({ email: email.trim() });
     } else {
       const list = items.map((t) => t.trim());
       if (
@@ -802,113 +798,117 @@ export function Settings() {
     }
     close();
   }
+  const show = (page) => go("Settings", { page });
+  if (p.page === "Edit profile") return <EditProfile />;
+  if (p.page === "Personalisation") return <Personalisation />;
+  const dataHelp = p.page === "Data & help";
   return (
-    <Shell title="Profile">
-      <Btn label="Profile" style={s.tile} onPress={() => open("Profile")}>
-        <Avatar size={68} />
-        <View style={s.fill}>
-          <H size={24}>{db.name}</H>
-          <T c={gray}>{db.email || "Local profile"}</T>
-        </View>
-        <ArrowRight color={ink} />
-      </Btn>
-      {[
-        [
-          "Account & privacy",
-          [
-            !demo && ["Profile photo", User, () => go("Portrait")],
-            !demo && [
-              "Google Drive backup",
-              Upload,
-              () => go("Backup", { drive: true }),
-            ],
-            !demo && ["Account & sync", ShieldCheck, () => go("Auth")],
-            ["Privacy", LockKeyhole, () => go("Security")],
-            Platform.OS === "android" &&
-              !demo && [
-                widgetFigures ? "Hide widget amounts" : "Show widget amounts",
-                Wallet,
-                toggleWidgets,
-                guard || db.hidden ? "Hidden" : undefined,
+    <Shell title={dataHelp ? "Data & help" : "Profile"} setup={dataHelp}>
+      {dataHelp ? (
+        <DataHelp onExport={() => open("Export data")} />
+      ) : (
+        <>
+          <Btn
+            label="Edit profile"
+            style={s.tile}
+            onPress={() => show("Edit profile")}
+          >
+            <Avatar size={68} />
+            <View style={s.fill}>
+              <H size={24}>{db.name}</H>
+              <T c={gray}>{db.email || "Local profile"}</T>
+            </View>
+            <ArrowRight color={ink} />
+          </Btn>
+          {[
+            [
+              "Account & privacy",
+              [
+                ["Email", Mail, () => open("Email")],
+                !demo && ["Profile photo", User, () => go("Portrait")],
+                !demo && [
+                  "Google Drive backup",
+                  Upload,
+                  () => go("Backup", { drive: true }),
+                ],
+                !demo && ["Account & sync", ShieldCheck, () => go("Auth")],
+                ["Privacy", LockKeyhole, () => go("Security")],
+                Platform.OS === "android" &&
+                  !demo && [
+                    widgetFigures
+                      ? "Hide widget amounts"
+                      : "Show widget amounts",
+                    Wallet,
+                    toggleWidgets,
+                    guard || db.hidden ? "Hidden" : undefined,
+                  ],
               ],
-          ],
-        ],
-        [
-          "Budget",
-          [
-            [
-              "Budget cycle",
-              CalendarDays,
-              () => go("Income", { edit: true }),
-              db.frequency,
             ],
             [
-              "Budget currency",
-              Coins,
-              () =>
-                choose(
-                  "Currency · amounts won’t convert",
-                  currencies,
-                  currencies.indexOf(db.currency),
-                  (i) => save({ currency: currencies[i] }),
-                ),
-              db.currency,
+              "Budget",
+              [
+                [
+                  "Budget cycle",
+                  CalendarDays,
+                  () => go("Income", { edit: true }),
+                  db.frequency,
+                ],
+                [
+                  "Budget currency",
+                  Coins,
+                  () =>
+                    choose(
+                      "Currency · amounts won’t convert",
+                      currencies,
+                      currencies.indexOf(db.currency),
+                      (i) => save({ currency: currencies[i] }),
+                    ),
+                  db.currency,
+                ],
+                ["Exchange rates", Coins, () => go("Region")],
+                ["Categories", Folder, () => edit("Categories")],
+                ["Accounts", Wallet, () => go("Wallets")],
+                ["Budget check-in", Target, () => go("Advisor")],
+                ["Smart rules", Target, () => go("Rules")],
+                ["Reminders", Bell, () => open("Reminders")],
+              ],
             ],
-            ["Exchange rates", Coins, () => go("Region")],
-            ["Categories", Folder, () => edit("Categories")],
-            ["Accounts", Wallet, () => go("Wallets")],
-            ["Budget check-in", Target, () => go("Advisor")],
-            ["Smart rules", Target, () => go("Rules")],
-            ["Reminders", Bell, () => open("Reminders")],
-          ],
-        ],
-        [
-          "Personalisation",
-          [
-            ["Appearance & Penny", User, () => go("Preferences")],
-            ["Penny’s world", Target, () => go("Studio")],
-          ],
-        ],
-        [
-          "Data & help",
-          [
-            ["Import CSV", Upload, () => go("ImportCSV")],
-            ["Export data", Download, () => open("Export data")],
-            !demo && ["Restore budget", Folder, () => go("Backup")],
-            ["Help", CircleHelp, () => go("Directory")],
-          ],
-        ],
-      ].map(([heading, rows]) => (
-        <View key={heading}>
-          <T b c={gray}>
-            {heading}
-          </T>
-          {rows.filter(Boolean).map(([title, icon, press, value]) => (
-            <Row
-              key={title}
-              small
-              {...{ title, icon, press, value }}
-              style={{ minHeight: 48, paddingVertical: 6 }}
-            />
+          ].map(([heading, rows]) => (
+            <View key={heading}>
+              <T b c={gray}>
+                {heading}
+              </T>
+              {rows.filter(Boolean).map(([title, icon, press, value]) => (
+                <Row
+                  key={title}
+                  small
+                  {...{ title, icon, press, value }}
+                  style={{ minHeight: 48, paddingVertical: 6 }}
+                />
+              ))}
+            </View>
           ))}
-        </View>
-      ))}
-      {!demo && (
-        <Row
-          title="Delete account"
-          icon={LockKeyhole}
-          press={() => go("Auth", { deletion: true })}
-        />
-      )}
-      {demo && (
-        <Action
-          light
-          title="Exit demo"
-          press={() => {
-            begin(false);
-            reset("Welcome");
-          }}
-        />
+          <Row
+            title="Personalisation"
+            icon={Palette}
+            press={() => show("Personalisation")}
+          />
+          <Row
+            title="Data & help"
+            icon={CircleHelp}
+            press={() => show("Data & help")}
+          />
+          {demo && (
+            <Action
+              light
+              title="Exit demo"
+              press={() => {
+                begin(false);
+                reset("Welcome");
+              }}
+            />
+          )}
+        </>
       )}
       <T
         size={14}
@@ -916,7 +916,7 @@ export function Settings() {
         style={{ textAlign: "center", paddingVertical: 12 }}
       >
         Made with{" "}
-        <T c={paint[6]} size={16}>
+        <T c="#9637c9" size={16}>
           ♥
         </T>{" "}
         by Stalon Wangechi
@@ -935,41 +935,39 @@ export function Settings() {
               : close
           }
         >
-          {section === "Profile" && (
-            <>
-              <Field label="Call me" value={nickname} set={call} icon={User} />
-              <Field label="Name" value={name} set={setName} icon={User} />
-              <Field
-                label="Email"
-                value={email}
-                set={setEmail}
-                icon={Mail}
-                autoCapitalize="none"
-              />
-            </>
+          {section === "Email" && (
+            <Field
+              label="Email"
+              value={email}
+              set={setEmail}
+              icon={Mail}
+              autoCapitalize="none"
+            />
           )}
           {section === "Reminders" && (
             <>
-              <BillAlerts/>
+              <BillAlerts />
               <T b>In-app notifications</T>
-              {["Category usage", "Upcoming bills in Penny", "Monthly plan"].map(
-                (t, i) => (
-                  <View key={i} style={[s.split, s.panel]}>
-                    <T b>{t}</T>
-                    <Switch
-                      accessibilityLabel={t}
-                      trackColor={{ true: lime, false: line }}
-                      value={db.alerts[i]}
-                      onValueChange={(v) =>
-                        save({
-                          alerts: db.alerts.map((a, j) => (j === i ? v : a)),
-                          read: false,
-                        })
-                      }
-                    />
-                  </View>
-                ),
-              )}
+              {[
+                "Category usage",
+                "Upcoming bills in Penny",
+                "Monthly plan",
+              ].map((t, i) => (
+                <View key={i} style={[s.split, s.panel]}>
+                  <T b>{t}</T>
+                  <Switch
+                    accessibilityLabel={t}
+                    trackColor={{ true: lime, false: line }}
+                    value={db.alerts[i]}
+                    onValueChange={(v) =>
+                      save({
+                        alerts: db.alerts.map((a, j) => (j === i ? v : a)),
+                        read: false,
+                      })
+                    }
+                  />
+                </View>
+              ))}
             </>
           )}
           {section === "Privacy" && (
@@ -1081,7 +1079,7 @@ export function Settings() {
           )}
           <Notice text={error} />
           {(section !== "Categories" || picking < 0) &&
-            ["Categories", "Accounts", "Profile"].includes(section) && (
+            ["Categories", "Accounts", "Email"].includes(section) && (
               <Action title="Save changes" press={submit} />
             )}
         </Sheet>

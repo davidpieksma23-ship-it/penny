@@ -58,3 +58,20 @@ test("Ziidi moves assets without inflating income or expenses", () => {
   const l = ledger(back, "2026-12", today);
   assert.equal(l.income + l.spent, 0);
 });
+import { pendingReceipts, receiptTarget } from "./receiptLogic.js";
+test("new payment comes before a legacy draft and the notification targets one receipt", () => {
+  const old = { id: "old", amount: 800, time: 100 };
+  const fresh = { id: "a+/=", amount: 10, time: 200 };
+  const queue = [old, fresh];
+  const id = receiptTarget(
+    "com.paytin.budget://transaction-review?receipt=a%2B%2F%3D",
+  );
+  assert.equal(id, fresh.id);
+  assert.equal(pendingReceipts(queue, [])[0].amount, 10);
+  assert.equal(
+    pendingReceipts(queue, [{ sourceId: id }]).find((r) => r.id === id),
+    undefined,
+  );
+  assert.deepEqual(pendingReceipts(queue, [], [old.id]), [fresh]);
+  assert.equal(receiptTarget("com.paytin.budget://transaction-review"), true);
+});

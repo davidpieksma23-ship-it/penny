@@ -140,3 +140,23 @@ export function receiptProposal(db, today, item, method, cat, note) {
     change: { ...change, rows: [...rows, ...db.rows] },
   };
 }
+
+export function pendingReceipts(queue, rows, dismissed = []) {
+  const handled = new Set([...dismissed, ...rows.map((r) => r.sourceId)]);
+  return queue
+    .filter((v) => v.id && !handled.has(v.id))
+    .reverse()
+    .sort((a, b) => b.time - a.time);
+}
+export function receiptTarget(url) {
+  if (url === "com.paytin.budget://transaction-review") return true;
+  const match =
+    typeof url === "string" &&
+    url.match(/^com\.paytin\.budget:\/\/transaction-review\?receipt=([^&]+)$/);
+  if (!match) return false;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return false;
+  }
+}

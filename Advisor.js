@@ -1,3 +1,4 @@
+import { pendingReceipts } from "./receiptLogic";
 import { Receipt } from "./Receipt";
 import { DeviceEventEmitter } from "react-native";
 import React, { useState, useEffect } from "react";
@@ -8,7 +9,7 @@ import { review, propose, applyProposal } from "./budgetActions";
 import { iso } from "./data";
 import { permit } from "./reminder";
 const bridge = NativeModules.PennyMessages;
-function useInbox() {
+function useInbox(opened) {
   const { demo } = useApp(),
     [state, set] = useState({ queue: [] });
   useEffect(() => {
@@ -18,7 +19,7 @@ function useInbox() {
       if (AppState.currentState === "background") return;
       try {
         const s = await bridge.status();
-        if (live) set({ ...s, queue: JSON.parse(s.queue) });
+        if (live) set({ ...s, ready: true, queue: JSON.parse(s.queue) });
       } catch {}
     };
     refresh();
@@ -31,12 +32,12 @@ function useInbox() {
       event.remove();
       clearInterval(timer);
     };
-  }, [demo]);
+  }, [demo, opened]);
   return state;
 }
 export function ReviewLink() {
   const { db, today, go } = useApp(),
-    { queue } = useInbox();
+    queue = pendingReceipts(useInbox().queue, db.rows);
   return (
     <Row
       small
@@ -97,6 +98,10 @@ const products = [
   ],
 ];
 export function Advisor() {
+  const { p } = useApp();
+  return <CheckIn key={p.opened || "manual"} requested={p.receiptId} />;
+}
+function CheckIn({ requested }) {
   const { db, today, money, go, save, demo } = useApp(),
     { l, f, title, tight, fast, gaps, plan } = review(db, today);
   const [p, set] = useState(null),
@@ -104,11 +109,62 @@ export function Advisor() {
     [command, type] = useState(""),
     [note, tell] = useState(""),
     [dismissed, hide] = useState([]);
-  const { queue, enabled, allowed, connected, detected, unmatched, canNotify } =
-      useInbox(),
-    item = queue.find(
-      (v) =>
-        !dismissed.includes(v.id) && !db.rows.some((r) => r.sourceId === v.id),
+  const [selected, select] = useState(requested),
+    [list, showList] = useState(false);
+  const {
+    queue,
+    enabled,
+    allowed,
+    connected,
+    detected,
+    unmatched,
+    canNotify,
+    ready,
+  } = useInbox();
+  const pending = pendingReceipts(queue, db.rows, dismissed);
+  const item = selected ? pending.find((v) => v.id === selected) : pending[0];
+  useEffect(() => {
+    if (!selected && item && !list) select(item.id);
+  }, [selected, item?.id, list]);
+  if ((list && pending.length) || (selected && !item && !list))
+    return (
+      <Shell setup title="Pending transactions">
+        {!list && (
+          <T>
+            {ready
+              ? "This receipt is no longer pending."
+              : "Checking for your receipt…"}
+          </T>
+        )}
+        {pending.map((v) => (
+          <Row
+            key={v.id}
+            title={
+              (v.provider || "Transaction") +
+              " · " +
+              v.currency +
+              " " +
+              v.amount
+            }
+            sub={[v.party, new Date(v.time).toLocaleString()]
+              .filter(Boolean)
+              .join(" · ")}
+            press={() => {
+              select(v.id);
+              showList(false);
+            }}
+          />
+        ))}
+        {!pending.length && (
+          <Link
+            title="Budget check-in"
+            press={() => {
+              select(null);
+              showList(false);
+            }}
+          />
+        )}
+      </Shell>
     );
   const kenya = /^(ke|kenya)$/i.test(db.country || "");
   const preview = (q) =>
@@ -124,11 +180,17 @@ export function Advisor() {
       <Receipt
         key={item.id}
         item={item}
+        pendingCount={pending.length}
+        openList={() => showList(true)}
         Approval={Approval}
         clear={() =>
           bridge
             .dismiss(item.id)
-            .then(() => hide([...dismissed, item.id]))
+            .then(() => {
+              hide([...dismissed, item.id]);
+              select(null);
+              showList(true);
+            })
             .catch(() => tell("Couldn’t clear that transaction."))
         }
       />
@@ -297,7 +359,7 @@ export function Advisor() {
             Android notification access can expose all notifications. Penny
             checks new M-PESA and supported bank alerts from Messages on this
             phone. It keeps up to 50 receipts on this phone until review,
-            including fees, abbreviated names and reported savings or loan
+            including fees, recipient names and reported savings or loan
             balances. No message text is saved or sent. Confirm each entry
             before adding it to your budget.
           </T>

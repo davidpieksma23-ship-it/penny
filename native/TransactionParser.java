@@ -44,6 +44,11 @@ class TransactionParser {
  static Draft draft(String sender,String raw,long timestamp){
    if(raw.length()>4000||BLOCK.matcher(raw).find())return null;
    String text=raw.replace('\u00a0',' ').replaceAll("\\s+"," ").trim();
+   // A collapsed conversation can contain more than one confirmation.
+   Matcher starts=Pattern.compile("(?i)\\b[A-Z0-9]{8,16} confirmed[.]").matcher(text);
+   int last=0;
+   while(starts.find())last=starts.start();
+   text=text.substring(last);
    Draft d=new Draft();
    d.time=timestamp;
    d.currency="KES";
@@ -77,11 +82,15 @@ class TransactionParser {
        d.kind=d.kind.equals("income")?"withdraw":"invest";
        d.provider="Ziidi";
      }
-     String who=capture("(?:sent to|paid to|received from) ([a-z'-]{2,22}(?: [a-z'-]{1,22})?)",text);
+     String who=capture("(?:sent to|paid to|received from) (?:[+*0-9]{7,15} )?([\\p{L}'’.-]+(?: [\\p{L}'’.-]+){0,5}?)(?= (?:[+*0-9]|on |at |for |new |account )|$)",text);
      if(!who.isEmpty()){
-       String[] words=who.toLowerCase(Locale.ROOT).split(" ");
-       d.party=Character.toUpperCase(words[0].charAt(0))+words[0].substring(1);
-       if(words.length>1&&!words[1].equals("on"))d.party+=" "+Character.toUpperCase(words[1].charAt(0))+".";
+       StringBuilder name=new StringBuilder();
+       boolean capital=true;
+       for(char c:who.toLowerCase(Locale.ROOT).toCharArray()){
+         name.append(capital?Character.toUpperCase(c):c);
+         capital=c==' '||c=='-';
+       }
+       d.party=name.toString();
      }
    }
    String date=capture(" on (\\d{1,2}/\\d{1,2}/\\d{2,4} at \\d{1,2}:\\d{2} [AP]M)",text);

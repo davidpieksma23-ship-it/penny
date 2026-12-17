@@ -57,7 +57,7 @@ function Option({ Icon, title, value, on, color }) {
     </Btn>
   );
 }
-export function Receipt({ item, clear, Approval }) {
+export function Receipt({ item, clear, Approval, pendingCount, openList }) {
   const { db, today, choose, go } = useApp(),
     still = useMotionOff(),
     { width } = useWindowDimensions();
@@ -115,6 +115,12 @@ export function Receipt({ item, clear, Approval }) {
               : "Review payment"
       }
     >
+      {pendingCount > 1 && (
+        <Link
+          title={"View pending transactions (" + pendingCount + ")"}
+          press={openList}
+        />
+      )}
       <View
         style={{
           backgroundColor: "#ffe89b",

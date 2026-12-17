@@ -7,9 +7,9 @@ import java.util.*;
 import org.json.*;
 public class PennyMessagesPackage implements ReactPackage {
  static java.lang.ref.WeakReference<ReactApplicationContext> active=new java.lang.ref.WeakReference<>(null);
- static void signal(){
+ static void signal(String id){
    ReactApplicationContext context=active.get();
-   if(context!=null&&context.hasActiveReactInstance())context.emitDeviceEvent("PennyTransaction",null);
+   if(context!=null&&context.hasActiveReactInstance())context.emitDeviceEvent("PennyTransaction",id);
  }
  public List createViewManagers(ReactApplicationContext c){return Collections.emptyList();}
  public List<NativeModule> createNativeModules(ReactApplicationContext c){return Collections.singletonList(new Messages(c));}
@@ -42,9 +42,11 @@ public class PennyMessagesPackage implements ReactPackage {
  }
  @ReactMethod public void dismiss(String id,Promise promise){
  try{
+ synchronized(PennyListener.class){
  JSONArray list=new JSONArray(prefs.getString("queue","[]"));
  for(int i=list.length()-1;i>=0;i--)if(list.getJSONObject(i).getString("id").equals(id))list.remove(i);
- prefs.edit().putString("queue",list.toString()).apply();promise.resolve(true);
+ prefs.edit().putString("queue",list.toString()).apply();}
+ promise.resolve(true);
  }catch(Exception e){promise.reject("draft",e);}
  }
  }

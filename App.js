@@ -1,3 +1,4 @@
+import { receiptTarget } from "./receiptLogic";
 import { Advisor } from "./Advisor";
 import { Portrait } from "./Portrait";
 import { edition } from "./Edition";
@@ -185,17 +186,18 @@ function BudgetApp() {
   useEffect(() => {
     if (Platform.OS !== "android") return;
     const open = (url) => {
-      if (url === "com.paytin.budget://transaction-review") requestReview(true);
+      const id = receiptTarget(url);
+      if (id) requestReview(id);
     };
     Linking.getInitialURL()
       .then(open)
       .catch(() => {});
-    const instant = DeviceEventEmitter.addListener("PennyTransaction", () => {
+    const instant = DeviceEventEmitter.addListener("PennyTransaction", (id) => {
       if (
         AppState.currentState === "active" &&
         navigationRef.current?.getCurrentRoute()?.name === "Home"
       )
-        requestReview(true);
+        requestReview(id || true);
     });
     const sub = Linking.addEventListener("url", (e) => open(e.url));
     return () => {
@@ -206,8 +208,10 @@ function BudgetApp() {
   useEffect(() => {
     if (!ready || !reviewRequested || locked || !user || demo) return;
     requestReview(false);
-    if (navigationRef.current?.getCurrentRoute()?.name !== "Advisor")
-      navigationRef.current?.navigate("Advisor");
+    navigationRef.current?.navigate("Advisor", {
+      receiptId: reviewRequested === true ? null : reviewRequested,
+      opened: Date.now(),
+    });
   }, [ready, reviewRequested, locked, user, demo]);
   const syncStatus = useSync(
     user,

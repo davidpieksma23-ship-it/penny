@@ -18,6 +18,9 @@ test("real account sessions isolate budgets, prevent stale writes and revoke on 
     null,
     (email, code) => (inbox[email] = code),
     async (prompt) => {
+      if (JSON.parse(prompt).question === "Busy?")
+        return createCoach({ DAHL_API_KEY: "synthetic" },
+          async () => new Response(null, { status: 429 }))(prompt);
       prompts.push(prompt);
       return "Set aside the upcoming bill.";
     },
@@ -123,6 +126,12 @@ test("real account sessions isolate budgets, prevent stale writes and revoke on 
   await api("guidance", question, token);
   await api("guidance", question, token);
   assert.equal(prompts.length, 1);
+  await assert.rejects(api("guidance", {...question, question:"Busy?"}, token), {status:429});
+  for (let i = 0; i < 25; i++) {
+    const answer = await api("guidance", {...question, question:"Review " + i}, token);
+    assert.equal(answer.answer, "Set aside the upcoming bill.");
+  }
+  assert.equal(prompts.length, 26);
   assert.ok(
     !prompts[0].includes("Fresh Market") && !prompts[0].includes("private"),
   );
@@ -233,7 +242,6 @@ test("Dahl routes only to the intended MiniMax endpoint and returns the final an
 
 test("Dahl fails closed when unavailable or returning partial output", async () => {
   for (const reply of [
-    () => new Response(null, { status: 429 }),
     () => {
       throw new Error("offline");
     },

@@ -675,7 +675,7 @@ export function Companion() {
       requireLogin(e.status === 401 || /sign in/i.test(e.message));
       notify(
         e.status === 429
-          ? "Daily online limit reached. Retry tomorrow."
+          ? "The AI service is busy. Try again later."
           : e.status === 401
             ? "Sign in to retry."
             : "No online reply received. Check your connection and retry.",

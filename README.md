@@ -74,7 +74,7 @@ Email codes expire in ten minutes. Passwords are salted and hashed with scrypt. 
 - **Settings → Currency and region** converts a purchase into the primary currency using a manual rate or a dated Frankfurter reference rate. Regional resources follow the primary currency.
 - Android launchers can add Daily guide and Until payday widgets. Amounts are hidden by default. Enable figures on this device in Settings and open Penny to refresh. A launcher can retain a rendered snapshot. Avoid enabling figures on a shared phone.
 
-Online guidance is off by default. When enabled for a visit, a question and summary go to the configured server. The AI request excludes transaction lists, merchants, notes and account identifiers. Avoid including identifying details in the question. The server limits each account to ten uncached requests per UTC day per running process. Local calculations remain visible when the provider is unavailable. The assistant has no tools to change a budget or retrieve external facts.
+Online guidance is off by default. When enabled for a visit, a question and summary go to the configured server. The AI request excludes transaction lists, merchants, notes and account identifiers. Avoid including identifying details in the question. Chat has no Penny daily quota. Provider limits and usage charges still apply. Local calculations remain visible when the provider is unavailable. The assistant has no tools to change a budget or retrieve external facts.
 
 ## Optional container deployment
 
@@ -149,6 +149,6 @@ The English rules cover simple purchases, progress and a car goal dialogue. Pric
 
 ### Online chat and stickers (3.2.9)
 
-- Ask Penny previously mixed locally written replies and online answers. The chat now asks for permission before sending the first question on a visit. It requires a signed-in session and an online response. Failed or interrupted messages can be retried in place. No offline AI replies are generated. Previously saved conversations remain readable. The server retains its per-account quota and same-day cache for identical requests.
+- Ask Penny previously mixed locally written replies and online answers. The chat now asks for permission before sending the first question on a visit. It requires a signed-in session and an online response. Failed or interrupted messages can be retried in place. No offline AI replies are generated. Previously saved conversations remain readable. The server caches recent identical replies per account for the same UTC day. Eviction never prevents a new request.
 - New and saved answers are cleaned for display and speech. Plain-language instructions and verified purchase and goal facts require the updated server. The local budget and forecasts still work without a network connection.
 - The chat uses 13 locally redrawn finance stickers based on the supplied references. New stickers animate unless reduced motion is on. The compact Profile footer credits Stalon Wangechi above the navigation bar.

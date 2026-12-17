@@ -99,9 +99,11 @@ export function elevenVoice(env, transport = fetch) {
   };
 }
 
+const providerBusy = Symbol("provider busy");
+
 export function pennyServer(file, origin, send, coach, clerk, speak = elevenVoice(process.env)) {
   const voices = new Map();
-  const usage = new Map();
+  const replyCaches = new Map();
   const db = database(file);
   let pending = 0;
   const attempts = new Map();
@@ -126,6 +128,7 @@ export function pennyServer(file, origin, send, coach, clerk, speak = elevenVoic
     if (req.method === "GET" && req.url === "/health") {
       try {
         await db.check();
+        res.setHeader("X-Penny-Version", "3.3.1");
         return reply(200, { ok: true });
       } catch {
         return fail(503, "Database unavailable or schema missing.");
@@ -476,7 +479,7 @@ export function pennyServer(file, origin, send, coach, clerk, speak = elevenVoic
             session.email,
           ]),
         ]);
-        usage.delete(hash(session.email));
+        replyCaches.delete(hash(session.email));
         return reply(200, {});
       }
       if (post && req.url === "/v1/voice") {
@@ -530,17 +533,22 @@ export function pennyServer(file, origin, send, coach, clerk, speak = elevenVoic
         const input = JSON.stringify({ question: data.question, summary });
         const day = new Date().toISOString().slice(0, 10);
         const key = hash(session.email);
-        const quota =
-          usage.get(key)?.day === day
-            ? usage.get(key)
-            : { day, count: 0, cache: new Map() };
-        if (quota.cache.has(input))
-          return reply(200, { answer: quota.cache.get(input) });
-        if (++quota.count > 10) return fail(429, "Daily online limit reached.");
-        usage.set(key, quota);
-        const answer = cleanReply(await coach(input));
+        // Only bound memory use. Cache eviction never blocks a question.
+        const previous = replyCaches.get(key);
+        const cache = previous?.day === day ? previous.cache : new Map();
+        const fingerprint = hash(input);
+        if (cache.has(fingerprint))
+          return reply(200, { answer: cache.get(fingerprint) });
+        const result = await coach(input);
+        if (result === providerBusy)
+          return fail(429, "The AI provider is busy. Please try again later.");
+        const answer = cleanReply(result);
         if (!answer) return fail(503, "Provider unavailable.");
-        quota.cache.set(input, answer);
+        if (cache.size >= 10) cache.delete(cache.keys().next().value);
+        cache.set(fingerprint, answer);
+        replyCaches.delete(key);
+        if (replyCaches.size >= 500) replyCaches.delete(replyCaches.keys().next().value);
+        replyCaches.set(key, { day, cache });
         return reply(200, { answer });
       }
       if (post && req.url === "/v1/logout") {
@@ -618,6 +626,7 @@ export function createCoach(env, transport = fetch) {
             ],
           }),
         });
+        if (res.status === 429) return providerBusy;
         if (!res.ok) return null;
         const choice = (await res.json()).choices?.[0];
         const content = choice?.message?.content;

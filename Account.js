@@ -70,7 +70,7 @@ export function Lock() {
   );
 }
 export function Security() {
-  const { guard, guarded, lock, go, db, save, syncStatus } = useApp(),
+  const { guard, guarded, lock, go, db, save, syncStatus, demo } = useApp(),
     [error, warn] = useState("");
   async function toggle() {
     try {
@@ -82,40 +82,49 @@ export function Security() {
     }
   }
   return (
-    <Shell title="Privacy & sync">
-      <Row
-        title={syncStatus || "Sync settings"}
-        icon={Server}
-        press={() => go("Auth")}
-      />
+    <Shell title="Privacy">
+      {!demo && (
+        <Row
+          title={syncStatus || "Sync settings"}
+          icon={Server}
+          press={() => go("Auth")}
+        />
+      )}
       <Row
         title="AI memory"
         value={db.memory ? "On" : "Off"}
         press={() => save({ memory: !db.memory })}
       />
-      <Row title="Backup & export" press={() => go("Backup")} />
-      <T>
-        Sign-in connects your cloud account. Signing out keeps your local budget
-        on this device.
-      </T>
-      {Platform.OS === "web" ? (
-        <T>Browser storage is unencrypted. Use sample data here.</T>
+      {demo ? (
+        <T>Demo changes are temporary and never sync.</T>
       ) : (
         <>
+          <Row title="Backup & export" press={() => go("Backup")} />
           <T>
-            Financial data is encrypted on this device. App lock uses your
-            device biometrics or screen lock.
+            Sign-in connects your cloud account. Signing out keeps your local
+            budget on this device.
           </T>
-          <Action
-            icon={ShieldCheck}
-            title={guard ? "Turn off app lock" : "Turn on app lock"}
-            press={toggle}
-          />
-          {guard && <Action title="Lock now" light press={() => lock(true)} />}
+          {Platform.OS === "web" ? (
+            <T>Browser storage is unencrypted. Use sample data here.</T>
+          ) : (
+            <>
+              <T>
+                Financial data is encrypted on this device. App lock uses your
+                device biometrics or screen lock.
+              </T>
+              <Action
+                icon={ShieldCheck}
+                title={guard ? "Turn off app lock" : "Turn on app lock"}
+                press={toggle}
+              />
+              {guard && (
+                <Action title="Lock now" light press={() => lock(true)} />
+              )}
+            </>
+          )}
+          <Notice text={error} />
         </>
       )}
-      <Notice text={error} />
-      <Row title="Account & sync" press={() => go("Auth")} />
     </Shell>
   );
 }
@@ -127,7 +136,38 @@ export function Auth() {
   const provider = useIdentity();
   const [legacy, setLegacy] = useState(false);
   const clerk = legacy ? null : provider;
-  const [advanced, showServer] = useState(false);
+  useEffect(() => {
+    let live = true;
+    if (!provider?.account)
+      session
+        .get()
+        .then((raw) => {
+          const saved = JSON.parse(raw);
+          if (live && saved && !saved.clerk && saved.expires > Date.now())
+            setLegacy(true);
+        })
+        .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [provider?.account?.token]);
+  async function social(strategy) {
+    if (busy) return;
+    wait(true);
+    warn("");
+    say("");
+    try {
+      if (await provider.social(strategy)) {
+        setLegacy(false);
+        secret("");
+        finish(true);
+      }
+    } catch {
+      warn("Couldn’t complete sign-in. Try again or use email.");
+    } finally {
+      wait(false);
+    }
+  }
   const { p, draft, syncStatus, user, replaceBudget, reset, go, nav } =
     useApp();
   const [base, address] = useState(pennyServer),
@@ -188,6 +228,7 @@ export function Auth() {
     auto(false);
     await session.save(null);
     connect(null);
+    setLegacy(false);
     finish(false);
     chooseCloud(false);
     review(undefined);
@@ -403,7 +444,7 @@ export function Auth() {
               />
             </View>
           ) : (
-            <T>Connect a Penny server to enable cloud sync.</T>
+            <T>Sync is currently unavailable.</T>
           )}
           {cloudSetup && (
             <T>
@@ -425,10 +466,6 @@ export function Auth() {
     return (
       <Shell setup title="Account & sync">
         <H size={22}>{account.email}</H>
-        <T c={gray}>
-          {account.base ||
-            "Signed in with Clerk. Connect a Penny server to enable cloud tools."}
-        </T>
         {!account.base && (
           <>
             <Action
@@ -441,8 +478,8 @@ export function Auth() {
         {account.base && (
           <>
             <T>
-              Uploading shares the whole budget, including notes, with your
-              server. Downloading replaces your device budget.
+              Uploading saves your whole budget, including notes, in the cloud.
+              Downloading replaces your device budget.
             </T>
             <T>
               Automatic sync checks every 30 seconds on Home. It replaces an
@@ -580,18 +617,6 @@ export function Auth() {
         {mode === "forgot" && (
           <T style={{ textAlign: "center" }}>We’ll email you a reset code.</T>
         )}
-        {!clerk && advanced && !verify && (
-          <Field
-            label="Penny server"
-            icon={Server}
-            placeholder="https://your-server.example"
-            value={base}
-            set={address}
-            autoCorrect={false}
-            autoCapitalize="none"
-            keyboardType="url"
-          />
-        )}
         {verify ? (
           <>
             <T style={{ textAlign: "center" }}>Enter the code sent to</T>
@@ -657,21 +682,33 @@ export function Auth() {
           auth
           title={busy ? "Connecting…" : labels[mode]}
           disabled={busy}
-          press={() => {
-            if (!clerk && !base.trim()) {
-              showServer(true);
-              warn("Enter the address of your Penny server to continue.");
-              return;
-            }
-            run(mode);
-          }}
+          press={() => run(mode)}
         />
+        {provider && !legacy && ["login", "register"].includes(mode) && (
+          <>
+            <MainButton
+              light
+              title="Continue with Google"
+              disabled={busy}
+              press={() => social("oauth_google")}
+            />
+            <MainButton
+              light
+              title="Continue with Apple"
+              disabled={busy}
+              press={() => social("oauth_apple")}
+            />
+          </>
+        )}
         {mode === "login" ? (
           <>
             <TextButton
               title="Create account"
               disabled={busy}
-              press={() => switchMode("register")}
+              press={() => {
+                setLegacy(false);
+                switchMode("register");
+              }}
             />
             {!user && (
               <MainButton
@@ -689,19 +726,16 @@ export function Auth() {
             press={() => switchMode("login")}
           />
         )}
-        {!verify && provider && !busy && (
+        {provider && mode === "login" && (legacy || !!error) && (
           <TextButton
-            title={legacy ? "Use Clerk" : "Use an existing Penny account"}
+            title={
+              legacy ? "Back to sign in" : "Sign in with an older Penny account"
+            }
+            disabled={busy}
             press={() => {
               switchMode("login");
               setLegacy(!legacy);
             }}
-          />
-        )}
-        {!verify && !clerk && (
-          <TextButton
-            title={advanced ? "Hide server settings" : "Server settings"}
-            press={() => showServer(!advanced)}
           />
         )}
         {mode !== "login" && (

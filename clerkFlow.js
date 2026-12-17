@@ -1,7 +1,7 @@
 export function clerkFlow(login, signup) {
   async function resend(mode, email) {
     if (!login.isLoaded || !signup.isLoaded)
-      throw Error("Still connecting to Clerk. Please try again.");
+      throw Error("Still connecting. Please try again.");
     if (mode === "verify")
       await signup.signUp.prepareEmailAddressVerification({
         strategy: "email_code",
@@ -16,7 +16,7 @@ export function clerkFlow(login, signup) {
   }
   async function submit(mode, email, password, code) {
     if (!login.isLoaded || !signup.isLoaded)
-      throw Error("Still connecting to Clerk. Please try again.");
+      throw Error("Still connecting. Please try again.");
     const signIn = login.signIn,
       signUp = signup.signUp;
     let result;
@@ -63,12 +63,20 @@ export function clerkFlow(login, signup) {
       return "second";
     }
     if (result.status !== "complete" || !result.createdSessionId)
-      throw Error(
-        "Additional verification is required. Check the email and password settings for this Clerk app.",
-      );
+      throw Error("Additional verification is required. Please try again.");
     await (mode === "register" || mode === "verify" ? signup : login).setActive(
       { session: result.createdSessionId },
     );
   }
   return { submit, resend };
+}
+
+export async function socialLogin(start, strategy, redirectUrl) {
+  const result = await start({ strategy, redirectUrl });
+  if (["cancel", "dismiss"].includes(result.authSessionResult?.type))
+    return false;
+  if (!result.createdSessionId || !result.setActive)
+    throw Error("Sign-in incomplete");
+  await result.setActive({ session: result.createdSessionId });
+  return true;
 }

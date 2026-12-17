@@ -1,6 +1,8 @@
-import { clerkFlow } from "./clerkFlow";
+import { makeRedirectUri } from "expo-auth-session";
+import { maybeCompleteAuthSession } from "expo-web-browser";
+import { clerkFlow, socialLogin } from "./clerkFlow";
 import React, { createContext, useContext, useEffect } from "react";
-import { ClerkProvider, useAuth, useUser } from "@clerk/expo";
+import { ClerkProvider, useSSO, useAuth, useUser } from "@clerk/expo";
 import { useSignIn, useSignUp } from "@clerk/expo/legacy";
 import { tokenCache } from "@clerk/expo/token-cache";
 import { bindClerk } from "./cloud";
@@ -11,6 +13,7 @@ import {
   pennyServer as server,
   clerkPublishableKey as key,
 } from "./publicConfig";
+maybeCompleteAuthSession();
 export function Identity({ children }) {
   if (!key) return children;
   return (
@@ -22,6 +25,7 @@ export function Identity({ children }) {
 function Bridge({ children }) {
   const { userId, getToken, isLoaded, signOut } = useAuth();
   const { user } = useUser();
+  const { startSSOFlow } = useSSO();
   const login = useSignIn(),
     signup = useSignUp();
   const email = user?.primaryEmailAddress?.emailAddress;
@@ -52,6 +56,15 @@ function Bridge({ children }) {
           marker && email
             ? { email, token: marker, base: server, clerk: true }
             : null,
+        social: (strategy) =>
+          socialLogin(
+            startSSOFlow,
+            strategy,
+            makeRedirectUri({
+              scheme: "com.paytin.budget",
+              path: "sso-callback",
+            }),
+          ),
         submit,
         resend,
         logout: async () => {

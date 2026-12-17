@@ -79,3 +79,35 @@ test("missing session identifiers fail closed", async () => {
   await assert.rejects(f.submit("login", email, "example"));
   assert.deepEqual(f.sessions, []);
 });
+
+import { socialLogin } from "./clerkFlow.js";
+test("social login activates only a completed session", async () => {
+  for (const strategy of ["oauth_google", "oauth_apple"]) {
+    let active;
+    const redirectUrl = "com.paytin.budget://sso-callback";
+    assert.equal(
+      await socialLogin(
+        async (options) => {
+          assert.deepEqual(options, { strategy, redirectUrl });
+          return {
+            createdSessionId: "session",
+            setActive: (value) => (active = value),
+          };
+        },
+        strategy,
+        redirectUrl,
+      ),
+      true,
+    );
+    assert.deepEqual(active, { session: "session" });
+    assert.equal(
+      await socialLogin(
+        async () => ({ authSessionResult: { type: "cancel" } }),
+        strategy,
+        redirectUrl,
+      ),
+      false,
+    );
+    await assert.rejects(socialLogin(async () => ({}), strategy, redirectUrl));
+  }
+});

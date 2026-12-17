@@ -382,53 +382,6 @@ function Studio() {
     </Shell>
   );
 }
-function Settings() {
-  const { db, go, syncStatus } = useApp();
-  return (
-    <Shell brand>
-      <Print id="settings" label="Settings" max={220} />
-      <Btn
-        label="Profile"
-        style={s.row}
-        onPress={() => go("Settings", { detail: true })}
-      >
-        <Print id="avatar" max={76} />
-        <View style={s.fill}>
-          <H>{db.nickname || db.name}</H>
-          <T>Your Penny account</T>
-        </View>
-      </Btn>
-      {[
-        "Account",
-        "Privacy",
-        "App lock",
-        "Cloud sync",
-        "Export data",
-        "Help",
-      ].map((x, i) => (
-        <Strip
-          key={x}
-          title={x}
-          color={[3, 0, 2, 4, 1, 2][i]}
-          Icon={
-            [I.User, I.Shield, I.Lock, I.Cloud, I.Download, I.CircleHelp][i]
-          }
-          on={() =>
-            go(
-              ["Auth", "Settings", "Security", "Auth", "Settings", "Directory"][
-                i
-              ],
-              {
-                detail: true,
-                section: i === 4 ? "Export data" : i === 1 ? "Privacy" : "",
-              },
-            )
-          }
-        />
-      ))}
-    </Shell>
-  );
-}
 function Directory() {
   const { go } = useApp();
   return (
@@ -477,6 +430,5 @@ export const edition = {
   Goals,
   Insights,
   Studio,
-  Settings,
   Directory,
 };

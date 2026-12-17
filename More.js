@@ -19,6 +19,8 @@ import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import Svg, { Circle as Arc } from "react-native-svg";
 import {
+  LockKeyhole,
+  CircleHelp,
   PiggyBank,
   PlusCircle,
   Coins,
@@ -807,43 +809,6 @@ export function Settings() {
   }
   return (
     <Shell title="Profile">
-      <Row title="Smart rules" press={() => go("Rules")} />
-      <Row title="Privacy & sync" press={() => go("Security")} />
-      <H>Settings</H>
-      <Row title="Penny’s world" icon={Target} press={() => go("Studio")} />
-      <Row
-        title="Appearance & Penny"
-        icon={User}
-        press={() => go("Preferences")}
-      />
-      {!demo && (
-        <Row
-          title="Account & sync"
-          icon={ShieldCheck}
-          press={() => go("Auth")}
-        />
-      )}
-      <Row
-        title="Currency and region"
-        icon={Coins}
-        press={() => go("Region")}
-      />
-      {Platform.OS === "android" && !demo && (
-        <Row
-          title={widgetFigures ? "Hide widget amounts" : "Show widget amounts"}
-          icon={Wallet}
-          sub={
-            guard || db.hidden
-              ? "Lock or privacy mode hides figures."
-              : "Visible on this launcher after opening Penny. Tap a widget to refresh."
-          }
-          press={toggleWidgets}
-        />
-      )}
-      <Row title="Import CSV" icon={Upload} press={() => go("ImportCSV")} />
-      {!demo && (
-        <Row title="Restore budget" icon={Folder} press={() => go("Backup")} />
-      )}
       <Btn label="Profile" style={s.tile} onPress={() => open("Profile")}>
         <Avatar size={68} />
         <View style={s.fill}>
@@ -852,48 +817,80 @@ export function Settings() {
         </View>
         <ArrowRight color={ink} />
       </Btn>
-      <View style={{ backgroundColor: white, borderRadius: 20 }}>
-        <Row
-          icon={CalendarDays}
-          title="Budget cycle"
-          value={db.frequency}
-          press={() => go("Income", { edit: true })}
-        />
-        <Row
-          title="Currency"
-          icon={Coins}
-          value={db.currency}
-          press={() =>
-            choose(
-              "Currency · amounts won’t convert",
-              currencies,
-              currencies.indexOf(db.currency),
-              (i) => save({ currency: currencies[i] }),
-            )
-          }
-        />
-      </View>
-      <View style={{ backgroundColor: white, borderRadius: 20 }}>
-        <Row
-          icon={Folder}
-          title="Categories"
-          press={() => edit("Categories")}
-        />
-        <Row icon={Wallet} title="Accounts" press={() => go("Wallets")} />
-        <Row icon={Bell} title="Reminders" press={() => open("Reminders")} />
-      </View>
-      <View style={{ backgroundColor: white, borderRadius: 20 }}>
-        <Row
-          icon={ShieldCheck}
-          title="Privacy"
-          press={() => (demo ? open("Privacy") : go("Security"))}
-        />
-        <Row
-          icon={Download}
-          title="Export data"
-          press={() => open("Export data")}
-        />
-      </View>
+      {[
+        [
+          "Account & privacy",
+          [
+            !demo && ["Account & sync", ShieldCheck, () => go("Auth")],
+            ["Privacy", LockKeyhole, () => go("Security")],
+            Platform.OS === "android" &&
+              !demo && [
+                widgetFigures ? "Hide widget amounts" : "Show widget amounts",
+                Wallet,
+                toggleWidgets,
+                guard || db.hidden ? "Hidden" : undefined,
+              ],
+          ],
+        ],
+        [
+          "Budget",
+          [
+            [
+              "Budget cycle",
+              CalendarDays,
+              () => go("Income", { edit: true }),
+              db.frequency,
+            ],
+            [
+              "Budget currency",
+              Coins,
+              () =>
+                choose(
+                  "Currency · amounts won’t convert",
+                  currencies,
+                  currencies.indexOf(db.currency),
+                  (i) => save({ currency: currencies[i] }),
+                ),
+              db.currency,
+            ],
+            ["Exchange rates", Coins, () => go("Region")],
+            ["Categories", Folder, () => edit("Categories")],
+            ["Accounts", Wallet, () => go("Wallets")],
+            ["Smart rules", Target, () => go("Rules")],
+            ["Reminders", Bell, () => open("Reminders")],
+          ],
+        ],
+        [
+          "Personalisation",
+          [
+            ["Appearance & Penny", User, () => go("Preferences")],
+            ["Penny’s world", Target, () => go("Studio")],
+          ],
+        ],
+        [
+          "Data & help",
+          [
+            ["Import CSV", Upload, () => go("ImportCSV")],
+            ["Export data", Download, () => open("Export data")],
+            !demo && ["Restore budget", Folder, () => go("Backup")],
+            ["Help", CircleHelp, () => go("Directory")],
+          ],
+        ],
+      ].map(([heading, rows]) => (
+        <View key={heading}>
+          <T b c={gray}>
+            {heading}
+          </T>
+          {rows.filter(Boolean).map(([title, icon, press, value]) => (
+            <Row
+              key={title}
+              small
+              {...{ title, icon, press, value }}
+              style={{ minHeight: 48, paddingVertical: 6 }}
+            />
+          ))}
+        </View>
+      ))}
       <Action
         light
         title={demo ? "Exit demo" : "Back to welcome"}

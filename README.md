@@ -105,3 +105,17 @@ The choice resets on leaving the screen. The authenticated /v1/voice route
 allows 10 attempts per UTC day per user per running process, up to 900
 characters per attempt. Set a provider spending cap as restarts reset counters.
 Device speech is the fallback when synthesis requests fail.
+
+### Social sign-in (3.2.5)
+
+Enable Google and Apple for sign-in and sign-up in Clerk social connections.
+Allow the native redirect URL `com.paytin.budget://sso-callback` in the same
+Clerk instance. Configure provider credentials there, never in Expo. For web,
+also allow the deployed origin with path /sso-callback and serve the app at
+that path. Verify both new and returning accounts on a device.
+
+Screen review
+- Sign in and registration showed infrastructure choices. Both now use the same outlined social buttons under the primary email action.
+- Account & sync exposed the endpoint. The email identifies the account.
+- Profile repeated account and currency entries. One grouped list separates budget currency from exchange rates.
+- Privacy led back to Profile. It opens the dedicated controls directly.

@@ -24,6 +24,13 @@ public class PennyMessagesPackage implements ReactPackage {
  @ReactMethod public void status(Promise promise){
  String access=android.provider.Settings.Secure.getString(ctx.getContentResolver(),"enabled_notification_listeners");
  WritableMap m=Arguments.createMap();
+ m.putBoolean("connected",PennyListener.connected);
+ m.putDouble("detected",prefs.getLong("detected",0));
+ m.putDouble("unmatched",prefs.getLong("unmatched",0));
+ android.app.NotificationManager manager=ctx.getSystemService(android.app.NotificationManager.class);
+ boolean canNotify=manager.areNotificationsEnabled();
+ if(android.os.Build.VERSION.SDK_INT>=26&&manager.getNotificationChannel("drafts")!=null)canNotify=canNotify&&manager.getNotificationChannel("drafts").getImportance()!=0;
+ m.putBoolean("canNotify",canNotify);
  m.putBoolean("enabled",prefs.getBoolean("on",false));
  m.putBoolean("allowed",access!=null&&access.contains(ctx.getPackageName()+"/"));
  m.putString("queue",prefs.getString("queue","[]"));promise.resolve(m);

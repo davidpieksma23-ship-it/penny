@@ -1,3 +1,4 @@
+import {BillAlerts} from "./BillAlerts";
 import { ChatEntry } from "./ChatEntry";
 import { entryDraft } from "./transactionIntent";
 import { Approval } from "./Advisor";
@@ -162,8 +163,9 @@ export function Preferences() {
       {!demo && Platform.OS !== "web" && (
         <>
           <T b>Device reminders</T>
+          <BillAlerts/>
           {Object.entries({
-            remind: "Bills tomorrow and today",
+
             healthPing: "Budget warnings and wins",
             payPing: "Expected payday",
             wishPing: "Wish list review",

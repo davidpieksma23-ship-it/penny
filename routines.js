@@ -3,7 +3,8 @@ import { upcoming, paychecks, shift, asDate, sum } from "./data.js";
 import { savingDates } from "./depthLogic.js";
 import { later } from "./projections.js";
 export function remindersFor(db, today) {
-  const byDay = new Map();
+  const byDay = new Map(),
+    billDays = new Set();
   function add(date, text) {
     if (date < today) return;
     if (!byDay.has(date)) byDay.set(date, new Set());
@@ -17,6 +18,8 @@ export function remindersFor(db, today) {
         add(date, "Check in on your savings goal.");
   if (db.remind)
     for (const b of upcoming(db, today, 6)) {
+      billDays.add(b.date);
+      billDays.add(later(b.date, -1));
       add(later(b.date, -1), "Check bills due tomorrow.");
       add(b.date, "Review bills due today.");
     }
@@ -45,6 +48,7 @@ export function remindersFor(db, today) {
   }
   return Array.from(byDay, ([date, lines]) => ({
     date,
+    ...(billDays.has(date) ? { bill: true } : {}),
     body: [...lines].join(" "),
   })).sort((a, b) => a.date.localeCompare(b.date));
 }

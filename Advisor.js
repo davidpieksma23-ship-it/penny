@@ -156,7 +156,8 @@ export function Advisor() {
     [command, type] = useState(""),
     [note, tell] = useState(""),
     [dismissed, hide] = useState([]);
-  const { queue, enabled, allowed } = useInbox(),
+  const { queue, enabled, allowed, connected, detected, unmatched, canNotify } =
+      useInbox(),
     item = queue.find(
       (v) =>
         !dismissed.includes(v.id) && !db.rows.some((r) => r.sourceId === v.id),
@@ -312,7 +313,36 @@ export function Advisor() {
       <Row title="Bills and budget alerts" press={() => go("Preferences")} />
       {bridge && !demo && (
         <>
-          <T b>Transaction alerts · {enabled && allowed ? "On" : "Off"}</T>
+          <T b>
+            Transaction alerts ·{" "}
+            {enabled && allowed && connected
+              ? "Listening"
+              : enabled
+                ? "Needs attention"
+                : "Off"}
+          </T>
+          {enabled && allowed && !connected && (
+            <T>
+              Listener disconnected. Turn Penny notification access off and on
+              in Android settings.
+            </T>
+          )}
+          {enabled && canNotify === false && (
+            <Link
+              title="Unblock Penny notifications"
+              press={() => Linking.openSettings()}
+            />
+          )}
+          {enabled && (
+            <T accessibilityLiveRegion="polite">
+              {unmatched > detected
+                ? "Last financial alert didn’t match a supported payment."
+                : detected
+                  ? "Last transaction detected · " +
+                    new Date(detected).toLocaleString()
+                  : "Waiting for a new transaction notification. Enable message previews in your banking or SMS app."}
+            </T>
+          )}
           <T>
             Android notification access can expose all notifications. Penny
             checks new M-PESA and supported bank alerts from Messages on this
@@ -335,7 +365,7 @@ export function Advisor() {
               }
             }}
           />
-          {enabled && !allowed && (
+          {enabled && (!allowed || !connected) && (
             <Link
               title="Open notification access"
               press={() =>

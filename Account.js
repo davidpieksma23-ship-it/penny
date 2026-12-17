@@ -1,3 +1,4 @@
+import { beforeLogout, recoveryKey, recover, sameSync } from "./recovery";
 import {
   Print,
   Strip,
@@ -143,6 +144,8 @@ export function Auth() {
   const [completed, finish] = useState(false),
     [repeat, repeatPassword] = useState(""),
     [cloudSetup, chooseCloud] = useState(false);
+  const [found, foundCopy] = useState(null),
+    [attempt, retryLookup] = useState(0);
   const [automatic, auto] = useState(false);
   const provider = useIdentity();
   const [legacy, setLegacy] = useState(false);
@@ -154,8 +157,17 @@ export function Auth() {
         .get()
         .then((raw) => {
           const saved = JSON.parse(raw);
-          if (live && saved && !saved.clerk && saved.expires > Date.now())
-            setLegacy(true);
+          if (!live) return;
+          if (saved && !saved.clerk) setLegacy(true);
+          else if (!saved && p.mode !== "register")
+            get("lastLogin")
+              .then((last) => {
+                if (live && last) {
+                  type(last.email);
+                  setLegacy(!last.clerk);
+                }
+              })
+              .catch(() => {});
         })
         .catch(() => {});
     return () => {
@@ -226,6 +238,36 @@ export function Auth() {
       })
       .catch(() => connect(null));
   }, [legacy, clerk?.ready, clerk?.account?.token, clerk?.account?.email]);
+  useEffect(() => {
+    if (!account || p.deletion || (!completed && user)) return;
+    let active = true;
+    foundCopy(null);
+    recover(account, user, get, (a) => request(a.base, "budget", null, a.token))
+      .then((result) => {
+        if (active) foundCopy(result);
+      })
+      .catch(() => {
+        if (active) foundCopy({ failed: true });
+      });
+    return () => {
+      active = false;
+    };
+  }, [account?.token, account?.email, completed, user, attempt, p.deletion]);
+  async function resumeSaved() {
+    if (busy || !found) return;
+    wait(true);
+    try {
+      if (!user && found.budget) await replaceBudget(found.budget);
+      if (sameSync(found.sync, account) && !(await get("sync")))
+        await put("sync", found.sync);
+      await put(recoveryKey(account), null);
+      reset("Home");
+    } catch {
+      warn("Couldn’t open this budget. Try again before starting a new one.");
+    } finally {
+      wait(false);
+    }
+  }
   function switchMode(next) {
     change(next);
     warn("");
@@ -239,7 +281,9 @@ export function Auth() {
     auto(false);
     await session.save(null);
     connect(null);
-    setLegacy(false);
+    setLegacy(!!account && !account.clerk);
+    if (account) type(account.email);
+    foundCopy(null);
     finish(false);
     chooseCloud(false);
     review(undefined);
@@ -309,6 +353,7 @@ export function Auth() {
         return;
       }
       if (account) {
+        if (action === "logout") await beforeLogout(account, user, get, put);
         if (clerk && action === "logout") {
           await clerk.logout();
           await clear();
@@ -329,6 +374,8 @@ export function Auth() {
         }
         if (action === "delete") {
           await api("delete", clerk ? { confirm: true } : { password });
+          await put(recoveryKey(account), null);
+          await put("lastLogin", null);
           if (clerk) await clerk.logout().catch(() => {});
           await clear();
           say("Cloud account deleted. Your local copy remains.");
@@ -452,6 +499,62 @@ export function Auth() {
           <Action title="Delete account" press={() => ask("delete")} />
         )}
         <Link title="Cancel" disabled={busy} press={() => nav.goBack()} />
+        <Notice text={error} />
+      </Shell>
+    );
+  if (account && !user && !found?.empty)
+    return (
+      <Shell setup title="Welcome back">
+        <T b>{account.email}</T>
+        {!found ? (
+          <T>Checking for saved budgets…</T>
+        ) : found.failed ? (
+          <>
+            <T>Couldn’t check Penny Cloud. Your data hasn’t been replaced.</T>
+            <Action
+              title="Check again"
+              press={() => retryLookup(attempt + 1)}
+            />
+            <Link
+              title="Continue without restoring"
+              press={() => foundCopy({ empty: true })}
+            />
+          </>
+        ) : (
+          <>
+            <T>
+              {found.budget.name} · {found.budget.rows.length} entries saved on{" "}
+              {found.from}
+            </T>
+            <Action
+              title="Restore and open budget"
+              disabled={busy}
+              press={resumeSaved}
+            />
+          </>
+        )}
+        <Link
+          title="Check Google Drive"
+          press={() => go("Backup", { drive: true })}
+        />
+        <Notice text={error} />
+        <Link title="Sign out" disabled={busy} press={() => run("logout")} />
+      </Shell>
+    );
+  if (account && user && completed)
+    return (
+      <Shell setup title="Welcome back">
+        <T b>{account.email}</T>
+        <T>
+          Your saved budget is on this phone. {user.rows.length} entries ·{" "}
+          {user.bills.length} bills
+        </T>
+        <Action
+          title="Open saved budget"
+          disabled={!found || busy}
+          press={resumeSaved}
+        />
+        <Link title="Compare cloud copy" press={() => finish(false)} />
         <Notice text={error} />
       </Shell>
     );
@@ -772,6 +875,18 @@ export function Auth() {
           disabled={busy}
           press={() => run(mode)}
         />
+        {provider && mode === "login" && (
+          <TextButton
+            title={
+              legacy ? "Other sign-in options" : "Use an older Penny account"
+            }
+            disabled={busy}
+            press={() => {
+              setLegacy(!legacy);
+              switchMode("login");
+            }}
+          />
+        )}
         {provider && !legacy && ["login", "register"].includes(mode) && (
           <>
             <MainButton

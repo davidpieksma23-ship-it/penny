@@ -1,3 +1,4 @@
+import {BillAlerts} from "./BillAlerts";
 import {
   Columns,
   Print,
@@ -1123,6 +1124,7 @@ export function Bills() {
   return (
     <Shell brand>
       <Print id="bills" label="Bills calendar" />
+      <BillAlerts/>
       <Link title="Upcoming bills" press={() => go("Upcoming")} />
       <T>Upcoming bills in {monthName(m)}</T>
       <View style={s.panel}>

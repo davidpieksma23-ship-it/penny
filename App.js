@@ -169,6 +169,9 @@ function BudgetApp() {
     [undo, deleted] = useState(null);
   const reduced = useReducedMotion(),
     queue = useRef(Promise.resolve());
+  const [billStatus, reportBills] = useState(""),
+    [alertRun, refresh] = useState(0);
+  const refreshAlerts = () => refresh((n) => n + 1);
   const [hour, setHour] = useState(new Date().getHours());
   const [draft, setDraft] = useState(null),
     [locked, lock] = useState(false),
@@ -235,7 +238,10 @@ function BudgetApp() {
       setHour(new Date().getHours());
     }, 30000);
     const sub = AppState.addEventListener("change", (state) => {
-      if (state === "active") setDate(iso());
+      if (state === "active") {
+        setDate(iso());
+        refreshAlerts();
+      }
       if (state === "background" && guard) lock(true);
     });
     return () => {
@@ -261,10 +267,23 @@ function BudgetApp() {
     L = ledger(db, m, today);
   useEffect(() => {
     if (!user || Platform.OS === "web") return;
-    reminders(remindersFor(user, date), user.hour ?? 9).catch(() =>
-      warn("Couldn’t schedule reminders. Check device permissions."),
-    );
+    let live = true;
+    reportBills("");
+    reminders(remindersFor(user, date), user.hour ?? 9)
+      .then((status) => {
+        if (live) reportBills(status);
+      })
+      .catch(() => {
+        if (live)
+          reportBills(
+            "Scheduling failed. Check phone settings and try a test notification.",
+          );
+      });
+    return () => {
+      live = false;
+    };
   }, [
+    alertRun,
     user?.healthPing,
     user?.wallets,
     user?.base,
@@ -365,6 +384,8 @@ function BudgetApp() {
         <StatusBar barStyle={dark ? "light-content" : "dark-content"} />
         <Context.Provider
           value={{
+            billStatus,
+            refreshAlerts,
             widgetFigures,
             toggleWidgets: async () => {
               await put("widgetFigures", !widgetFigures);

@@ -1,3 +1,4 @@
+import {BillAlerts} from "./BillAlerts";
 import { categoryChanges } from "./categories";
 import { CategoryArt, fallbackIcon } from "./CategoryArt";
 import { IconPicker } from "./IconPicker";
@@ -949,8 +950,9 @@ export function Settings() {
           )}
           {section === "Reminders" && (
             <>
-              <T>Choose what appears in your in-app notifications.</T>
-              {["Category usage", "Upcoming bills", "Monthly plan"].map(
+              <BillAlerts/>
+              <T b>In-app notifications</T>
+              {["Category usage", "Upcoming bills in Penny", "Monthly plan"].map(
                 (t, i) => (
                   <View key={i} style={[s.split, s.panel]}>
                     <T b>{t}</T>

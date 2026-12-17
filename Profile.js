@@ -2,6 +2,9 @@ import React from "react";
 import { View, Switch, StyleSheet } from "react-native";
 import {
   Camera,
+  ShieldCheck,
+  Wallet,
+  ArrowUpRight,
   ChevronRight,
   Upload,
   Download,
@@ -16,6 +19,7 @@ import {
 } from "lucide-react-native";
 import { Avatar, Btn, H, T, ink, gray, s, useApp } from "./ui";
 import Svg, { G, Path, Circle, Ellipse, Rect, Text } from "react-native-svg";
+import { ReceiptCat } from "./ReceiptCat";
 import { TextInput } from "react-native";
 import { Shell, Notice, Action } from "./ui";
 
@@ -334,5 +338,108 @@ export function Personalisation() {
         ))}
       </View>
     </Shell>
+  );
+}
+
+export function ProfileHome() {
+  const { db, go } = useApp();
+  const show = (page) => go("Settings", { page });
+  const tiles = [
+    ["Account & privacy", ShieldCheck, "Backups and sync"],
+    ["Budget", Wallet, db.frequency + " · " + db.currency],
+    ["Personalisation", Palette, "Appearance and voice"],
+    ["Data & help", CircleHelp, "Files and support"],
+  ];
+  return (
+    <>
+      <Btn
+        label="Edit profile"
+        onPress={() => show("Edit profile")}
+        style={grid.header}
+      >
+        <Avatar size={56} />
+        <View style={s.fill}>
+          <H size={22} numberOfLines={2} c={black}>
+            {db.name}
+          </H>
+          <T size={14} c={black} numberOfLines={1}>
+            {db.email || "Local profile"}
+          </T>
+          <T b size={14} c={black} style={{ marginTop: 8 }}>
+            Edit profile ›
+          </T>
+        </View>
+        <ReceiptCat size={82} />
+      </Btn>
+      <SettingsGrid
+        main
+        items={tiles.map(([title, icon, value]) => [
+          title,
+          icon,
+          () => show(title),
+          value,
+        ])}
+      />
+    </>
+  );
+}
+
+const grid = StyleSheet.create({
+  header: {
+    backgroundColor: "#ffe79b",
+    borderRadius: 22,
+    padding: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  container: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -5 },
+  cell: { width: "50%", padding: 5 },
+  tile: { flexGrow: 1, padding: 13, borderRadius: 20, gap: 6, minHeight: 104 },
+  top: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 4,
+  },
+});
+export function SettingsGrid({ items, main = false }) {
+  const colors = [
+    "#b8e5ff",
+    "#c9edbc",
+    "#ffc7d7",
+    "#e4ccff",
+    "#ffd2ac",
+    "#ffe79b",
+  ];
+  return (
+    <View style={grid.container}>
+      {items.map(([title, Icon, press, value], i) => (
+        <Btn
+          key={title}
+          label={value ? title + ", " + value : title}
+          onPress={press}
+          outer={grid.cell}
+          style={[
+            grid.tile,
+            { backgroundColor: colors[i % colors.length] },
+            main && { minHeight: 135 },
+          ]}
+        >
+          <View style={grid.top}>
+            <Icon color={black} size={main ? 28 : 23} />
+            <ArrowUpRight color={black} size={18} />
+          </View>
+          <T b size={main ? 17 : 16} c={black}>
+            {title}
+          </T>
+          {!!value && (
+            <T size={14} c={black}>
+              {value}
+            </T>
+          )}
+        </Btn>
+      ))}
+    </View>
   );
 }

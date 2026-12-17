@@ -1,5 +1,11 @@
-import { Personalisation, DataHelp, EditProfile } from "./Profile";
-import { Palette } from "lucide-react-native";
+import {
+  ProfileHome,
+  SettingsGrid,
+  Personalisation,
+  DataHelp,
+  EditProfile,
+} from "./Profile";
+
 import { BillAlerts } from "./BillAlerts";
 import { categoryChanges } from "./categories";
 import { CategoryArt, fallbackIcon } from "./CategoryArt";
@@ -26,7 +32,7 @@ import { exportText } from "./exportText";
 import Svg, { Circle as Arc } from "react-native-svg";
 import {
   LockKeyhole,
-  CircleHelp,
+  SlidersHorizontal,
   PiggyBank,
   PlusCircle,
   Coins,
@@ -44,7 +50,6 @@ import {
   Folder,
   User,
   Mail,
-  ArrowRight,
   ReceiptText,
   Banknote,
   Plus,
@@ -798,106 +803,71 @@ export function Settings() {
     }
     close();
   }
-  const show = (page) => go("Settings", { page });
   if (p.page === "Edit profile") return <EditProfile />;
   if (p.page === "Personalisation") return <Personalisation />;
   const dataHelp = p.page === "Data & help";
+  const groups = [
+    [
+      "Account & privacy",
+      [
+        ["Email", Mail, () => open("Email")],
+        !demo && ["Profile photo", User, () => go("Portrait")],
+        !demo && [
+          "Google Drive backup",
+          Upload,
+          () => go("Backup", { drive: true }),
+        ],
+        !demo && ["Account & sync", ShieldCheck, () => go("Auth")],
+        ["Privacy", LockKeyhole, () => go("Security")],
+        Platform.OS === "android" &&
+          !demo && [
+            widgetFigures ? "Hide widget amounts" : "Show widget amounts",
+            Wallet,
+            toggleWidgets,
+            guard || db.hidden ? "Hidden" : undefined,
+          ],
+      ],
+    ],
+    [
+      "Budget",
+      [
+        [
+          "Budget cycle",
+          CalendarDays,
+          () => go("Income", { edit: true }),
+          db.frequency,
+        ],
+        [
+          "Budget currency",
+          Coins,
+          () =>
+            choose(
+              "Currency · amounts won’t convert",
+              currencies,
+              currencies.indexOf(db.currency),
+              (i) => save({ currency: currencies[i] }),
+            ),
+          db.currency,
+        ],
+        ["Exchange rates", Coins, () => go("Region")],
+        ["Categories", Folder, () => edit("Categories")],
+        ["Accounts", Wallet, () => go("Wallets")],
+        ["Budget check-in", Target, () => go("Advisor")],
+        ["Smart rules", SlidersHorizontal, () => go("Rules")],
+        ["Reminders", Bell, () => open("Reminders")],
+      ],
+    ],
+  ];
+  const group = groups.find(([title]) => title === p.page);
   return (
-    <Shell title={dataHelp ? "Data & help" : "Profile"} setup={dataHelp}>
+    <Shell title={p.page || "Profile"} setup={!!p.page}>
       {dataHelp ? (
         <DataHelp onExport={() => open("Export data")} />
+      ) : group ? (
+        <SettingsGrid items={group[1].filter(Boolean)} />
       ) : (
         <>
-          <Btn
-            label="Edit profile"
-            style={s.tile}
-            onPress={() => show("Edit profile")}
-          >
-            <Avatar size={68} />
-            <View style={s.fill}>
-              <H size={24}>{db.name}</H>
-              <T c={gray}>{db.email || "Local profile"}</T>
-            </View>
-            <ArrowRight color={ink} />
-          </Btn>
-          {[
-            [
-              "Account & privacy",
-              [
-                ["Email", Mail, () => open("Email")],
-                !demo && ["Profile photo", User, () => go("Portrait")],
-                !demo && [
-                  "Google Drive backup",
-                  Upload,
-                  () => go("Backup", { drive: true }),
-                ],
-                !demo && ["Account & sync", ShieldCheck, () => go("Auth")],
-                ["Privacy", LockKeyhole, () => go("Security")],
-                Platform.OS === "android" &&
-                  !demo && [
-                    widgetFigures
-                      ? "Hide widget amounts"
-                      : "Show widget amounts",
-                    Wallet,
-                    toggleWidgets,
-                    guard || db.hidden ? "Hidden" : undefined,
-                  ],
-              ],
-            ],
-            [
-              "Budget",
-              [
-                [
-                  "Budget cycle",
-                  CalendarDays,
-                  () => go("Income", { edit: true }),
-                  db.frequency,
-                ],
-                [
-                  "Budget currency",
-                  Coins,
-                  () =>
-                    choose(
-                      "Currency · amounts won’t convert",
-                      currencies,
-                      currencies.indexOf(db.currency),
-                      (i) => save({ currency: currencies[i] }),
-                    ),
-                  db.currency,
-                ],
-                ["Exchange rates", Coins, () => go("Region")],
-                ["Categories", Folder, () => edit("Categories")],
-                ["Accounts", Wallet, () => go("Wallets")],
-                ["Budget check-in", Target, () => go("Advisor")],
-                ["Smart rules", Target, () => go("Rules")],
-                ["Reminders", Bell, () => open("Reminders")],
-              ],
-            ],
-          ].map(([heading, rows]) => (
-            <View key={heading}>
-              <T b c={gray}>
-                {heading}
-              </T>
-              {rows.filter(Boolean).map(([title, icon, press, value]) => (
-                <Row
-                  key={title}
-                  small
-                  {...{ title, icon, press, value }}
-                  style={{ minHeight: 48, paddingVertical: 6 }}
-                />
-              ))}
-            </View>
-          ))}
-          <Row
-            title="Personalisation"
-            icon={Palette}
-            press={() => show("Personalisation")}
-          />
-          <Row
-            title="Data & help"
-            icon={CircleHelp}
-            press={() => show("Data & help")}
-          />
+          <ProfileHome />
           {demo && (
             <Action
               light
@@ -910,17 +880,19 @@ export function Settings() {
           )}
         </>
       )}
-      <T
-        size={14}
-        c={gray}
-        style={{ textAlign: "center", paddingVertical: 12 }}
-      >
-        Made with{" "}
-        <T c="#9637c9" size={16}>
-          ♥
-        </T>{" "}
-        by Stalon Wangechi
-      </T>
+      {!group && (
+        <T
+          size={14}
+          c={gray}
+          style={{ textAlign: "center", paddingVertical: 12 }}
+        >
+          Made with{" "}
+          <T c="#9637c9" size={16}>
+            ♥
+          </T>{" "}
+          by Stalon Wangechi
+        </T>
+      )}
       {!!section && (
         <Sheet
           key={section === "Categories" ? picking : -1}

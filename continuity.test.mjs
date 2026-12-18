@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { recentTurns } from "./chat.js";
@@ -62,6 +63,15 @@ test("private ImageKit upload, signed view, and deletion are owner scoped", asyn
   });
   const id = await images.upload("alice", "synthetic");
   assert.match(images.url("alice", id), /alice.*ik-t=\d+&ik-s=[a-f0-9]{40}$/);
+  const url = new URL(images.url("alice", id));
+  const expires = url.searchParams.get("ik-t");
+  assert.equal(url.pathname, "/test/penny/chat/alice/" + id + ".jpg");
+  assert.equal(
+    url.searchParams.get("ik-s"),
+    createHmac("sha1", "test")
+      .update("penny/chat/alice/" + id + ".jpg" + expires)
+      .digest("hex"),
+  );
   assert.notEqual(images.url("alice", id), images.url("bob", id));
   assert.throws(() => images.url("alice", "../bob"));
   await images.remove("alice", id);
@@ -215,4 +225,26 @@ test("Dahl takes over on service failure, permission errors, timeouts and unusab
       assert.equal(calls[2][0], "inference.dahl.global");
     }
   }
+});
+
+test("an attachment cannot silently become a text-only question", async () => {
+  const env = { XKIRO_API_KEY: "primary", DAHL_API_KEY: "backup" };
+  const url = "https://private.example/receipt";
+  let calls = 0;
+  const transport = async (endpoint, opts) => {
+    calls++;
+    assert.equal(endpoint, "https://api.xkiro.com/v1/chat/completions");
+    const body = JSON.parse(opts.body);
+    assert.equal(body.model, "qwen/qwen3-vl-plus:free");
+    assert.equal(body.messages[1].content[1].image_url.url, url);
+    return Response.json({ choices: [{ message: { content: "KES 337" } }] });
+  };
+  assert.equal(await createCoach(env, transport)("{}", url), null);
+  assert.equal(calls, 0);
+  const vision = createCoach(
+    { ...env, AI_VISION_MODEL: "qwen/qwen3-vl-plus:free" },
+    transport,
+  );
+  assert.equal(await vision("{}", url), "KES 337");
+  assert.equal(calls, 1);
 });

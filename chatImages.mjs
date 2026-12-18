@@ -46,7 +46,8 @@ export function chatImages(env, transport = fetch) {
       const path = folder(owner) + "/" + id + ".jpg";
       const expires = Math.floor(Date.now() / 1000) + 300;
       const signature = createHmac("sha1", key)
-        .update(path + expires)
+        // ImageKit signs the path relative to the endpoint, without the first slash.
+        .update(path.slice(1) + expires)
         .digest("hex");
       return endpoint + path + "?ik-t=" + expires + "&ik-s=" + signature;
     },
@@ -64,13 +65,11 @@ export function chatImages(env, transport = fetch) {
         if (!matches.length) return;
         for (let i = 0; i < matches.length; i += 5)
           await Promise.all(
-            matches
-              .slice(i, i + 5)
-              .map((f) =>
-                call(root + "/" + encodeURIComponent(f.fileId), {
-                  method: "DELETE",
-                }),
-              ),
+            matches.slice(i, i + 5).map((f) =>
+              call(root + "/" + encodeURIComponent(f.fileId), {
+                method: "DELETE",
+              }),
+            ),
           );
         if (id || files.length < 100) return;
       }

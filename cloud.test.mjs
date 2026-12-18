@@ -291,3 +291,28 @@ test("sign-out backup survives a fresh login and rejects a stale replacement",as
  const result=await recover({...next,base},null,()=>null,account=>request(base,"budget",null,account.token));
  assert.deepEqual(result.copies[0].budget,db);
 });
+
+test("deletion retries only readiness checks and reports uncertain outcomes", async (t) => {
+  const base = "https://example.org";
+  const remove = () => request(base,"delete",{confirm:true},"synthetic");
+  let posts = 0, checks = 0;
+  const fetchMock = t.mock.method(globalThis, "fetch", async (url) => {
+    assert.equal(url,base+"/health");
+    checks++;
+    throw Error("offline");
+  });
+  await assert.rejects(remove(), /No deletion request was sent/);
+  assert.equal(checks,2);
+  fetchMock.mock.mockImplementation(async (url,opts) => {
+    if (url.endsWith("/health")) return ++checks === 3 ? new Response("",{status:503}) : Response.json({ok:true});
+    assert.equal(opts.method,"POST");
+    posts++;
+    if(posts===1) throw Error("lost reply");
+    return new Response("<html>Bad gateway</html>",{status:502});
+  });
+  await assert.rejects(remove(), /Connection interrupted/);
+  assert.equal(checks,4);
+  assert.equal(posts,1);
+  await assert.rejects(remove(), /Unexpected response/);
+  assert.equal(posts,2);
+});

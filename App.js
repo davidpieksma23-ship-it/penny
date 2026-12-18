@@ -1,3 +1,4 @@
+import { AccountDeleted } from "./DeleteAccount";
 import { Help } from "./Help";
 import { receiptTarget } from "./receiptLogic";
 import { Advisor } from "./Advisor";
@@ -110,6 +111,7 @@ const pages = {
   ImportCSV,
   Security,
   Auth,
+  AccountDeleted,
   Income,
   Plan,
   Ready,

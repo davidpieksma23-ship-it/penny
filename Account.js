@@ -1,3 +1,4 @@
+import { DeleteAccount } from "./DeleteAccount";
 import { reminders } from "./reminder";
 import {
   beforeLogout,
@@ -509,7 +510,7 @@ export function Auth() {
           });
           type("");
           secret("");
-          reset("Welcome");
+          reset("AccountDeleted");
           return;
         }
         if (action === "check") {
@@ -610,26 +611,15 @@ export function Auth() {
     );
   if (account && p.deletion)
     return (
-      <Shell setup title="Delete account">
-        <T b>{account.email}</T>
-        <T>
-          This permanently deletes your Penny account, cloud budget, chats,
-          photos and the budget linked to this account on this phone.
-          Independent Google Drive backups and copies on other devices remain.
-        </T>
-        {!clerk && pass}
-        {confirm === "delete" ? (
-          <Action
-            disabled={busy}
-            title={busy ? "Deleting account…" : "Permanently delete account"}
-            press={() => run("delete")}
-          />
-        ) : (
-          <Action title="Delete account" press={() => ask("delete")} />
-        )}
-        <Link title="Cancel" disabled={busy} press={() => nav.goBack()} />
-        <Notice text={error} />
-      </Shell>
+      <DeleteAccount
+        key={account.email}
+        email={account.email}
+        passwordField={!account.clerk && pass}
+        busy={busy}
+        error={error}
+        clearError={() => warn("")}
+        submit={() => run("delete")}
+      />
     );
   if (account && leaving)
     return (

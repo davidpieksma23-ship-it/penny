@@ -220,7 +220,29 @@ export function bindClerk(base, marker, getToken) {
     if (clerk === binding) clerk = undefined;
   };
 }
+// Wake a sleeping service before obtaining a short-lived identity token.
+// Only the read-only readiness probe can be repeated.
+async function readyForDeletion(base) {
+  const url = endpoint(base) + "/health";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30000);
+    try {
+      const response = await fetch(url, {
+        redirect: "error", signal: controller.signal, cache: "no-store",
+      });
+      if (response.ok && (await response.json()).ok === true) return;
+    } catch {
+      // A cold start may close the first connection.
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw Error("Penny Cloud is unavailable. No deletion request was sent. Check your connection and try again.");
+}
+
 export async function request(base, action, body, token) {
+  if (action === "delete") await readyForDeletion(base);
   if (token?.startsWith("clerk:")) {
     if (
       !clerk?.base ||
@@ -248,7 +270,12 @@ export async function request(base, action, body, token) {
       },
       body: body ? JSON.stringify(body) : undefined,
     });
-    const result = await res.json();
+    const result = await res.json().catch(() => null);
+    if (action === "delete" && (!result || typeof result !== "object" || Array.isArray(result))) {
+      const error = Error("Unexpected response from Penny Cloud. Deletion could not be confirmed. Check your account before retrying.");
+      error.status = res.status;
+      throw error;
+    }
     if (!res.ok) {
       const e = Error(result.error || "Server request failed.");
       e.status = res.status;
@@ -257,6 +284,10 @@ export async function request(base, action, body, token) {
     return result;
   } catch (e) {
     if (e.status) throw e;
+    if (action === "delete") {
+      const reason = controller.signal.aborted ? "Penny Cloud took too long to respond." : "Connection interrupted.";
+      throw Error(reason + " Deletion could not be confirmed. Check your account before retrying.");
+    }
     throw Error(
       "Can’t reach Penny Cloud. Check the address or connection and retry. Your device copy is unchanged.",
     );

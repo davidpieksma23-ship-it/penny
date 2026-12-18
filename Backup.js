@@ -145,9 +145,11 @@ export function Backup() {
     wait(true);
     try {
       const old = encode(db);
+      await put("beforeRestoreOwner", null);
       await put("beforeRestore", old);
       if (JSON.stringify(await get("beforeRestore")) !== JSON.stringify(old))
         throw Error();
+      await put("beforeRestoreOwner", await get("budgetOwner"));
       await put("sync", { ...(await get("sync")), paused: true });
       await replaceBudget({
         ...copy,

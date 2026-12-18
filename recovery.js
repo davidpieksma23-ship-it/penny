@@ -124,3 +124,29 @@ export async function signInPlan(result, digest) {
     return { chosen: phone, conflict: true };
   return { chosen: cloud, previous: phone };
 }
+
+export async function deletePennyAccount(
+  account,
+  { get, put, api, password, clearSession, clearBudget },
+) {
+  const key = recoveryKey(account);
+  const owner = await get("budgetOwner");
+  const last = await get("lastLogin");
+  const matchingLogin =
+    last &&
+    last.email.toLowerCase() === account.email.toLowerCase() &&
+    !!last.clerk === !!account.clerk;
+  // An unlinked local budget could belong to someone else on this phone.
+  await api("delete", account.clerk ? { confirm: true } : { password });
+  await clearSession();
+  await put(key, null);
+  if ((await get("beforeRestoreOwner")) === key) {
+    await put("beforeRestore", null);
+    await put("beforeRestoreOwner", null);
+  }
+  if (matchingLogin) await put("lastLogin", null);
+  if (owner === key) {
+    await clearBudget();
+    await put("budgetOwner", null);
+  }
+}

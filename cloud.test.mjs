@@ -205,9 +205,15 @@ test("Clerk sessions isolate budgets and never claim an existing email", async (
   await assert.rejects(api("forgot", { email: "one@example.com" }), {
     status: 403,
   });
+  await api("budget", {budget:example(),revision:0}, "test.two.jwt");
   await assert.rejects(api("delete", {}, "test.two.jwt"), { status: 400 });
   await api("delete", { confirm: true }, "test.two.jwt");
   assert.equal(removed, "two");
+  delete identities["test.two.jwt"];
+  await assert.rejects(api("budget", null, "test.two.jwt"), {status:401});
+  identities["test.new.jwt"] = {id:"issuer|new",subject:"new",email:"two@example.com"};
+  assert.equal((await api("budget",null,"test.new.jwt")).revision,0);
+  assert.equal((await api("budget",null,"test.one.jwt")).revision,1);
 });
 
 test("Dahl routes only to the intended MiniMax endpoint and returns the final answer", async () => {

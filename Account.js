@@ -1,5 +1,7 @@
+import { reminders } from "./reminder";
 import {
   beforeLogout,
+  deletePennyAccount,
   recoveryKey,
   recover,
   sameSync,
@@ -200,7 +202,7 @@ export function Auth() {
       wait(false);
     }
   }
-  const { p, draft, syncStatus, user, replaceBudget, reset, go, nav } =
+  const { p, draft, resume, syncStatus, user, replaceBudget, reset, go, nav } =
     useApp();
   const [base, address] = useState(pennyServer),
     [email, type] = useState(""),
@@ -276,9 +278,13 @@ export function Auth() {
           own || !key
             ? encode(user)
             : { budget: encode(user), saved: Date.now() };
+        if (target === "beforeRestore")
+          await put("beforeRestoreOwner", null);
         await put(target, previous);
         if (JSON.stringify(await get(target)) !== JSON.stringify(previous))
           throw Error("Device backup failed");
+        if (target === "beforeRestore")
+          await put("beforeRestoreOwner", await get("budgetOwner"));
       }
       if (!active) return;
       const config = await get("sync");
@@ -489,12 +495,21 @@ export function Auth() {
           return;
         }
         if (action === "delete") {
-          await api("delete", clerk ? { confirm: true } : { password });
-          await put(recoveryKey(account), null);
-          await put("lastLogin", null);
-          if (clerk) await clerk.logout().catch(() => {});
-          await clear();
-          say("Cloud account deleted. Your local copy remains.");
+          await deletePennyAccount(account, {
+            get, put, api, password,
+            clearSession: async () => {
+              await clear();
+              if (clerk) await clerk.logout().catch(() => {});
+            },
+            clearBudget: async () => {
+              await replaceBudget(null);
+              resume(null);
+              await reminders([], 9).catch(() => {});
+            },
+          });
+          type("");
+          secret("");
+          reset("Welcome");
           return;
         }
         if (action === "check") {
@@ -598,14 +613,15 @@ export function Auth() {
       <Shell setup title="Delete account">
         <T b>{account.email}</T>
         <T>
-          This permanently deletes your Penny account and its cloud budget. This
-          device’s budget and independent Google Drive backups remain.
+          This permanently deletes your Penny account, cloud budget, chats,
+          photos and the budget linked to this account on this phone.
+          Independent Google Drive backups and copies on other devices remain.
         </T>
         {!clerk && pass}
         {confirm === "delete" ? (
           <Action
             disabled={busy}
-            title="Permanently delete account"
+            title={busy ? "Deleting account…" : "Permanently delete account"}
             press={() => run("delete")}
           />
         ) : (

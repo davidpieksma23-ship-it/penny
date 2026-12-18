@@ -235,7 +235,7 @@ export async function request(base, action, body, token) {
   const controller = new AbortController();
   const timer = setTimeout(
     () => controller.abort(),
-    action === "guidance" ? 40000 : 15000,
+    action === "delete" ? 90000 : action === "guidance" ? 40000 : 15000,
   );
   try {
     const res = await fetch(url, {

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   backupBeforeLogout,
   beforeLogout,
+  deletePennyAccount,
   recoveryKey,
   recover,
 } from "./recovery.js";
@@ -159,4 +160,42 @@ test("missing or damaged cloud responses never count as an empty account", async
     backupBeforeLogout(example(), { revision: 0, budget: null }, () => ({})),
     /not confirmed/,
   );
+});
+
+test("permanent deletion waits for confirmation and only clears the linked budget", async () => {
+  const key = recoveryKey(a);
+  const store = new Map([
+    ["budgetOwner", key],
+    [key, "backup"],
+    ["lastLogin", { email: a.email }],
+  ]);
+  const options = {
+    password: "test password",
+    get: (k) => store.get(k),
+    put: (k, v) => store.set(k, v),
+    clearSession: () => store.set("signedOut", true),
+    clearBudget: () => store.set("cleared", true),
+    api: async () => {
+      throw Error("failed");
+    },
+  };
+  await assert.rejects(deletePennyAccount(a, options));
+  assert.equal(store.get(key), "backup");
+  assert.equal(store.size, 3);
+  options.api = async (path, body) => {
+    assert.equal(path, "delete");
+    assert.deepEqual(body, { confirm: true });
+  };
+  await deletePennyAccount(
+    { ...a, clerk: true, token: "clerk:other" },
+    options,
+  );
+  assert.equal(store.has("cleared"), false);
+  assert.equal(store.get(key), "backup");
+  options.api = async (_, body) =>
+    assert.deepEqual(body, { password: options.password });
+  await deletePennyAccount(a, options);
+  assert.equal(store.get("cleared"), true);
+  for (const k of ["budgetOwner", key, "lastLogin"])
+    assert.equal(store.get(k), null);
 });

@@ -267,3 +267,34 @@ test("default photo descriptions omit unrelated financial context", async () => 
   await coach(followup, url);
   assert.equal(body.messages[1].content[0].text, followup);
 });
+
+test("slow text routes cool down without delaying later replies or blocking vision", async () => {
+  const models = [];
+  const coach = createCoach({
+    XKIRO_API_KEY: "first", XKIRO_MODEL: "cohere/command-a",
+    DAHL_API_KEY: "second", DAHL_MODEL: "flash", DAHL_FALLBACK_MODEL: "last",
+    AI_VISION_MODEL: "vision",
+  }, async (_, options) => {
+    const {model, max_tokens} = JSON.parse(options.body);
+    models.push(model);
+    if (model === "cohere/command-a") {
+      assert.equal(max_tokens, 220);
+      throw new DOMException("timeout", "TimeoutError");
+    }
+    if (model === "flash") return new Response(null,{status:429});
+    return Response.json({choices:[{message:{content:"OK"}}]});
+  });
+  assert.equal(await coach("{}"),"OK");
+  assert.equal(await coach("{}"),"OK");
+  assert.equal(await coach("{}", "https://images.example/receipt"),"OK");
+  assert.deepEqual(models,["cohere/command-a","flash","last","last","vision"]);
+});
+
+test("unsupported monetary claims fall through to a grounded response", async () => {
+  let n=0;
+  const coach=createCoach({XKIRO_API_KEY:"first",DAHL_API_KEY:"backup"},async()=>Response.json({
+    choices:[{message:{content:++n===1?"Reserve KES 15,000.":"You have KES 3,000. How much is rent?"}}]
+  }));
+  const reply=await coach(JSON.stringify({question:"Rent is due",summary:{available:3000,currency:"KES",days:15}}));
+  assert.match(reply,/How much is rent/);
+});

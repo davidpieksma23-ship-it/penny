@@ -21,6 +21,7 @@ test("real account sessions isolate budgets, prevent stale writes and revoke on 
       if (JSON.parse(prompt).question === "Busy?")
         return createCoach({ DAHL_API_KEY: "synthetic" },
           async () => new Response(null, { status: 429 }))(prompt);
+      if (JSON.parse(prompt).question === "How can I save?") await new Promise(resolve => setTimeout(resolve, 15));
       prompts.push(prompt);
       return "Set aside the upcoming bill.";
     },
@@ -123,7 +124,7 @@ test("real account sessions isolate budgets, prevent stale writes and revoke on 
       note: "private",
     },
   };
-  await api("guidance", question, token);
+  await Promise.all([api("guidance", question, token), api("guidance", question, token)]);
   await api("guidance", question, token);
   assert.equal(prompts.length, 1);
   await assert.rejects(api("guidance", {...question, question:"Busy?"}, token), {status:429});

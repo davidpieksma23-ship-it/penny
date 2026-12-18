@@ -1049,18 +1049,6 @@ export function Auth() {
           disabled={busy}
           press={() => run(mode)}
         />
-        {provider && mode === "login" && (
-          <TextButton
-            title={
-              legacy ? "Other sign-in options" : "Use an older Penny account"
-            }
-            disabled={busy}
-            press={() => {
-              setLegacy(!legacy);
-              switchMode("login");
-            }}
-          />
-        )}
         {provider && !legacy && ["login", "register"].includes(mode) && (
           <>
             <MainButton

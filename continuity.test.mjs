@@ -248,3 +248,22 @@ test("an attachment cannot silently become a text-only question", async () => {
   assert.equal(await vision("{}", url), "KES 337");
   assert.equal(calls, 1);
 });
+
+test("default photo descriptions omit unrelated financial context", async () => {
+  let body;
+  const coach = createCoach(
+    { XKIRO_API_KEY: "test", AI_VISION_MODEL: "vision" },
+    async (_, options) => {
+      body = JSON.parse(options.body);
+      return Response.json({ choices: [{ message: { content: "Tea" } }] });
+    },
+  );
+  const question = "Help me understand this photo.";
+  const url = "https://private.example/photo";
+  await coach(JSON.stringify({ question, summary: { available: 900 } }), url);
+  assert.equal(body.messages[1].content[0].text, question);
+  assert.equal(body.messages[1].content[1].image_url.url, url);
+  const followup = JSON.stringify({question:"Does this fit?",summary:{available:900}});
+  await coach(followup, url);
+  assert.equal(body.messages[1].content[0].text, followup);
+});

@@ -18,6 +18,8 @@ permissions:
 
 jobs:
   build:
+    outputs:
+      digest: ${{ steps.apk.outputs.digest }}
     if: ${{ !inputs.retry_run }}
     runs-on: ubuntu-latest
     timeout-minutes: 70
@@ -55,14 +57,18 @@ jobs:
           NODE_ENV: production
         run: |
           ./gradlew :app:assembleRelease --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m" -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
-      - uses: actions/upload-artifact@v4
+      - name: Record unsigned APK checksum
+        id: apk
+        run: |
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk .
+          echo "digest=$(sha256sum app-release-unsigned.apk | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/save@v4
         with:
-          name: unsigned
-          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
-          if-no-files-found: error
-          retention-days: 1
-          compression-level: 0
+          path: app-release-unsigned.apk
+          key: penny-apk-${{ github.run_id }}-${{ steps.apk.outputs.digest }}
   launch:
+    outputs:
+      digest: ${{ steps.checked.outputs.digest }}
     needs: build
     if: ${{ !cancelled() && (needs.build.result == 'success' || inputs.retry_run != '') }}
     permissions:
@@ -86,7 +92,14 @@ jobs:
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$RUN" =~ ^[0-9]+$ ]]
           sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" | jq -e --arg sha "$sha" --arg tag "$TAG" '.head_sha==$sha and .head_branch==$tag and .event=="push" and .path==".github/workflows/android.yml" and .head_repository.id==.repository.id'
+      - uses: actions/cache/restore@v4
+        if: inputs.retry_run == ''
+        with:
+          path: app-release-unsigned.apk
+          key: penny-apk-${{ github.run_id }}-${{ needs.build.outputs.digest }}
+          fail-on-cache-miss: true
       - uses: actions/download-artifact@v4
+        if: inputs.retry_run != ''
         with:
           name: unsigned
           github-token: ${{ github.token }}
@@ -98,25 +111,23 @@ jobs:
         run: |
           gh release download v3.0.1 --pattern 'Penny-v3.0.1.apk*'
           sha256sum -c Penny-v3.0.1.apk.sha256
+      - name: Verify transfer before testing
+        id: checked
+        env:
+          EXPECTED: ${{ needs.build.outputs.digest }}
+          ORIGINAL: ${{ inputs.retry_run }}
+        run: |
+          set -euo pipefail
+          digest=$(sha256sum app-release-unsigned.apk | cut -d' ' -f1)
+          [[ -n "$ORIGINAL" || "$EXPECTED" == "$digest" ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
       - name: Verify two offline launches on Android
         run: bash scripts/android-launch.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
+      - uses: actions/cache/save@v4
+        if: inputs.retry_run != ''
         with:
-          name: emulator-screens
-          path: |
-            ${{ runner.temp }}/first.png
-            ${{ runner.temp }}/restart.png
-            ${{ runner.temp }}/home.png
-            ${{ runner.temp }}/chat.png
-          retention-days: 1
-      - uses: actions/upload-artifact@v4
-        with:
-          name: launch-verified
           path: app-release-unsigned.apk
-          if-no-files-found: error
-          retention-days: 1
-          compression-level: 0
+          key: penny-apk-${{ github.run_id }}-${{ steps.checked.outputs.digest }}
   publish:
     needs: launch
     if: ${{ !cancelled() && needs.launch.result == 'success' }}
@@ -126,9 +137,17 @@ jobs:
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/cache/restore@v4
         with:
-          name: launch-verified
+          path: app-release-unsigned.apk
+          key: penny-apk-${{ github.run_id }}-${{ needs.launch.outputs.digest }}
+          fail-on-cache-miss: true
+      - name: Verify launch-tested APK before signing
+        env:
+          EXPECTED: ${{ needs.launch.outputs.digest }}
+        run: |
+          [[ "$EXPECTED" =~ ^[a-f0-9]{64}$ ]]
+          echo "$EXPECTED  app-release-unsigned.apk" | sha256sum -c -
       - name: Sign and verify APK
         env:
           SIGNING_KEY: ${{ secrets.PAYTIN_KEYSTORE }}

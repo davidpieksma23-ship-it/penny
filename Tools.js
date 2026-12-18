@@ -1,4 +1,4 @@
-import {BillAlerts} from "./BillAlerts";
+import { BillAlerts } from "./BillAlerts";
 import { ChatEntry } from "./ChatEntry";
 import { entryDraft } from "./transactionIntent";
 import { Approval } from "./Advisor";
@@ -17,12 +17,19 @@ import {
   Summary as MathRows,
 } from "./Paper";
 import { Dictate } from "./Speak";
-import { usePennyVoice } from "./PennyVoice";
+import { ChatPhoto, pickPhoto } from "./ChatPhoto";
+import { pennyServer } from "./publicConfig";
 import { useIdentity } from "./Identity";
 import { MoneySticker } from "./MoneySticker";
-import { askOnline, cleanReply, stickerFor, threads } from "./chat";
-import { Menu, Send, ChevronLeft, Volume2 } from "lucide-react-native";
-import { TextInput } from "react-native";
+import {
+  askOnline,
+  cleanReply,
+  stickerFor,
+  threads,
+  recentTurns,
+} from "./chat";
+import { Menu, Send, ChevronLeft, ImagePlus } from "lucide-react-native";
+import { TextInput, Image } from "react-native";
 import { white, ink } from "./ui";
 import { Panel, Art, Big } from "./Scenes";
 import { Surface, Caption } from "./Surface";
@@ -163,9 +170,8 @@ export function Preferences() {
       {!demo && Platform.OS !== "web" && (
         <>
           <T b>Device reminders</T>
-          <BillAlerts/>
+          <BillAlerts />
           {Object.entries({
-
             healthPing: "Budget warnings and wins",
             payPing: "Expected payday",
             wishPing: "Wish list review",
@@ -508,19 +514,39 @@ export function Forecast() {
   );
 }
 export function Companion() {
-  const { db, today, go, money, demo, save, nav } = useApp(),
+  const { db, today, go, money, demo, save, nav, p } = useApp(),
     f = forecast(db, today);
   const identity = useIdentity();
   const [entry, editEntry] = useState(null);
   const [proposal, previewChange] = useState(null);
-  const [pending, setPending] = useState(null);
-  const [query, type] = useState(""),
+  const [photoError, photoWarn] = useState("");
+  const [photo, attach] = useState(null);
+  const [picking, pick] = useState(false);
+  React.useEffect(() => {
+    const abort = new AbortController();
+    fetch(pennyServer + "/health", { signal: abort.signal }).catch(() => {});
+    return () => abort.abort();
+  }, []);
+  async function choosePhoto() {
+    pick(true);
+    try {
+      const value = await pickPhoto();
+      if (value) {
+        attach(value);
+        notify("");
+      }
+    } catch {
+      notify("Couldn’t open this photo. Try a smaller picture.");
+    } finally {
+      pick(false);
+    }
+  }
+  const [query, type] = useState(p.question || ""),
     [menu, show] = useState(""),
     [search, find] = useState(""),
     [temporary, keep] = useState([]),
     [selected, select] = useState(null),
-    [busy, wait] = useState(false),
-    [consent, allow] = useState(false);
+    [busy, wait] = useState(false);
   const l = ledger(db, today.slice(0, 7), today);
   const [purchase, priceFor] = useState(0);
   const scrollRef = React.useRef(null);
@@ -545,36 +571,21 @@ export function Companion() {
     type("");
     notify("");
     requireLogin(false);
-    audio.stop();
+    attach(null);
   }
-  const [notice, notify] = useState(""),
-    [spoken, read] = useState(!!db.spoken);
-  const [onlineVoice, enableVoice] = useState(false);
+  const [notice, notify] = useState("");
   const [needsLogin, requireLogin] = useState(false);
-  async function synthesize(text) {
-    const auth = JSON.parse(await session.get());
-    if (!auth?.token) throw Error("Sign in first");
-    const result = await request(auth.base, "voice", { text }, auth.token);
-    return result.audio;
-  }
-  const audio = usePennyVoice(
-    spoken,
-    db.locale,
-    notify,
-    onlineVoice && synthesize,
-  );
-  async function send(retry = null, approved = false) {
-    const question = retry?.question || query.trim();
-    if (busy || !question || !f) return;
+  async function send(retry = null) {
+    const image = retry ? null : photo;
+    const question =
+      retry?.question ||
+      query.trim() ||
+      (image ? "Help me understand this photo." : "");
+    if (busy || picking || !question || !f) return;
     if (demo) {
       notify(
         "Online chat isn’t available in the demo. Exit the demo and sign in to chat.",
       );
-      return;
-    }
-    if (!consent && !approved) {
-      setPending(retry);
-      show("Online chat");
       return;
     }
     const previous =
@@ -603,6 +614,7 @@ export function Companion() {
       id,
       thread,
       question,
+      ...(retry?.imageId ? { imageId: retry.imageId } : {}),
       date: today,
       answer: "",
       mood,
@@ -636,8 +648,8 @@ export function Companion() {
         }));
       else keep(write);
     }
-    storeRow(row);
-    if (!retry) type("");
+    if (!image) storeRow(row);
+    if (!retry && !image) type("");
     notify("");
     requireLogin(false);
     priceFor(0);
@@ -646,6 +658,7 @@ export function Companion() {
       draftEntry && db.rows.some((t) => t.sourceId === draftEntry.id);
     const action = draftEntry ? null : propose(db, today, question);
     const summary = {
+      history: recentTurns(messages, retry?.id),
       preferredName: db.nickname || db.name,
       categories: l.used.map((amount, i) => ({
         name: db.names[i],
@@ -681,21 +694,40 @@ export function Companion() {
     wait(true);
     try {
       const auth = identity?.account || JSON.parse(await session.get());
+      if (image) {
+        if (!auth?.token)
+          throw Object.assign(Error("Sign in first"), { status: 401 });
+        const uploaded = await request(
+          auth.base,
+          "chat-photo",
+          { photo: image },
+          auth.token,
+        );
+        if (!uploaded.id) throw Error("Upload failed");
+        row.imageId = uploaded.id;
+        storeRow(row);
+        attach(null);
+        type("");
+      }
+      if (row.imageId) summary.imageId = row.imageId;
       const answer = await askOnline(request, auth, question, summary);
       storeRow({ ...row, answer });
       if (action) priceFor(0);
       if (draftEntry && !recorded) editEntry(draftEntry);
       previewChange(action);
       if (!draftEntry && !action && mood === "check") priceFor(intent.price);
-      if (spoken) audio.speak(answer);
     } catch (e) {
       requireLogin(e.status === 401 || /sign in/i.test(e.message));
       notify(
-        e.status === 429
-          ? "The AI service is busy. Try again later."
-          : e.status === 401
-            ? "Sign in to retry."
-            : "No online reply received. Check your connection and retry.",
+        image && !row.imageId && e.status !== 401
+          ? e.status
+            ? e.message
+            : "Photo upload failed. Try again."
+          : e.status === 429
+            ? "The AI service is busy. Try again later."
+            : e.status === 401
+              ? "Sign in to retry."
+              : "No online reply received. Check your connection and retry.",
       );
     } finally {
       wait(false);
@@ -719,6 +751,29 @@ export function Companion() {
       footer={
         f ? (
           <>
+            {!!photo && (
+              <View style={s.row}>
+                <Image
+                  source={{ uri: photo }}
+                  style={{ width: 56, height: 56, borderRadius: 10 }}
+                />
+                <View style={s.fill}>
+                  <T size={13}>
+                    Sending stores this photo privately on ImageKit.
+                  </T>
+                  <Link
+                    title="Remove photo"
+                    disabled={busy}
+                    press={() => attach(null)}
+                  />
+                </View>
+              </View>
+            )}
+            {!messages.length && (
+              <T size={13} c={gray}>
+                Online AI uses your budget summary and recent chat.
+              </T>
+            )}
             <View
               style={[
                 s.row,
@@ -731,12 +786,15 @@ export function Companion() {
                 },
               ]}
             >
-              <Dictate
-                beforeStart={audio.stop}
-                type={type}
-                busy={busy}
-                notify={notify}
-              />
+              <Btn
+                label="Attach photo"
+                disabled={busy || picking}
+                onPress={choosePhoto}
+                style={s.round}
+              >
+                <ImagePlus size={22} color={ink} />
+              </Btn>
+              <Dictate type={type} busy={busy} notify={notify} />
               <TextInput
                 accessibilityLabel="Question"
                 editable={!busy}
@@ -757,14 +815,14 @@ export function Companion() {
               />
               <Btn
                 label="Send"
-                disabled={busy || !query.trim()}
+                disabled={busy || picking || (!query.trim() && !photo)}
                 onPress={() => send()}
                 style={[
                   s.round,
-                  { backgroundColor: query.trim() ? paint[6] : white },
+                  { backgroundColor: query.trim() || photo ? paint[6] : white },
                 ]}
               >
-                <Send color={query.trim() ? white : gray} size={21} />
+                <Send color={query.trim() || photo ? white : gray} size={21} />
               </Btn>
             </View>
           </>
@@ -799,6 +857,7 @@ export function Companion() {
               borderBottomRightRadius: 4,
             }}
           >
+            {!!v.imageId && <ChatPhoto id={v.imageId} />}
             <T>{v.question}</T>
           </View>
           {!v.answer && !(busy && fresh === v.id) ? (
@@ -810,11 +869,7 @@ export function Companion() {
             </View>
           ) : (
             <View style={[s.row, { alignItems: "flex-start", gap: 8 }]}>
-              <Btn
-                label="Read reply"
-                disabled={!v.answer}
-                onPress={() => audio.speak(cleanReply(v.answer))}
-              >
+              <View>
                 {v.mood ? (
                   <ChatSticker
                     mood={
@@ -825,7 +880,7 @@ export function Companion() {
                 ) : (
                   <Print id="face" max={40} />
                 )}
-              </Btn>
+              </View>
               <View
                 style={{
                   flexShrink: 1,
@@ -876,36 +931,7 @@ export function Companion() {
       )}
       {!!menu && (
         <Sheet title={menu} close={() => show("")}>
-          {menu === "Online chat" ? (
-            <>
-              <T>
-                To reply, Penny sends your question and a budget summary to the
-                online AI provider. This includes your preferred name, category
-                names, spending, limits, income, country, goals and tone. Leave
-                private details out.
-              </T>
-              <T c={gray} size={14}>
-                Permission lasts until you leave this chat screen. If the
-                service is unavailable, you can retry later.
-              </T>
-              <Action
-                title="Send online"
-                press={() => {
-                  allow(true);
-                  show("");
-                  send(pending, true);
-                  setPending(null);
-                }}
-              />
-              <Link
-                title="Cancel"
-                press={() => {
-                  show("");
-                  setPending(null);
-                }}
-              />
-            </>
-          ) : menu === "History" ? (
+          {menu === "History" ? (
             <>
               <Field label="Search chats" value={search} set={find} />
               {[...groups]
@@ -933,18 +959,43 @@ export function Companion() {
           ) : menu === "Delete chat?" ? (
             <>
               <T>
-                This removes this conversation from your budget. Existing
+                This removes the conversation and attached photos. Existing
                 backups may still contain it.
               </T>
               <Action
-                title="Delete chat"
-                press={() => {
+                title={busy ? "Deleting…" : "Delete chat"}
+                disabled={busy}
+                press={async () => {
+                  const ids = messages.map((v) => v.imageId).filter(Boolean);
+                  if (ids.length) {
+                    wait(true);
+                    photoWarn("");
+                    try {
+                      const auth =
+                        identity?.account || JSON.parse(await session.get());
+                      for (const id of ids)
+                        await request(
+                          auth.base,
+                          "chat-photo",
+                          { id, remove: true },
+                          auth.token,
+                        );
+                    } catch {
+                      photoWarn(
+                        "Couldn’t remove all photos. Sign in and retry.",
+                      );
+                      return;
+                    } finally {
+                      wait(false);
+                    }
+                  }
                   const other = (v) => (v.thread || "previous") !== thread;
                   save({ conversations: stored.filter(other) });
                   keep(temporary.filter(other));
                   switchChat(null);
                 }}
               />
+              <Notice text={photoError} />
             </>
           ) : (
             <>
@@ -980,13 +1031,6 @@ export function Companion() {
                 icon={MessageCircle}
                 press={() => show("History")}
               />
-              <Row
-                title={
-                  audio.playing ? "Stop greeting" : "Hear Penny’s greeting"
-                }
-                icon={Volume2}
-                press={audio.playing ? audio.stop : audio.greet}
-              />
               <View style={s.split}>
                 <Link
                   title="See forecast"
@@ -1009,56 +1053,14 @@ export function Companion() {
                 set={(memory) => save({ memory })}
               />
               <T c={gray} size={14}>
-                Saved chats are included in your budget and backups. Unsaved
-                messages disappear when you leave.
+                Saved chats are included in backups. Unsaved messages disappear
+                when you leave. Uploaded photos stay on ImageKit until you
+                delete the chat or account.
               </T>
-              <Toggle
-                title="Speak replies"
-                value={spoken}
-                set={(v) => {
-                  read(v);
-                  save({ spoken: v });
-                  if (v) audio.greet();
-                  else {
-                    enableVoice(false);
-                    audio.stop();
-                  }
-                }}
-              />
-              {!demo && (
-                <>
-                  <T c={gray} size={14}>
-                    Replies require an internet connection and a signed-in
-                    account.
-                  </T>
-                  {consent && (
-                    <Link
-                      title="Ask before sending again"
-                      press={() => {
-                        allow(false);
-                        show("");
-                      }}
-                    />
-                  )}
-                </>
-              )}
-              {!demo && spoken && (
-                <>
-                  <Toggle
-                    title="ElevenLabs voice"
-                    value={onlineVoice}
-                    set={(v) => {
-                      audio.stop();
-                      enableVoice(v);
-                    }}
-                  />
-                  <T c={gray} size={14}>
-                    Sends spoken reply text, including any amounts, to
-                    ElevenLabs through your account. Uses your phone voice if
-                    unavailable.
-                  </T>
-                </>
-              )}
+              <T c={gray} size={14}>
+                Online replies use your message, recent conversation and budget
+                summary. Leave out sensitive details.
+              </T>
             </>
           )}
         </Sheet>

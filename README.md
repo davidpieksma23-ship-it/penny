@@ -61,7 +61,7 @@ The app can use a self-hosted Node service. No production host or provider crede
 
 Run `npm run server` behind a TLS reverse proxy with rate limits. Protect the database and backups with encrypted disk storage and restricted access. Cloud snapshots are readable by the server operator. Use a trusted server. Set its origin in Sign in or build with `EXPO_PUBLIC_PENNY_SERVER` containing the public HTTPS origin only. Loopback HTTP is supported for local browser tests. Deployments need independent security and recovery review before handling real financial information.
 
-Email codes expire in ten minutes. Passwords are salted and hashed with scrypt. Sessions last 30 days and are revoked on logout or password reset. Deleting an account removes the server copy and leaves the device copy. **Check cloud copy** retrieves the signed-in account’s snapshot. Uploading or downloading requires confirmation. Uploads include the checked revision. Conflicting edits require another check. After a confirmed upload or a check showing identical copies, you can enable automatic sync. While Home is active, it checks every 30 seconds, retries after interruptions and pauses on conflicting edits. Compare the snapshots and export local changes before explicitly replacing a copy. Automatic sync does not merge individual entries or run while the app is closed.
+Email codes expire in ten minutes. Passwords are salted and hashed with scrypt. Sessions last 30 days and are revoked on logout or password reset. Deleting an account removes the server copy and leaves the device copy. Signed-in accounts back up edits to Penny Cloud and check for changes every 30 seconds while the app is active. Signing in opens the saved budget automatically. If both copies changed independently, compare them in Account & sync. A phone copy displaced during sign-in is available under Restore budget. Local accounts and edits that have not reached the server cannot be recovered by reinstalling. Check sync before uninstalling.
 
 **Shared household** uses an independent monthly limit and spending ledger. Owners grant access to registered email addresses. Members open the board using the owner’s email, post purchases and refresh to see changes. Participants see shared entries and member emails. Revocation prevents future access. Account deletion removes the owned board and the deleted member’s shared purchases.
 
@@ -74,7 +74,7 @@ Email codes expire in ten minutes. Passwords are salted and hashed with scrypt. 
 - **Settings → Currency and region** converts a purchase into the primary currency using a manual rate or a dated Frankfurter reference rate. Regional resources follow the primary currency.
 - Android launchers can add Daily guide and Until payday widgets. Amounts are hidden by default. Enable figures on this device in Settings and open Penny to refresh. A launcher can retain a rendered snapshot. Avoid enabling figures on a shared phone.
 
-Online guidance is off by default. When enabled for a visit, a question and summary go to the configured server. The AI request excludes transaction lists, merchants, notes and account identifiers. Avoid including identifying details in the question. Chat has no Penny daily quota. Provider limits and usage charges still apply. Local calculations remain visible when the provider is unavailable. The assistant has no tools to change a budget or retrieve external facts.
+Sending a message submits the question, budget summary and up to six recent completed exchanges in the same thread to the online provider. Replies are text only. Saved chats are part of the cloud budget. Keep private details out of questions and attachments.
 
 ## Optional container deployment
 
@@ -92,19 +92,9 @@ The compose service listens on host loopback. Put it behind a rate-limited HTTPS
 
 Increment the app, package and lockfile versions and Android versionCode. Push the tested commit on main and its matching version tag. GitHub Actions builds the standalone APK, signs it using the existing Paytin secrets, verifies its signature and application identity, and publishes it with a SHA-256 file. Retry an existing tag through manual dispatch. Preserve the current certificate and package ID.
 
-### Optional ElevenLabs replies (3.2.4)
+### Chat media and response time
 
-Create a permitted voice in ElevenLabs. On the Render backend only, set
-`ELEVENLABS_API_KEY` (text-to-speech access) and `ELEVENLABS_VOICE_ID`
-(the ID from your voice library), then redeploy. Keep secrets out of Expo
-and Git. The bundled greeting is independent and never uploaded by the app.
-
-Sign in, open Ask Penny, enable Speak replies and opt into ElevenLabs voice.
-Only the reply text goes to the voice provider, including any amounts in it.
-The choice resets on leaving the screen. The authenticated /v1/voice route
-allows 10 attempts per UTC day per user per running process, up to 900
-characters per attempt. Set a provider spending cap as restarts reset counters.
-Device speech is the fallback when synthesis requests fail.
+Configure Render Environment on the server only. Set IMAGEKIT_PRIVATE_KEY with upload, file listing and deletion access, and IMAGEKIT_URL_ENDPOINT to the ImageKit delivery URL (for example https://ik.imagekit.io/example). Never place these keys in Expo, chat or Git. Private JPEGs are stored under account-specific folders. The budget stores an opaque ID. Viewing uses a signed link valid for five minutes. Configure AI_VISION_MODEL with a model on the same provider supporting image_url to let Penny inspect the photo. Without it the assistant only sees text. Set DAHL_MODEL and DAHL_FALLBACK_MODEL to override the default primary and secondary models. On overload or timeout the server tries the secondary model for text questions. The health endpoint checks the database and reports configuration flags, not a live provider transaction.
 
 ### Social sign-in (3.2.5)
 
@@ -130,7 +120,7 @@ Deploy this revision to Render before using the new provider routes.
 
 Screen review
 - Chat had competing settings and a single reply. A pinned composer, chronological thread and menu keep the conversation visible.
-- History separates threads and offers search. Existing saved messages form one previous thread. New chats save by default unless disabled. Online guidance sends the current question and summary only.
+- History separates threads and offers search. Existing saved messages form one previous thread. New chats save by default unless disabled. Online guidance uses the current thread.
 - Profile groups photo and Drive actions with the account. Deletion is separated below the groups with explicit confirmation.
 - Photo distinguishes local selection from private upload. Drive separates checking a snapshot from replacing either copy.
 
@@ -149,6 +139,6 @@ The English rules cover simple purchases, progress and a car goal dialogue. Pric
 
 ### Online chat and stickers (3.2.9)
 
-- Ask Penny previously mixed locally written replies and online answers. The chat now asks for permission before sending the first question on a visit. It requires a signed-in session and an online response. Failed or interrupted messages can be retried in place. No offline AI replies are generated. Previously saved conversations remain readable. The server caches recent identical replies per account for the same UTC day. Eviction never prevents a new request.
+- Ask Penny previously mixed locally written replies and online answers. Sending starts immediately. It requires a signed-in session and an online response. Failed or interrupted messages can be retried in place. No offline AI replies are generated. Previously saved conversations remain readable. The server caches recent identical replies per account for the same UTC day. Eviction never prevents a new request.
 - New and saved answers are cleaned for display and speech. Plain-language instructions and verified purchase and goal facts require the updated server. The local budget and forecasts still work without a network connection.
 - The chat uses 13 locally redrawn finance stickers based on the supplied references. New stickers animate unless reduced motion is on. The compact Profile footer credits Stalon Wangechi above the navigation bar.

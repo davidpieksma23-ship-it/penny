@@ -1,11 +1,9 @@
 import {
-  backupBeforeLogout,
-  checkedCopy,
-  sameBudget,
   beforeLogout,
   recoveryKey,
   recover,
   sameSync,
+  signInPlan,
 } from "./recovery";
 import {
   Print,
@@ -20,7 +18,8 @@ import { useIdentity } from "./Identity";
 import { Skyline, MainButton, TextButton, CodeBoxes } from "./FirstRun";
 import { Switch } from "react-native";
 import { white } from "./ui";
-import { enableSync } from "./sync";
+import { encode } from "./wallet";
+import { enableSync, digest, belongsToAccount, syncOnce } from "./sync";
 import React, { useState, useEffect } from "react";
 import { View, Modal, Platform } from "react-native";
 import {
@@ -150,8 +149,7 @@ export function Security() {
 }
 export function Auth() {
   const [completed, finish] = useState(false),
-    [repeat, repeatPassword] = useState(""),
-    [cloudSetup, chooseCloud] = useState(false);
+    [repeat, repeatPassword] = useState("");
   const [found, foundCopy] = useState(null),
     [attempt, retryLookup] = useState(0);
   const [checkingSaved, checkSaved] = useState(false);
@@ -226,7 +224,8 @@ export function Auth() {
         get("sync")
           .then((x) =>
             auto(
-              x?.base === clerk.account.base &&
+              !x?.paused &&
+                x?.base === clerk.account.base &&
                 x?.subject === clerk.account.token &&
                 x?.email === clerk.account.email,
             ),
@@ -240,7 +239,9 @@ export function Auth() {
         const a = JSON.parse(raw);
         if (a && !a.clerk) {
           get("sync")
-            .then((x) => auto(x?.base === a.base && x?.email === a.email))
+            .then((x) =>
+              auto(!x?.paused && x?.base === a.base && x?.email === a.email),
+            )
             .catch(() => auto(false));
           address(a.base);
           type(a.email);
@@ -255,13 +256,69 @@ export function Auth() {
     let active = true;
     selectCopy(null);
     foundCopy(null);
-    recover(account, user, get, (a) => request(a.base, "budget", null, a.token))
-      .then((result) => {
-        if (active) foundCopy(result);
-      })
-      .catch(() => {
-        if (active) foundCopy({ failed: true });
-      });
+    (async () => {
+      const own = !user || (await belongsToAccount(account));
+      const result = await recover(account, own ? user : null, get, (a) =>
+        request(a.base, "budget", null, a.token),
+      );
+      if (!active) return;
+      if (checkingSaved) {
+        foundCopy(result);
+        return;
+      }
+      const plan = await signInPlan(result, digest);
+      if (!active) return;
+      const copy = plan.chosen;
+      if (user && (!own || (copy && !copy.local))) {
+        const key = own ? "beforeRestore" : await get("budgetOwner");
+        const target = key || "beforeRestore";
+        const previous =
+          own || !key
+            ? encode(user)
+            : { budget: encode(user), saved: Date.now() };
+        await put(target, previous);
+        if (JSON.stringify(await get(target)) !== JSON.stringify(previous))
+          throw Error("Device backup failed");
+      }
+      if (!active) return;
+      const config = await get("sync");
+      if (!active) return;
+      if (copy && !copy.local) await replaceBudget(copy.budget);
+      if (!copy && !own) await replaceBudget(null);
+      if (
+        plan.conflict ||
+        (sameSync(config, account) && config.paused) ||
+        copy?.sync?.paused
+      ) {
+        await put("sync", {
+          ...copy?.sync,
+          ...config,
+          base: account.base,
+          email: account.email,
+          subject: account.clerk ? account.token : undefined,
+          paused: true,
+        });
+      } else if (result.offline && sameSync(copy?.sync, account)) {
+        await put("sync", copy.sync);
+      } else {
+        await enableSync(
+          account,
+          plan.baseline?.budget ||
+            (copy?.inCloud || copy?.from === "Penny Cloud"
+              ? copy.budget
+              : null),
+        );
+      }
+      await put("budgetOwner", recoveryKey(account));
+      if (copy) reset("Home");
+      else
+        nav.replace(
+          (own && draft?.step) || "Personal",
+          own ? draft?.params : undefined,
+        );
+    })().catch(() => {
+      if (active) foundCopy({ failed: true });
+    });
     return () => {
       active = false;
     };
@@ -270,7 +327,6 @@ export function Auth() {
     account?.email,
     completed,
     checkingSaved,
-    user,
     attempt,
     p.deletion,
   ]);
@@ -279,14 +335,17 @@ export function Auth() {
     wait(true);
     try {
       if (!copy.local) await replaceBudget(copy.budget);
-      if (
-        !checkingSaved &&
-        !found.offline &&
-        found.copies.length === 1 &&
-        sameSync(copy.sync, account)
-      )
-        await put("sync", copy.sync);
-      else if (found.copies.length > 1) await put("sync", null);
+      if (found.copies.length > 1) {
+        if (copy.inCloud || copy.from === "Penny Cloud")
+          await enableSync(account, copy.budget);
+        else
+          await put("sync", {
+            base: account.base,
+            email: account.email,
+            subject: account.clerk ? account.token : undefined,
+            paused: true,
+          });
+      }
       reset("Home");
     } catch {
       warn("Couldn’t open this budget. Try again before starting a new one.");
@@ -313,7 +372,6 @@ export function Auth() {
     if (account) type(account.email);
     foundCopy(null);
     finish(false);
-    chooseCloud(false);
     review(undefined);
     ask("");
     switchMode("login");
@@ -374,39 +432,43 @@ export function Auth() {
           repeatPassword("");
           finish(true);
           enter("");
-          say(
-            "Signed in. Your local budget stays on this device until you choose to sync.",
-          );
+          say("Checking your saved budget…");
         }
         return;
       }
       if (account) {
+        let checkpoint = user;
         if (action === "reviewLogout") {
           setLeaving({ checking: true });
           try {
-            const copy = checkedCopy(
-              await request(account.base, "budget", null, account.token),
+            const status = await syncOnce(
+              account,
+              user,
+              async (value) => {
+                await replaceBudget(value);
+                checkpoint = value;
+              },
+              async () => true,
             );
-            setLeaving({ copy });
-          } catch {
-            setLeaving({ failed: true });
-          }
-          return;
-        }
-        if (action === "backupLogout" || action === "logout") {
-          await beforeLogout(account, user, get, put);
-          if (action === "backupLogout") {
-            try {
-              await backupBeforeLogout(user, leaving.copy, (body) =>
-                request(account.base, "budget", body, account.token),
-              );
-            } catch (e) {
+            if (status !== "Backed up to Penny Cloud") {
               setLeaving({ failed: true });
-              warn(e.message);
+              warn(status);
               return;
             }
+            setLeaving(null);
             action = "logout";
+          } catch {
+            setLeaving({ failed: true });
+            return;
           }
+        }
+        if (action === "logout") {
+          await beforeLogout(
+            account,
+            checkpoint && (await belongsToAccount(account)) ? checkpoint : null,
+            get,
+            put,
+          );
         }
         if (clerk && action === "logout") {
           await clerk.logout();
@@ -451,15 +513,16 @@ export function Auth() {
             budget: user,
             revision: remote.revision,
           });
-          if (automatic) await enableSync(account, user);
+          await enableSync(account, user);
+          auto(true);
           review({ ...result, budget: user });
           ask("");
           say("Device budget uploaded.");
           return;
         }
         if (action === "download") {
-          if (automatic) await enableSync(account, remote.budget);
           await replaceBudget(remote.budget);
+          await enableSync(account, remote.budget);
           reset("Home");
           return;
         }
@@ -491,7 +554,7 @@ export function Auth() {
         finish(true);
         enter("");
         repeatPassword("");
-        say("Signed in. Your budget stays local until you choose to sync.");
+        say("Checking your saved budget…");
       }
     } catch (e) {
       if (!clerk && account && e.status === 401) await clear();
@@ -524,10 +587,6 @@ export function Auth() {
       placeholder={mode === "login" ? "Your password" : "Create a password"}
     />
   );
-  function start() {
-    if (user) reset("Home");
-    else nav.replace(draft?.step || "Personal", draft?.params);
-  }
   if (account === undefined)
     return (
       <Shell setup title="Account">
@@ -575,52 +634,44 @@ export function Auth() {
               press={() => run("reviewLogout")}
             />
           </>
-        ) : sameBudget(user, leaving.copy.budget) ? (
-          <T>Penny Cloud already has this budget.</T>
-        ) : (
-          <>
-            {leaving.copy.budget ? (
-              <T>
-                Penny Cloud · {leaving.copy.budget.name} ·{" "}
-                {leaving.copy.budget.rows.length} entries ·{" "}
-                {new Date(Number(leaving.copy.updated)).toLocaleString()}.
-                Backing up replaces this cloud copy.
-              </T>
-            ) : (
-              <T>No cloud backup yet.</T>
-            )}
-            <T>
-              Save your full budget, including notes, chats and photo, to this
-              account before signing out?
-            </T>
-            <Action
-              title="Back up and sign out"
-              disabled={busy}
-              press={() => run("backupLogout")}
-            />
-          </>
+        ) : null}
+        <T>Signing out keeps your budget on this phone.</T>
+        {!leaving.checking && (
+          <Link
+            title="Sign out without uploading"
+            disabled={busy}
+            press={() => run("logout")}
+          />
         )}
-        <T>Signing out keeps your local budget accessible on this phone.</T>
-        <Link
-          title={
-            sameBudget(user, leaving.copy?.budget)
-              ? "Sign out"
-              : "Sign out without uploading"
-          }
-          disabled={busy}
-          press={() => run("logout")}
-        />
         <Link title="Cancel" disabled={busy} press={() => setLeaving(null)} />
         <Notice text={error} />
       </Shell>
     );
-  if (account && (!user || completed || checkingSaved) && !found?.empty)
+  if (account && !checkingSaved && (!user || completed)) {
     return (
-      <Shell
-        setup
-        title={checkingSaved ? "Saved budgets" : "Welcome back"}
-        back={checkingSaved ? () => checkSaved(false) : undefined}
-      >
+      <Shell setup title="Signing in">
+        {found?.failed ? (
+          <>
+            <T>
+              Couldn’t verify your budget. Your saved data hasn’t been replaced.
+            </T>
+            <Action title="Try again" press={() => retryLookup(attempt + 1)} />
+            <Link
+              title="Sign out"
+              disabled={busy}
+              press={() => run("logout")}
+            />
+            <Notice text={error} />
+          </>
+        ) : (
+          <T>Opening your budget…</T>
+        )}
+      </Shell>
+    );
+  }
+  if (account && checkingSaved)
+    return (
+      <Shell setup title="Saved budgets" back={() => checkSaved(false)}>
         <T b>{account.email}</T>
         {!found && <T>Checking for saved budgets…</T>}
         {(found?.failed || found?.offline || found?.invalid) && (
@@ -700,46 +751,6 @@ export function Auth() {
         />
       </Shell>
     );
-  if (account && completed)
-    return (
-      <Shell setup brand back={() => finish(false)}>
-        <View style={{ gap: 14 }}>
-          <Print id="success" label="You’re signed in" />
-          <T style={{ textAlign: "center" }}>{account.email}</T>
-          <T>
-            Keep your budget on this phone or review a cloud copy before
-            syncing.
-          </T>
-          {account.base ? (
-            <View style={[s.split, s.tile]}>
-              <T b style={s.fill}>
-                Set up cloud sync
-              </T>
-              <Switch
-                accessibilityLabel="Set up cloud sync"
-                value={cloudSetup}
-                onValueChange={chooseCloud}
-              />
-            </View>
-          ) : (
-            <T>Sync is currently unavailable.</T>
-          )}
-          {cloudSetup && (
-            <T>
-              Next, compare your device and cloud copies. Nothing uploads until
-              you confirm.
-            </T>
-          )}
-          <MainButton
-            auth
-            title={cloudSetup ? "Review sync settings" : "Continue to Penny"}
-            press={() => (cloudSetup ? finish(false) : start())}
-          />
-          <TextButton title="Account settings" press={() => finish(false)} />
-          <Print id="cloud" max={228} />
-        </View>
-      </Shell>
-    );
   if (account)
     return (
       <Shell setup title="Account & sync">
@@ -774,7 +785,7 @@ export function Auth() {
             <T size={14} c={gray}>
               {automatic
                 ? syncStatus ||
-                  "Checks every 30 seconds on Home. Pauses if both copies change."
+                  "Backs up after edits and checks for updates while Penny is open."
                 : "Compare your budget with the cloud before choosing what to sync."}
             </T>
             <Action
@@ -862,8 +873,8 @@ export function Auth() {
                   <T b>Automatic sync</T>
                   {!automatic && (
                     <T size={14} c={gray}>
-                      Sync the full budget every 30 seconds on Home. Pause if
-                      both copies change.
+                      Back up edits while Penny is open. Pause if both copies
+                      change.
                     </T>
                   )}
                 </View>
@@ -874,7 +885,11 @@ export function Auth() {
                   onValueChange={async (value) => {
                     try {
                       if (value) await enableSync(account, user);
-                      else await put("sync", null);
+                      else
+                        await put("sync", {
+                          ...(await get("sync")),
+                          paused: true,
+                        });
                       auto(value);
                     } catch {
                       warn("Couldn’t change automatic sync.");
@@ -960,6 +975,12 @@ export function Auth() {
         />
         {mode === "forgot" && (
           <T style={{ textAlign: "center" }}>We’ll email you a reset code.</T>
+        )}
+        {["login", "register"].includes(mode) && (
+          <T size={14} c={gray}>
+            Signing in automatically backs up your budget, saved chats and
+            profile to Penny Cloud.
+          </T>
         )}
         {verify ? (
           <>
@@ -1070,7 +1091,7 @@ export function Auth() {
               <MainButton
                 light
                 title="Continue as guest"
-                press={start}
+                press={() => nav.replace(draft?.step || "Personal", draft?.params)}
                 disabled={busy}
               />
             )}

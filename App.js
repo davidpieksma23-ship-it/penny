@@ -1,3 +1,4 @@
+import { Help } from "./Help";
 import { receiptTarget } from "./receiptLogic";
 import { Advisor } from "./Advisor";
 import { Portrait } from "./Portrait";
@@ -80,6 +81,7 @@ const pages = {
   Portrait,
   ...depthPages,
   Directory: edition.Directory,
+  Help,
   ...planningScreens,
   Briefing,
   Studio,
@@ -179,6 +181,7 @@ function BudgetApp() {
     [locked, lock] = useState(false),
     [guard, guarded] = useState(false),
     [date, setDate] = useState(iso());
+  const [inAuth, setInAuth] = useState(false);
   const [home, atHome] = useState(true);
   const navigationRef = useRef(null);
   const [reviewRequested, requestReview] = useState(false);
@@ -215,7 +218,7 @@ function BudgetApp() {
   }, [ready, reviewRequested, locked, user, demo]);
   const syncStatus = useSync(
     user,
-    home && !demo && !locked && !modal && !undo && !error,
+    !inAuth && !demo && !locked && !modal && !undo && !error,
     async (value) => {
       setUser(value);
       await persist("budget", encode(value));
@@ -416,7 +419,7 @@ function BudgetApp() {
             guarded,
             lock,
             replaceBudget: async (value) => {
-              await persist("budget", encode(value));
+              await persist("budget", value ? encode(value) : null);
               deleted(null);
               month(iso().slice(0, 7));
               setUser(value);
@@ -444,9 +447,10 @@ function BudgetApp() {
           <NavigationContainer
             ref={navigationRef}
             onReady={() => setReady(true)}
-            onStateChange={(state) =>
-              atHome(state.routes[state.index]?.name === "Home")
-            }
+            onStateChange={(state) => {
+              atHome(state.routes[state.index]?.name === "Home");
+              setInAuth(state.routes[state.index]?.name === "Auth");
+            }}
           >
             <Stack.Navigator
               initialRouteName={user ? "Home" : "Welcome"}

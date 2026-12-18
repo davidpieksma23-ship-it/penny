@@ -148,7 +148,7 @@ export function Backup() {
       await put("beforeRestore", old);
       if (JSON.stringify(await get("beforeRestore")) !== JSON.stringify(old))
         throw Error();
-      await put("sync", null);
+      await put("sync", { ...(await get("sync")), paused: true });
       await replaceBudget({
         ...copy,
         remind: false,

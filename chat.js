@@ -73,3 +73,18 @@ export function stickerFor(question, mood) {
     return "manage";
   return null;
 }
+
+// Only prior, completed turns in this conversation. Never forward image URLs.
+export function recentTurns(messages, retryId) {
+  const end = retryId
+    ? messages.findIndex((v) => v.id === retryId)
+    : messages.length;
+  return messages
+    .slice(0, Math.max(0, end))
+    .filter((v) => v.answer && v.question)
+    .slice(-6)
+    .map((v) => ({
+      question: v.question.slice(0, 360),
+      answer: cleanReply(v.answer).slice(0, 480),
+    }));
+}

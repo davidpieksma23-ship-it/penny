@@ -26,6 +26,7 @@ export function isBudget(db) {
           text(v.question) &&
           text(v.answer) &&
           text(v.date) &&
+          (v.imageId == null || (text(v.imageId) && /^[a-f0-9]{32}$/.test(v.imageId))) &&
           (v.thread == null || text(v.thread)) &&
           (v.id == null || text(v.id)),
       )) &&

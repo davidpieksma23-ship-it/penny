@@ -1,4 +1,4 @@
-import {ReviewLink} from "./Advisor";
+import { ReviewLink } from "./Advisor";
 import { Pace, Alerts, Reminders, CategoryView, FloatingPenny } from "./Depth";
 import React, { useState } from "react";
 import { View } from "react-native";
@@ -79,7 +79,7 @@ function Home() {
         on={() => open("Companion")}
         value=" "
       />
-      <ReviewLink/>
+      <ReviewLink />
       <T b size={23}>
         Quick actions
       </T>
@@ -356,26 +356,11 @@ function Studio() {
           ))}
         </View>
       </View>
-      <View style={s.row}>
-        {["Voice", "Motion"].map((name, i) => (
-          <Btn
-            key={name}
-            outer={s.fill}
-            label={name}
-            onPress={() =>
-              save(i ? { still: !db.still } : { spoken: !db.spoken })
-            }
-            style={[
-              s.center,
-              { backgroundColor: c[i ? 4 : 0], padding: 12, borderRadius: 14 },
-            ]}
-          >
-            <T b>
-              {name} {(i ? !db.still : db.spoken) ? "On" : "Off"}
-            </T>
-          </Btn>
-        ))}
-      </View>
+      <Action
+        light
+        title={db.still ? "Motion off" : "Motion on"}
+        press={() => save({ still: !db.still })}
+      />
       <Action title="Try Penny" press={() => go("Companion")} />
       <Link
         title="Penny’s world"

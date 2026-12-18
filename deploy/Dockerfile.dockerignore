@@ -5,7 +5,10 @@ deploy/*
 !server.mjs
 !cloud.js
 
-!deploy/node_modules/
-!deploy/node_modules/**
 !database.mjs
 !postgres.sql
+
+!chat.js
+!providers.mjs
+!driveAccess.js
+!chatImages.mjs

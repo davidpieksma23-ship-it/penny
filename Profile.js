@@ -13,7 +13,6 @@ import {
   Trash2,
   Palette,
   Sticker,
-  Volume2,
   Vibrate,
   EyeOff,
 } from "lucide-react-native";
@@ -213,11 +212,7 @@ export function DataHelp({ onExport }) {
       <H size={19} c={gray}>
         Support
       </H>
-      <SettingRow
-        title="Help"
-        icon={CircleHelp}
-        press={() => go("Directory")}
-      />
+      <SettingRow title="Help" icon={CircleHelp} press={() => go("Help")} />
       {!demo && (
         <>
           <View style={s.rule} />
@@ -306,7 +301,7 @@ export function Personalisation() {
       <View>
         <SettingRow
           title="Appearance & Penny"
-          hint="Theme, colours and voice"
+          hint="Theme, colours and tone"
           icon={Palette}
           color={yellow}
           press={() => go("Preferences")}
@@ -325,7 +320,6 @@ export function Personalisation() {
       </H>
       <View>
         {[
-          ["Speak replies", Volume2, "spoken", false, green],
           ["Haptic feedback", Vibrate, "haptics", true, orange],
           ["Reduce motion", EyeOff, "still", false, blue],
         ].map(([title, icon, key, initial, color]) => (
@@ -347,7 +341,7 @@ export function ProfileHome() {
   const tiles = [
     ["Account & privacy", ShieldCheck, "Backups and sync"],
     ["Budget", Wallet, db.frequency + " · " + db.currency],
-    ["Personalisation", Palette, "Appearance and voice"],
+    ["Personalisation", Palette, "Appearance and tone"],
     ["Data & help", CircleHelp, "Files and support"],
   ];
   return (

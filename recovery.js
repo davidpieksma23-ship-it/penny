@@ -107,3 +107,20 @@ export async function recover(a, user, get, cloud) {
   }
   return { copies, offline, invalid };
 }
+
+// A cloud copy wins on a fresh install. A verified unchanged cloud baseline
+// allows newer offline edits to upload without losing them at sign-in.
+export async function signInPlan(result, digest) {
+  const copies = result.copies || [];
+  const phone =
+    copies.find((c) => c.local) ||
+    copies.find((c) => c.from === "Last sign-out");
+  const cloud = copies.find((c) => c.inCloud || c.from === "Penny Cloud");
+  if (!cloud || !phone || phone === cloud) return { chosen: cloud || phone };
+  const base = phone.sync?.hash;
+  if (base && base === (await digest(cloud.budget)))
+    return { chosen: phone, baseline: cloud };
+  if (base && base !== (await digest(phone.budget)))
+    return { chosen: phone, conflict: true };
+  return { chosen: cloud, previous: phone };
+}

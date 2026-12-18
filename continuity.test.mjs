@@ -1,0 +1,165 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { recentTurns } from "./chat.js";
+import { example } from "./data.js";
+import { request } from "./cloud.js";
+import { signInPlan } from "./recovery.js";
+import { createCoach, pennyServer } from "./server.mjs";
+import { chatImages } from "./chatImages.mjs";
+
+test("prior turns exclude retries, future messages, attachments and unanswered questions", () => {
+  const rows = Array.from({ length: 12 }, (_, i) => ({
+    id: String(i),
+    question: String(i),
+    answer: i === 7 ? "" : "reply",
+    imageId: "secret",
+  }));
+  const history = recentTurns(rows, "10");
+  assert.deepEqual(
+    history.map((v) => v.question),
+    ["3", "4", "5", "6", "8", "9"],
+  );
+  assert.ok(!JSON.stringify(history).includes("secret"));
+});
+
+test("sign-in opens cloud on reinstall, protects offline edits and pauses divergent copies", async () => {
+  const phone = { local: true, budget: "local", sync: { hash: "base" } },
+    cloud = { from: "Penny Cloud", budget: "remote" };
+  const plan = (...copies) => signInPlan({ copies }, async (x) => x);
+  assert.equal((await plan(cloud)).chosen, cloud);
+  assert.equal((await plan(phone)).chosen, phone);
+  assert.equal((await plan(phone, cloud)).conflict, true);
+  assert.equal((await plan({ ...phone, budget: "base" }, cloud)).chosen, cloud);
+  assert.equal((await plan(phone, { ...cloud, budget: "base" })).chosen, phone);
+  assert.equal(
+    (await plan({ local: true, budget: "guest" }, cloud)).previous.budget,
+    "guest",
+  );
+});
+
+test("private ImageKit upload, signed view, and deletion are owner scoped", async () => {
+  const env = {
+    IMAGEKIT_PRIVATE_KEY: "test",
+    IMAGEKIT_URL_ENDPOINT: "https://ik.imagekit.io/test",
+  };
+  let file, deleted;
+  const images = chatImages(env, async (url, opts) => {
+    if (opts.body) {
+      assert.equal(opts.body.get("isPrivateFile"), "true");
+      assert.equal(opts.body.get("folder"), "/penny/chat/alice");
+      const name = opts.body.get("fileName");
+      file = { name, fileId: "x", filePath: "/penny/chat/alice/" + name };
+      return Response.json(file);
+    }
+    if (opts.method === "DELETE") {
+      deleted = url;
+      return Response.json({});
+    }
+    return Response.json([
+      file,
+      { ...file, fileId: "y", filePath: "/penny/chat/bob/" + file.name },
+    ]);
+  });
+  const id = await images.upload("alice", "synthetic");
+  assert.match(images.url("alice", id), /alice.*ik-t=\d+&ik-s=[a-f0-9]{40}$/);
+  assert.notEqual(images.url("alice", id), images.url("bob", id));
+  assert.throws(() => images.url("alice", "../bob"));
+  await images.remove("alice", id);
+  assert.equal(deleted, "https://api.imagekit.io/v1/files/x");
+  assert.equal(chatImages({}), null);
+});
+
+test("authenticated photo and guidance API only pass bounded message text and scoped photo to the coach", async (t) => {
+  let code, owner, context, photo;
+  const id = "a".repeat(32);
+  const images = {
+    upload: async (o) => {
+      owner = o;
+      return id;
+    },
+    url: (o, i) => {
+      assert.equal(o, owner);
+      return "https://images.example/" + i;
+    },
+  };
+  const server = pennyServer(
+    ":memory:",
+    null,
+    (_, v) => (code = v),
+    async (input, url) => {
+      context = JSON.parse(input);
+      photo = url;
+      return "Looks good";
+    },
+    null,
+    null,
+    images,
+  );
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  const base = "http://127.0.0.1:" + server.address().port;
+  const email = "image@example.org";
+  await assert.rejects(request(base, "chat-photo", { id }), { status: 401 });
+  await request(base, "register", { email, password: "sample password" });
+  const { token } = await request(base, "verify", { email, code });
+  const post = (path, body) => request(base, path, body, token);
+  await assert.rejects(post("chat-photo", { photo: "bogus" }), { status: 400 });
+  assert.deepEqual(
+    await post("chat-photo", { photo: "data:image/jpeg;base64,/9j/AA==" }),
+    { id },
+  );
+  const history = Array(9).fill({
+    question: "How much?",
+    answer: "500",
+    note: "private",
+  });
+  const summary = {
+    available: 500,
+    daily: 50,
+    days: 10,
+    protected: 0,
+    bills: 0,
+    spent: 0,
+    budget: 500,
+    history,
+    imageId: id,
+  };
+  await post("guidance", { question: "And now?", summary });
+  assert.equal(context.summary.history.length, 6);
+  assert.equal(context.summary.history[0].note, undefined);
+  assert.equal(photo, "https://images.example/" + id);
+  const db = {
+    ...example(),
+    conversations: [
+      {
+        question: "And now?",
+        answer: "Looks good",
+        date: "2026-12-18",
+        imageId: id,
+      },
+    ],
+  };
+  await post("budget", { revision: 0, budget: db });
+  assert.deepEqual((await request(base, "budget", null, token)).budget, db);
+});
+
+test("busy Dahl model switches to the online fallback, vision requests use configured model", async () => {
+  const calls = [];
+  const coach = createCoach(
+    { DAHL_API_KEY: "test", AI_VISION_MODEL: "vision" },
+    async (_, options) => {
+      calls.push(JSON.parse(options.body));
+      return calls.length === 1
+        ? new Response(null, { status: 429 })
+        : Response.json({ choices: [{ message: { content: "answer" } }] });
+    },
+  );
+  assert.equal(await coach("{}"), "answer");
+  assert.notEqual(calls[0].model, calls[1].model);
+  await coach("{}", "https://private.example/photo");
+  assert.equal(calls[2].model, "vision");
+  assert.equal(
+    calls[2].messages[1].content[1].image_url.url,
+    "https://private.example/photo",
+  );
+});

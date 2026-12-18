@@ -56,7 +56,8 @@ The app can use a self-hosted Node service. No production host or provider crede
 | `SMTP_URL`, `MAIL_FROM` | Trusted SMTP transport URL and sender for verification and password reset codes |
 | `WEB_ORIGIN` | Exact allowed web origin if using a web client |
 | `CLERK_SECRET_KEY`, `CLERK_ISSUER` | Clerk backend secret and exact HTTPS issuer for the same instance |
-| `DAHL_API_KEY` | Optional Dahl credential for MiniMaxAI/MiniMax-M2.7. Leave AI_KEY unset when using Dahl. |
+| `XKIRO_API_KEY`, `XKIRO_MODEL` | Primary text chat provider when configured. Defaults to `z-ai/glm-5.3-flash-free` and requires a plan with access. |
+| `DAHL_API_KEY` | Dahl handles text chat when Xkiro fails or is absent. Leave AI_KEY unset when using Dahl. Xkiro authorization errors pause primary attempts for one minute. |
 | `AI_ENDPOINT`, `AI_KEY`, `AI_MODEL` | Optional HTTPS chat completions endpoint, server secret and model |
 
 Run `npm run server` behind a TLS reverse proxy with rate limits. Protect the database and backups with encrypted disk storage and restricted access. Cloud snapshots are readable by the server operator. Use a trusted server. Set its origin in Sign in or build with `EXPO_PUBLIC_PENNY_SERVER` containing the public HTTPS origin only. Loopback HTTP is supported for local browser tests. Deployments need independent security and recovery review before handling real financial information.

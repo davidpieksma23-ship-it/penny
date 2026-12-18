@@ -163,3 +163,56 @@ test("busy Dahl model switches to the online fallback, vision requests use confi
     "https://private.example/photo",
   );
 });
+
+test("Xkiro gets the first attempt with its own key and the requested model", async () => {
+  const calls = [];
+  const coach = createCoach(
+    { XKIRO_API_KEY: "primary", DAHL_API_KEY: "backup" },
+    async (url, options) => {
+      calls.push(url);
+      assert.equal(options.headers.Authorization, "Bearer primary");
+      assert.equal(JSON.parse(options.body).model, "z-ai/glm-5.3-flash-free");
+      return Response.json({ choices: [{ message: { content: "first" } }] });
+    },
+  );
+  assert.equal(await coach("{}"), "first");
+  assert.deepEqual(calls, ["https://api.xkiro.com/v1/chat/completions"]);
+});
+
+test("Dahl takes over on service failure, permission errors, timeouts and unusable replies", async () => {
+  for (const fail of [403, 429, 500, "timeout", "empty", "partial"]) {
+    const calls = [];
+    const coach = createCoach(
+      { XKIRO_API_KEY: "primary", DAHL_API_KEY: "backup" },
+      async (url, options) => {
+        calls.push([new URL(url).hostname, options.headers.Authorization]);
+        if (url.includes("xkiro")) {
+          if (fail === "timeout") throw Error("timeout");
+          if (typeof fail === "number")
+            return new Response(null, { status: fail });
+          return Response.json({
+            choices: [
+              {
+                message: { content: fail === "empty" ? "" : "unfinished" },
+                finish_reason: fail === "partial" ? "length" : "stop",
+              },
+            ],
+          });
+        }
+        return Response.json({
+          choices: [{ message: { content: "fallback" } }],
+        });
+      },
+    );
+    assert.equal(await coach("{}"), "fallback");
+    assert.deepEqual(calls, [
+      ["api.xkiro.com", "Bearer primary"],
+      ["inference.dahl.global", "Bearer backup"],
+    ]);
+    if (fail === 403) {
+      await coach("{}");
+      assert.equal(calls.length, 3);
+      assert.equal(calls[2][0], "inference.dahl.global");
+    }
+  }
+});

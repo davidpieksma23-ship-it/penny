@@ -136,7 +136,7 @@ export function useSync(user, active, apply) {
       sub.remove();
     };
   }, [active, user]);
-  return result?.user === user
+  return result && result.user === user
     ? result.status
     : result?.status
       ? "Checking cloud backup…"

@@ -1,3 +1,4 @@
+import { Banner, Panel as Tint } from "./Panels";
 import {
   Columns,
   Print,
@@ -342,35 +343,46 @@ function Stress() {
   return (
     <Shell brand>
       <Print id="stress" label="Stress test" max={230} />
-      <H>One unexpected bill</H>
-      <Field label="Bill amount" number value={bill} set={changeBill} />
-      {scenario && (
-        <>
-          <Strip
-            color={1}
-            title={scenario.free < 0 ? "Shortfall" : "Remaining"}
-            value={money(Math.abs(scenario.free))}
-          />
-          <T>You’d have {money(scenario.perDay)} a day before payday.</T>
-          <Print id="peek" label="Penny" />
-          <Action title="Review plan" press={() => go("Budget")} />
-        </>
-      )}
-      <H size={21}>Income delayed</H>
-      <Chips
-        items={["7 days", "14 days", "30 days"]}
-        index={selection}
-        change={set}
-      />
-      <Field
-        label="Monthly essentials outside bills"
-        number
-        value={monthly}
-        set={change}
-      />
+      <Tint tone={0}>
+        <H size={22}>One unexpected bill</H>
+        <Field label="Bill amount" number value={bill} set={changeBill} />
+        {scenario && (
+          <>
+            <Strip
+              color={1}
+              title={scenario.free < 0 ? "Shortfall" : "Remaining"}
+              value={money(Math.abs(scenario.free))}
+            />
+            <T>You’d have {money(scenario.perDay)} a day before payday.</T>
+            <Print id="peek" label="Penny" />
+            <Action title="Review plan" press={() => go("Budget")} />
+          </>
+        )}
+      </Tint>
+      <Tint tone={3}>
+        <H size={21}>Income delayed</H>
+        <Chips
+          items={["7 days", "14 days", "30 days"]}
+          index={selection}
+          change={set}
+        />
+        <Field
+          label="Monthly essentials outside bills"
+          number
+          value={monthly}
+          set={change}
+        />
+      </Tint>
       {result ? (
         <>
-          <Big>{result.days} days</Big>
+          <Banner
+            title={
+              result.gap
+                ? result.days + " days covered"
+                : "Covered through " + short(result.end)
+            }
+            tone={result.gap ? 1 : 4}
+          />
           <T>
             Essential spending covered after reserving {money(result.committed)}{" "}
             for bills through the delay.
@@ -507,6 +519,18 @@ function Rules() {
           "Suggest " + (ok ? percent : "—") + "% of your paycheck for savings."
         }
       />
+      {ok && (
+        <Banner
+          tone={3}
+          title="Example"
+          hint={
+            money((50000 * Number(percent)) / 100) +
+            " suggested from " +
+            money(50000) +
+            ". You confirm each time."
+          }
+        />
+      )}
       <Strip color={7} title="Turn on this rule">
         <Switch
           trackColor={{ true: paint[6] }}
@@ -560,7 +584,11 @@ function Worth() {
       <Print id="worth" label="Net worth" max={180} />
       {w ? (
         <>
-          <Big>{money(w.net)}</Big>
+          <Banner
+            title={money(w.net)}
+            hint="Assets minus debts"
+            art="savingCat"
+          />
           <Strip color={2} title="Assets" value={money(w.assets)} />
           <Strip color={1} title="Debts" value={money(w.debts)} />
           {points.length > 0 ? (

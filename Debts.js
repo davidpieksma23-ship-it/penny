@@ -1,3 +1,4 @@
+import { Banner } from "./Panels";
 import {
   Columns,
   Print,
@@ -32,7 +33,7 @@ import { cents, major } from "./wallet";
 
 export function Debts() {
   const [tab, setTab] = useState(0);
-  const { db, now, save, money } = useApp(),
+  const { db, now, save, money, go } = useApp(),
     loans = db.debts || [];
   const [expanded, expand] = useState(""),
     [page, turn] = useState(0);
@@ -92,6 +93,11 @@ export function Debts() {
   if (draft)
     return (
       <Shell setup title="Debt details" back={() => edit(null)}>
+        <Banner
+          title="What do you owe?"
+          hint="Use the balance and annual rate on your latest statement."
+          tone={2}
+        />
         <Field label="Name" icon={Wallet} {...field("name")} />
         <Field label="Balance owed" icon={Coins} number {...field("balance")} />
         <Field
@@ -124,6 +130,20 @@ export function Debts() {
   return (
     <Shell brand>
       <Print id="debt" label="Compare payoff methods" />
+      <Row title="Record payments in Bills" press={() => go("Bills")} />
+      {!loans.length && (
+        <>
+          <Banner
+            title="Smallest balance first"
+            hint="Clear smaller debts for quick wins."
+          />
+          <Banner
+            title="Highest interest first"
+            hint="Focus on expensive debt to reduce interest."
+            tone={3}
+          />
+        </>
+      )}
       {loans.length > 0 && (
         <Chips
           items={["Compare", "Debts", "Payments"]}
@@ -215,7 +235,7 @@ export function Debts() {
             press={() => edit({ name: "", minimum: "", balance: "", apr: "" })}
           />
         </>
-      )}{" "}
+      )}
       {loans.length > 0 && tab === 2 && (
         <>
           <Field

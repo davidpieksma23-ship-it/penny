@@ -1,3 +1,4 @@
+import { Panel, Banner } from "./Panels";
 import { useIsFocused } from "@react-navigation/native";
 import React, { useState, useEffect, useRef } from "react";
 import {
@@ -704,10 +705,12 @@ function SubscriptionList() {
   return (
     <Shell brand>
       <Print id="subs" label="Subscriptions" />
-      <Figure size={39}>{money(major(n))} a month</Figure>
-      <T b size={20}>
-        That’s {money(major(n * 12))} a year at current rates.
-      </T>
+      <Panel>
+        <Figure size={32}>{money(major(n))} a month</Figure>
+        <T b size={20}>
+          That’s {money(major(n * 12))} a year at current rates.
+        </T>
+      </Panel>
       {list.map((b, i) => (
         <Row
           key={b.id}
@@ -729,9 +732,20 @@ function SubscriptionList() {
           <Action title="Compare savings" press={() => go("Trim")} />
         </>
       ) : (
-        <T>Mark a monthly bill as a subscription to track renewals.</T>
+        <Banner
+          title="No subscriptions yet"
+          hint="Add a subscription or choose an existing monthly bill."
+          art="calendarCat"
+          tone={1}
+        />
       )}
-      <Link title="Choose subscriptions" press={manage} />
+      <Action
+        title="Add subscription"
+        press={() => go("Bills", { create: true, subscription: true })}
+      />
+      {db.bills.some((b) => !b.end || b.end > today.slice(0, 7)) && (
+        <Action light title="Choose monthly bills" press={manage} />
+      )}
       <Link title="Manage monthly bills" press={() => go("Bills")} />
     </Shell>
   );
@@ -934,20 +948,22 @@ function CheckIn() {
   return (
     <Shell brand>
       <Print id="checkin" label="Goal check-in" />
-      <View style={s.row}>
-        <View style={s.fill}>
-          <H>{g.name}</H>
-          <Figure size={28}>
-            {money(n)} of {money(g.target)}
-          </Figure>
+      <Panel tone={2}>
+        <View style={s.row}>
+          <View style={s.fill}>
+            <H>{g.name}</H>
+            <Figure size={28}>
+              {money(n)} of {money(g.target)}
+            </Figure>
+          </View>
+          <Reveal key={n}>
+            <Print id="headphones" max={113} />
+          </Reveal>
         </View>
-        <Reveal key={n}>
-          <Print id="headphones" max={113} />
-        </Reveal>
-      </View>
-      <Track ratio={n / g.target} />
-      <T b>{Math.round((n / g.target) * 100)}%</T>
-      <H size={22}>Recent deposits</H>
+        <Track ratio={n / g.target} />
+        <T b>{Math.round((n / g.target) * 100)}%</T>
+      </Panel>
+      {g.deposits.length > 0 && <H size={22}>Recent deposits</H>}
       {g.deposits.slice(0, 4).map((d, i) => (
         <Strip
           title={short(d.date)}
@@ -971,14 +987,17 @@ function CheckIn() {
       {left > 0 && (
         <Action
           title="Add contribution"
-          style={{ backgroundColor: c[0] }}
           press={() => {
             month(now);
             go("Deposit", { id: g.id });
           }}
         />
       )}
-      <Link title="Goal history" press={() => go("Goal", { id: g.id })} />
+      <Action
+        light
+        title="Goal history"
+        press={() => go("Goal", { id: g.id })}
+      />
     </Shell>
   );
 }

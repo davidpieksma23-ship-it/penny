@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { View, Switch, Platform, Linking } from "react-native";
-import { T, Link, s, useApp, gray } from "./ui";
+import { T, Action, s, useApp, gray } from "./ui";
 import { permit, testAlert } from "./reminder";
 export function BillAlerts() {
   const { db, save, billStatus, demo, refreshAlerts } = useApp();
@@ -15,6 +15,8 @@ export function BillAlerts() {
         </T>
         <Switch
           accessibilityLabel="Phone alerts for bills"
+          trackColor={{ true: "#a6ded4" }}
+          thumbColor={db.remind ? "#00877f" : undefined}
           value={!!db.remind}
           onValueChange={async (on) => {
             try {
@@ -38,7 +40,8 @@ export function BillAlerts() {
         </T>
       )}
       {!!message && <T accessibilityLiveRegion="polite">{message}</T>}
-      <Link
+      <Action
+        light
         title="Send test notification"
         press={async () => {
           try {
@@ -50,7 +53,8 @@ export function BillAlerts() {
           }
         }}
       />
-      <Link
+      <Action
+        light
         title="Phone notification settings"
         press={() =>
           Linking.openSettings().catch(() =>

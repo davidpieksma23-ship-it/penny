@@ -1,3 +1,4 @@
+import { Panel, Banner } from "./Panels";
 import {
   ProfileHome,
   SettingsGrid,
@@ -280,8 +281,8 @@ export function Goal() {
     Icon = goalIcon(g),
     [all, more] = useState(false);
   return (
-    <Shell brand>
-      <H>{g.name}</H>
+    <Shell title="Goal history">
+      <Banner title={g.name} art="jar" tone={3} />
       <T c={gray}>
         {g.id === "fund"
           ? "Your safety net for unexpected expenses."
@@ -325,11 +326,21 @@ export function Goal() {
           value={"+" + money(d.amount)}
         />
       ))}
-      {!g.deposits.length && <T>Make your first contribution below.</T>}
+      {!g.deposits.length && (
+        <Banner
+          title="No contributions yet"
+          hint="Your deposits will appear here."
+          art="savingCat"
+        />
+      )}
       {left > 0 && (
         <Action
           icon={PlusCircle}
-          title="Add savings"
+          title={
+            g.deposits.length
+              ? "Add contribution"
+              : "Add your first contribution"
+          }
           press={() => go("Deposit", { id: g.id })}
         />
       )}
@@ -627,7 +638,7 @@ export function Notifications() {
   }, []);
   return (
     <Shell title="Penny" brand>
-      <Jump title="Notifications" />
+      <Banner title="Notifications" art="face" tone={1} />
       <Row
         title="Weekly reflection"
         icon={CalendarDays}
@@ -655,7 +666,11 @@ export function Notifications() {
             </Row>
           ))
         ) : (
-          <T>All categories are below your {db.threshold ?? 80}% threshold.</T>
+          <Panel>
+            <T b>
+              All categories are below your {db.threshold ?? 80}% threshold.
+            </T>
+          </Panel>
         ))}
       {db.alerts[1] &&
         L.pending.map((b) => (
@@ -688,12 +703,13 @@ export function Notifications() {
       {!db.alerts.some(Boolean) && <T>In-app notifications are off.</T>}
       <Row
         icon={Bell}
-        title="Threshold and device reminders"
-        press={() => go("Preferences")}
+        title="Phone reminders"
+        sub="Set times and test alerts"
+        press={() => go("Preferences", { reminders: true })}
       />
       <Row
         icon={Bell}
-        title="Notification preferences"
+        title="Manage in-app alerts"
         press={() => go("Settings", { section: "Reminders" })}
       />
     </Shell>
@@ -918,7 +934,9 @@ export function Settings() {
           )}
           {section === "Reminders" && (
             <>
-              <BillAlerts />
+              <Panel tone={2}>
+                <BillAlerts />
+              </Panel>
               <T b>In-app notifications</T>
               {[
                 "Category usage",

@@ -1,6 +1,6 @@
+import { Banner, Tiles, Panel as Tint } from "./Panels";
 import { BillAlerts } from "./BillAlerts";
 import {
-  Columns,
   Print,
   Strip,
   Figure,
@@ -91,7 +91,6 @@ import {
   stamp,
   days,
   shift,
-  asDate,
   ordinal,
 } from "./data";
 export function Month({ suffix = "" }) {
@@ -119,7 +118,7 @@ export function Chart({ rows }) {
     data = weekly(rows, L.until),
     max = Math.max(...data.map((w) => w.total), 1);
   return (
-    <View style={s.panel}>
+    <View style={[s.panel, { backgroundColor: "#ccecff" }]}>
       <H size={20}>Weekly spending</H>
       <View style={s.split}>
         {data.map(({ start, end, total }) => (
@@ -260,6 +259,12 @@ export function Home() {
             </Btn>
           ))}
         </View>
+        <Tiles
+          items={[
+            ["All tools", "Search Penny", () => navigate("Directory")],
+            ["Rollover", "Manage limits", () => navigate("Rollover")],
+          ]}
+        />
         <Row title="Payday" icon={Wallet} press={() => navigate("Payday")} />
         <Row
           title="Forecast & simulations"
@@ -312,11 +317,11 @@ export function Budget() {
   return (
     <Shell flush background={teal}>
       <View style={{ padding: 16, gap: 12 }}>
-        <H c="white" size={41}>
+        <H c={ink} size={34}>
           Budget
         </H>
         <Chips items={["Weekly", "Monthly"]} index={mode} change={set} />
-        <T c="white">
+        <T c={ink}>
           {mode
             ? monthName(m, true)
             : short(start) + " – " + short(end) + " · prorated limits"}
@@ -494,6 +499,11 @@ export function Move() {
             ((i === to ? 1 : 0) - (i === from ? 1 : 0)),
       ),
     );
+  const available = Math.max(
+    0,
+    round(L.limits[from] - Math.max(0, L.used[from], L.carry[from])),
+  );
+  const allowed = valid(value) && to !== from && +value <= available;
   function confirm() {
     if (!valid(value) || to === from || next[from] < Math.max(0, L.used[from]))
       return warn(
@@ -514,14 +524,19 @@ export function Move() {
       footerError={error}
       footer={
         <Action
-          style={{ backgroundColor: paint[6] }}
+          disabled={!allowed}
           title={valid(value) ? "Move " + money(+value) : "Move money"}
           press={confirm}
         />
       }
     >
       <Print id="move" label="Move money" />
-      <T>Reallocate funds between categories.</T>
+      <Tint tone={2}>
+        <T>Only budget limits change. Your account balances stay the same.</T>
+        <T b>
+          {money(available)} available from {names[from]}
+        </T>
+      </Tint>
       <View style={s.row}>
         {[from, to].map((x, j) => (
           <View
@@ -581,30 +596,39 @@ export function Move() {
           ))}
         </View>
       </View>
-      <H size={21}>New limits</H>
-      {[from, to].map((i, j) => (
-        <View key={j} style={s.tile}>
-          <T b size={18} style={s.fill}>
-            {names[i]}
-          </T>
-          <T c={gray} style={{ textDecorationLine: "line-through" }}>
-            {money(L.limits[i])}
-          </T>
-          <ArrowRight size={18} color={ink} />
-          <T
-            b
-            size={18}
-            style={{ padding: 6, backgroundColor: lime, borderRadius: 15 }}
-          >
-            {money(next[i])}
-          </T>
-        </View>
-      ))}
+      {!allowed ? (
+        <T>
+          Choose different categories and enter an amount within the available
+          limit.
+        </T>
+      ) : (
+        <Tint tone={3}>
+          <H size={21}>New limits</H>
+          {[from, to].map((i, j) => (
+            <View key={j} style={s.tile}>
+              <T b size={18} style={s.fill}>
+                {names[i]}
+              </T>
+              <T c={gray} style={{ textDecorationLine: "line-through" }}>
+                {money(L.limits[i])}
+              </T>
+              <ArrowRight size={18} color={ink} />
+              <T
+                b
+                size={18}
+                style={{ padding: 6, backgroundColor: lime, borderRadius: 15 }}
+              >
+                {money(next[i])}
+              </T>
+            </View>
+          ))}
+        </Tint>
+      )}
     </Shell>
   );
 }
 export function Activity() {
-  const { p, L, db, today, choose, money, go } = useApp(),
+  const { p, L, db, m, today, choose, money, go } = useApp(),
     [type, filter] = useState(0),
     [q, search] = useState(""),
     [category, select] = useState(p.i ?? -1);
@@ -619,29 +643,18 @@ export function Activity() {
   );
   return (
     <Shell brand>
-      <Print id="activity" label="Spending" />
-      <Columns
-        labels={Array.from({ length: 7 }, (_, i) =>
-          asDate(later(today, i - 6)).toLocaleDateString("en-US", {
-            weekday: "short",
-          }),
-        )}
-        values={Array.from({ length: 7 }, (_, i) =>
-          sum(
-            db.rows
-              .filter(
-                (t) => t.day === later(today, i - 6) && t.cat >= 0 && !t.to,
-              )
-              .map((t) => (t.refund ? -t.amount : t.amount)),
-          ),
-        )}
+      <Banner
+        title="Spending"
+        art="face"
+        hint="Tap a week to see its expenses."
+        tone={1}
       />
-      <Link title="Spending breakdown" press={() => go("Insights")} />
-      <View style={s.split}>
+      <Month />
+      <Chart key={m} rows={L.spentRows} />
+      <View style={s.wrap}>
+        <Link title="Spending breakdown" press={() => go("Insights")} />
         <Link title="Import CSV" press={() => go("ImportCSV")} />
       </View>
-
-      <Month />
       <View style={s.tile}>
         <Search color={gray} />
         <TextInput
@@ -1096,7 +1109,13 @@ export function Bills() {
     [draft, set] = useState(() => (p.create ? newBill(m) : null)),
     [error, warn] = useState("");
   function newBill(start) {
-    return { name: "", price: "", day: 1, start };
+    return {
+      name: "",
+      price: "",
+      day: 1,
+      start,
+      subscription: !!p.subscription,
+    };
   }
   const close = () => {
     next(1);
@@ -1137,13 +1156,25 @@ export function Bills() {
   }
   return (
     <Shell title="Bills">
-      <Action
-        title="Add bill"
-        icon={Plus}
-        press={() => {
-          report("");
-          set(newBill(m));
-        }}
+      <Tint tone={0}>
+        <H size={23}>{money(L.due)} due</H>
+        <T>
+          {monthName(m, true)} · {L.pending.length} unpaid
+        </T>
+        <Action
+          title="Add bill"
+          icon={Plus}
+          press={() => {
+            report("");
+            set(newBill(m));
+          }}
+        />
+      </Tint>
+      <Tiles
+        items={[
+          ["Upcoming bills", "See due dates", () => go("Upcoming")],
+          ["Subscriptions", "Manage renewals", () => go("Subscriptions")],
+        ]}
       />
       {!!message && (
         <T accessibilityLiveRegion="polite" b>
@@ -1157,7 +1188,7 @@ export function Bills() {
         press={() => toggleAlerts(!alerts)}
       />
       {alerts && <BillAlerts />}
-      <Link title="Upcoming bills" press={() => go("Upcoming")} />
+
       <View style={s.panel}>
         <View style={s.split}>
           <Circle

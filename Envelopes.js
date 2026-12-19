@@ -1,3 +1,5 @@
+import { Panel, Banner } from "./Panels";
+import { Chips } from "./ui";
 import React, { useState } from "react";
 import { Shell, Section, Row, Calendar, Action, T, useApp, gray } from "./ui";
 import {
@@ -13,7 +15,8 @@ import {
 } from "./data";
 import { detect } from "./advice";
 export function Envelopes() {
-  const { db, save, L, m, now, today, money, monthPicker, go } = useApp();
+  const { db, save, L, m, now, today, money, monthPicker, go, p } = useApp();
+  const [tab, setTab] = useState(p.calendar ? 1 : 0);
   const [day, pick] = useState(null);
   const events = [
     ...L.rows.map((t) => ({
@@ -55,65 +58,91 @@ export function Envelopes() {
   );
   return (
     <Shell setup title="Envelopes">
-      <Row title="Financial calendar" value={m} press={() => monthPicker()} />
-      <Calendar
-        m={m}
-        marked={events.map((e) => +e.day.slice(-2))}
-        selected={day}
-        choose={(i) => pick(i === day ? null : i)}
-      />
-      <T c={gray}>Tap a day to filter. Tap again for the whole month.</T>
-      {events
-        .filter((e) => !day || +e.day.slice(-2) === day)
-        .map((e, i) => (
+      <Chips items={["Balances", "Calendar"]} index={tab} change={setTab} />
+      {tab === 1 ? (
+        <>
           <Row
-            key={i}
-            title={e.name}
-            sub={short(e.day) + " · " + e.type}
-            value={money(e.amount)}
+            title="Financial calendar"
+            value={m}
+            press={() => monthPicker()}
           />
-        ))}
-      <Section title="Envelope balances" />
-      <Row
-        title="Rollover"
-        value={db.rollFrom ? "On" : "Off"}
-        press={() => go("Rollover")}
+          <Calendar
+            m={m}
+            marked={events.map((e) => +e.day.slice(-2))}
+            selected={day}
+            choose={(i) => pick(i === day ? null : i)}
+          />
+          <T c={gray}>Tap a day to filter. Tap again for the whole month.</T>
+          {events
+            .filter((e) => !day || +e.day.slice(-2) === day)
+            .map((e, i) => (
+              <Row
+                key={i}
+                title={e.name}
+                sub={short(e.day) + " · " + e.type}
+                value={money(e.amount)}
+              />
+            ))}
+        </>
+      ) : (
+        <>
+          <Banner
+            title="Category envelopes"
+            hint="See what carried forward and what’s left to spend."
+            tone={0}
+          />
+          <Row
+            title="Rollover"
+            value={db.rollFrom ? "On" : "Off"}
+            press={() => go("Rollover")}
+          />
+          {L.used.map((n, i) => (
+            <Row
+              key={i}
+              title={db.names[i]}
+              sub={money(L.carry[i]) + " carried in"}
+              value={money(round(L.limits[i] - n))}
+              press={() => go("Category", { i })}
+            />
+          ))}
+        </>
+      )}
+      {suspects.length > 0 && (
+        <>
+          <Section title="Possible subscriptions" />
+          <T>
+            Three similar monthly charges suggest a renewal. Confirm to add a
+            monthly bill starting after the latest charge.
+          </T>
+
+          {suspects.map((x) => (
+            <Action
+              key={x.name}
+              title={"Add " + x.name + " · " + money(x.latest.amount)}
+              press={() =>
+                save({
+                  bills: [
+                    ...db.bills,
+                    {
+                      id: uid(),
+                      name: x.name,
+                      subscription: true,
+                      price: x.latest.amount,
+                      day: +x.latest.day.slice(-2),
+                      start: shift(x.latest.day.slice(0, 7), 1),
+                    },
+                  ],
+                })
+              }
+            />
+          ))}
+        </>
+      )}
+      <Action
+        light
+        title="Manage subscriptions"
+        press={() => go("Subscriptions")}
       />
-      {L.used.map((n, i) => (
-        <Row
-          key={i}
-          title={db.names[i]}
-          sub={money(L.carry[i]) + " carried in"}
-          value={money(round(L.limits[i] - n))}
-          press={() => go("Category", { i })}
-        />
-      ))}
-      <Section title="Possible subscriptions" />
-      <T>
-        Three similar monthly charges suggest a renewal. Confirm to add a
-        monthly bill starting after the latest charge.
-      </T>
-      {!suspects.length && <T c={gray}>No new matches.</T>}
-      {suspects.map((x) => (
-        <Action
-          key={x.name}
-          title={"Add " + x.name + " · " + money(x.latest.amount)}
-          press={() =>
-            save({
-              bills: [
-                ...db.bills,
-                {
-                  id: uid(),
-                  name: x.name,
-                  price: x.latest.amount,
-                  day: +x.latest.day.slice(-2),
-                  start: shift(x.latest.day.slice(0, 7), 1),
-                },
-              ],
-            })
-          }
-        />
-      ))}
     </Shell>
   );
 }
@@ -127,7 +156,9 @@ export function Rollover() {
   const preview = ledger({ ...db, rollFrom: db.rollFrom || now }, next, today);
   return (
     <Shell title="Rollover">
-      <Section
+      <Banner
+        art="savingCat"
+        tone={2}
         title={
           active
             ? "On since " + monthName(db.rollFrom, true)
@@ -138,10 +169,14 @@ export function Rollover() {
         At month end, Penny adds each category’s unused limit to the same
         category next month. Overspending never carries forward.
       </T>
-      <T c={gray}>
-        For example, spending 80 of a 100 grocery limit adds 20 to next month’s
-        grocery limit. Your account balance stays the same.
-      </T>
+      <Panel tone={1}>
+        <T b>Example · Groceries</T>
+        <T>
+          {money(500)} left + {money(3000)} next month = {money(3500)}{" "}
+          available.
+        </T>
+        <T>Your account balance stays the same.</T>
+      </Panel>
       <Section title={monthName(next, true) + " preview"} />
       <T>
         If this month ended today, these amounts would carry over. The reserve

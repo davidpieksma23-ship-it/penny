@@ -1,3 +1,4 @@
+import { Panel } from "./Panels";
 import React, { useState } from "react";
 import { View } from "react-native";
 import { Coins, Heart } from "lucide-react-native";
@@ -46,10 +47,10 @@ export function Reflection() {
           personality={db.personality}
           still={db.still}
           celebrate={c?.success}
-          size={128}
+          size={88}
         />
       )}
-      <View style={s.panel}>
+      <Panel tone={4}>
         <T c={gray}>
           {short(start)} – {short(today)} · Net spending
         </T>
@@ -71,78 +72,86 @@ export function Reflection() {
           value={money(current.saved)}
           press={() => go("Goals")}
         />
-      </View>
-      <Section title="Seven-day challenge" />
-      {c ? (
-        <>
-          <T b>
-            {c.type === "check"
-              ? "Check in on three days"
-              : "Contribute to your savings goals"}
-          </T>
-          <T>
-            {short(c.start)} – {short(c.end)} · {format(c.progress)} of{" "}
-            {format(c.target)}
-          </T>
-          <Bar value={Math.min(1, c.progress / c.target)} />
-          <T>
-            {c.success
-              ? "You reached your target. What helped you get there?"
-              : c.expired
-                ? "Your week has ended. Start another when it suits you."
-                : "Every step counts. You can stop whenever you like."}
-          </T>
-          {!c.success && !c.expired && (
-            <Action
-              title={c.type === "check" ? "Check in with Penny" : "Open goals"}
-              press={() => go(c.type === "check" ? "Studio" : "Goals")}
-            />
-          )}
-          <Link
-            title={
-              c.success || c.expired ? "Finish challenge" : "Stop challenge"
-            }
-            press={() => save({ challenge: null })}
-          />
-        </>
-      ) : (
-        <>
-          <Chips items={["Check-ins", "Savings"]} index={type} change={pick} />
-          {type === 0 ? (
-            <T>
-              Check in on three different days this week. They don’t need to be
-              consecutive.
+      </Panel>
+      <Panel tone={0}>
+        <Section title="Seven-day challenge" />
+        {c ? (
+          <>
+            <T b>
+              {c.type === "check"
+                ? "Check in on three days"
+                : "Contribute to your savings goals"}
             </T>
-          ) : (
-            <>
-              <Field
-                icon={Coins}
-                label="Savings target"
-                number
-                value={target}
-                set={set}
+            <T>
+              {short(c.start)} – {short(c.end)} · {format(c.progress)} of{" "}
+              {format(c.target)}
+            </T>
+            <Bar value={Math.min(1, c.progress / c.target)} />
+            <T>
+              {c.success
+                ? "You reached your target. What helped you get there?"
+                : c.expired
+                  ? "Your week has ended. Start another when it suits you."
+                  : "Every step counts. You can stop whenever you like."}
+            </T>
+            {!c.success && !c.expired && (
+              <Action
+                title={
+                  c.type === "check" ? "Check in with Penny" : "Open goals"
+                }
+                press={() => go(c.type === "check" ? "Studio" : "Goals")}
               />
+            )}
+            <Link
+              title={
+                c.success || c.expired ? "Finish challenge" : "Stop challenge"
+              }
+              press={() => save({ challenge: null })}
+            />
+          </>
+        ) : (
+          <>
+            <Chips
+              items={["Check-ins", "Savings"]}
+              index={type}
+              change={pick}
+            />
+            {type === 0 ? (
               <T>
-                Contributions you record toward any goal from today will count.
-                This never sets money aside automatically.
+                Check in on three different days this week. They don’t need to
+                be consecutive.
               </T>
-            </>
-          )}
-          <Action
-            title="Start challenge"
-            disabled={type === 1 && !valid(target)}
-            press={() =>
-              save({
-                challenge: {
-                  type: type ? "save" : "check",
-                  start: today,
-                  target: type ? +target : 3,
-                },
-              })
-            }
-          />
-        </>
-      )}
+            ) : (
+              <>
+                <Field
+                  icon={Coins}
+                  label="Savings target"
+                  number
+                  value={target}
+                  set={set}
+                />
+                <T>
+                  Contributions you record toward any goal from today will
+                  count. This never sets money aside automatically.
+                </T>
+              </>
+            )}
+            <Action
+              title="Start challenge"
+              disabled={type === 1 && !valid(target)}
+              press={() =>
+                save({
+                  challenge: {
+                    type: type ? "save" : "check",
+                    start: today,
+                    target: type ? +target : 3,
+                  },
+                })
+              }
+            />
+          </>
+        )}
+      </Panel>
       <Section title="A note for next week" />
       <Field
         icon={Heart}

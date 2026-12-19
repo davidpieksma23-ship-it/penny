@@ -1,3 +1,4 @@
+import { Banner, Tiles, Panel as Tint } from "./Panels";
 import { BillAlerts } from "./BillAlerts";
 import { ChatEntry } from "./ChatEntry";
 import { entryDraft } from "./transactionIntent";
@@ -31,7 +32,7 @@ import {
 import { Menu, Send, ChevronLeft, ImagePlus } from "lucide-react-native";
 import { TextInput, Image } from "react-native";
 import { white, ink } from "./ui";
-import { Panel, Art, Big } from "./Scenes";
+import { Art, Big } from "./Scenes";
 import { Surface, Caption } from "./Surface";
 import { permit } from "./reminder";
 import { Purchase } from "./Depth";
@@ -116,96 +117,129 @@ function Toggle({ title, value, set }) {
   return (
     <View style={[s.split, { minHeight: 46 }]}>
       <T style={s.fill}>{title}</T>
-      <Switch accessibilityLabel={title} value={!!value} onValueChange={set} />
+      <Switch
+        trackColor={{ true: "#a6ded4" }}
+        thumbColor={value ? "#00877f" : undefined}
+        accessibilityLabel={title}
+        value={!!value}
+        onValueChange={set}
+      />
     </View>
   );
 }
 export function Preferences() {
-  const { db, save, demo } = useApp(),
+  const { db, save, demo, go, p } = useApp(),
     [error, warn] = useState("");
   const pref = (key, fallback) => ({
     value: db[key] ?? fallback,
     set: (v) => save({ [key]: v }),
   });
   return (
-    <Shell setup title="Preferences">
-      <Select
-        label="Personality"
-        items={personalities}
-        icon={User}
-        {...pref("personality", "Warm")}
-      />
-      <Select
-        label="Main priority"
-        items={focuses}
-        {...pref("focus", "Spend less")}
-      />
-      <Select
-        label="Number format"
-        items={[
-          "en-US",
-          "en-GB",
-          "en-IN",
-          "fr-FR",
-          "de-DE",
-          "es-ES",
-          "pt-BR",
-          "sw-KE",
-          "ja-JP",
-        ]}
-        {...pref("locale", "en-US")}
-      />
-      <Select
-        label="Category alert threshold"
-        items={["50%", "75%", "80%", "90%", "100%"]}
-        value={(db.threshold ?? 80) + "%"}
-        set={(v) => save({ threshold: parseInt(v) })}
-      />
-      <View style={s.panel}>
-        <Toggle title="Show Penny" {...pref("showPenny", true)} />
-        <Toggle title="Reduce motion" {...pref("still", false)} />
-        <Toggle title="Haptic feedback" {...pref("haptics", true)} />
-        <Toggle title="Hide amounts on Home" {...pref("hidden", false)} />
-      </View>
-      {!demo && Platform.OS !== "web" && (
+    <Shell setup title={p.reminders ? "Reminders" : "Preferences"}>
+      {!p.reminders && (
         <>
-          <T b>Device reminders</T>
-          <BillAlerts />
-          {Object.entries({
-            healthPing: "Budget warnings and wins",
-            payPing: "Expected payday",
-            wishPing: "Wish list review",
-            weekPing: "Sunday reflection",
-          }).map(([key, title]) => (
-            <Toggle
-              key={key}
-              title={title}
-              value={!!db[key]}
-              set={async (on) => {
-                try {
-                  if (on && !(await permit()))
-                    return warn("Allow notifications in device settings.");
-                  save({ [key]: on });
-                  warn("");
-                } catch {
-                  warn("Notifications unavailable.");
-                }
-              }}
-            />
-          ))}
-          {(db.remind ||
-            db.healthPing ||
-            db.payPing ||
-            db.wishPing ||
-            db.weekPing) && (
+          <Banner title="Personalise Penny" art="face" />
+          <Tint tone={3}>
             <Select
-              label="Reminder time"
-              items={["8:00", "9:00", "12:00", "17:00", "19:00"]}
-              value={(db.hour ?? 9) + ":00"}
-              set={(v) => save({ hour: parseInt(v) })}
+              label="Personality"
+              items={personalities}
+              icon={User}
+              {...pref("personality", "Warm")}
+            />
+            <Select
+              label="Main priority"
+              items={focuses}
+              {...pref("focus", "Spend less")}
+            />
+            <Select
+              label="Number format"
+              items={[
+                "en-US",
+                "en-GB",
+                "en-IN",
+                "fr-FR",
+                "de-DE",
+                "es-ES",
+                "pt-BR",
+                "sw-KE",
+                "ja-JP",
+              ]}
+              {...pref("locale", "en-US")}
+            />
+            <Select
+              label="Category alert threshold"
+              items={["50%", "75%", "80%", "90%", "100%"]}
+              value={(db.threshold ?? 80) + "%"}
+              set={(v) => save({ threshold: parseInt(v) })}
+            />
+          </Tint>
+          <Tint tone={0}>
+            <Toggle title="Show Penny" {...pref("showPenny", true)} />
+            <Toggle title="Reduce motion" {...pref("still", false)} />
+            <Toggle title="Haptic feedback" {...pref("haptics", true)} />
+            <Toggle title="Hide amounts on Home" {...pref("hidden", false)} />
+          </Tint>
+          <Action
+            light
+            title="Reminders"
+            press={() => go("Preferences", { reminders: true })}
+          />
+        </>
+      )}
+      {p.reminders && (
+        <Row
+          title="In-app notifications"
+          press={() => go("Settings", { section: "Reminders" })}
+        />
+      )}
+      {p.reminders && !demo && Platform.OS !== "web" && (
+        <>
+          <Banner title="Phone reminders" tone={2} art="calendarCat" />
+          <Tint tone={3}>
+            <BillAlerts />
+            {Object.entries({
+              healthPing: "Budget warnings and wins",
+              payPing: "Expected payday",
+              wishPing: "Wish list review",
+              weekPing: "Sunday reflection",
+            }).map(([key, title]) => (
+              <Toggle
+                key={key}
+                title={title}
+                value={!!db[key]}
+                set={async (on) => {
+                  try {
+                    if (on && !(await permit()))
+                      return warn("Allow notifications in device settings.");
+                    save({ [key]: on });
+                    warn("");
+                  } catch {
+                    warn("Notifications unavailable.");
+                  }
+                }}
+              />
+            ))}
+            {(db.remind ||
+              db.healthPing ||
+              db.payPing ||
+              db.wishPing ||
+              db.weekPing) && (
+              <Select
+                label="Reminder time"
+                items={["8:00", "9:00", "12:00", "17:00", "19:00"]}
+                value={(db.hour ?? 9) + ":00"}
+                set={(v) => save({ hour: parseInt(v) })}
+              />
+            )}
+          </Tint>
+          <Notice text={error} />
+          {Platform.OS === "android" && (
+            <Action
+              light
+              title="Transaction alerts"
+              press={() => go("Advisor", { tab: "alerts" })}
             />
           )}
-          <Notice text={error} />
         </>
       )}
       <T size={14} c={gray}>
@@ -304,48 +338,54 @@ export function Wallets() {
   return (
     <Shell brand>
       <Print id="accounts" label="Accounts" />
-      <T b size={21}>
-        Total balance
-      </T>
-      <Figure>{money(major(accounts.net))}</Figure>
+      <Tint tone={2}>
+        <T b size={21}>
+          Total balance
+        </T>
+        <Figure>{money(major(accounts.net))}</Figure>
+      </Tint>
       {accounts.values.map((w, i) => (
         <Strip
           key={w.id}
           title={w.name}
           value={money(major(w.value))}
-          color={i % 2 ? 4 : 5}
+          color={[2, 4, 1][i % 3]}
           Icon={Wallet}
           on={() =>
             edit({ ...w, existing: true, value: String(major(w.value)) })
           }
         />
       ))}
-      <Action
-        title="Transfer"
-        style={{ backgroundColor: paint[0] }}
-        press={() => go("Entry", { transfer: true })}
-      />
-      <Action
-        title="Reconcile"
-        style={{ backgroundColor: paint[1] }}
-        press={() =>
-          choose(
-            "Select account",
-            accounts.values.map((w) => w.name),
-            -1,
-            (i) => {
-              const w = accounts.values[i];
-              edit({ ...w, existing: true, value: String(major(w.value)) });
-            },
-          )
-        }
-      />
-      <Action
-        title="Add account"
-        style={{ backgroundColor: paint[2] }}
-        press={() =>
-          edit({ name: "", value: "", kind: "Bank", spendable: true })
-        }
+      <Tiles
+        items={[
+          [
+            "Transfer",
+            "Between accounts",
+            () => go("Entry", { transfer: true }),
+            ArrowLeftRight,
+          ],
+          [
+            "Reconcile",
+            "Match a balance",
+            () =>
+              choose(
+                "Select account",
+                accounts.values.map((w) => w.name),
+                -1,
+                (i) => {
+                  const w = accounts.values[i];
+                  edit({ ...w, existing: true, value: String(major(w.value)) });
+                },
+              ),
+            Wallet,
+          ],
+          [
+            "Add account",
+            "",
+            () => edit({ name: "", value: "", kind: "Bank", spendable: true }),
+            Plus,
+          ],
+        ]}
       />
       <Row title="Net worth" press={() => go("Worth")} />
       <Row
@@ -357,38 +397,48 @@ export function Wallets() {
       />
       {reserves && (
         <Sheet title="Savings & reserves" close={() => showReserves(false)}>
-          <Section title="Protected savings" />
-          <T c={gray}>Only include savings held in spendable accounts.</T>
-          <Field
-            label="Amount held back"
-            icon={PiggyBank}
-            number
-            value={reserve}
-            set={protect}
-          />
-          <Section title="Pending payments & buffer" />
-          <T>
-            Enter payments missing from both your balance and bills. Clear them
-            when they post.
-          </T>
-          <Field
-            label="Pending payments"
-            icon={CalendarDays}
-            number
-            value={pending}
-            set={changePending}
-          />
-          <Field
-            label="Safety buffer"
-            icon={Coins}
-            number
-            value={buffer}
-            set={changeBuffer}
-          />
+          <Tint tone={2}>
+            <Section title="Protected savings" />
+            <T c={gray}>Only include savings held in spendable accounts.</T>
+            <Field
+              label="Amount held back"
+              icon={PiggyBank}
+              number
+              value={reserve}
+              set={protect}
+            />
+          </Tint>
+          <Tint tone={1}>
+            <Section title="Pending payments & buffer" />
+            <T>
+              Enter payments missing from both your balance and bills. Clear
+              them when they post.
+            </T>
+            <Field
+              label="Pending payments"
+              icon={CalendarDays}
+              number
+              value={pending}
+              set={changePending}
+            />
+            <Field
+              label="Safety buffer"
+              icon={Coins}
+              number
+              value={buffer}
+              set={changeBuffer}
+            />
+          </Tint>
+          {[reserve, pending, buffer].every((v) => valid(v, true)) && (
+            <Banner
+              title={
+                "Total set aside · " + money(+reserve + +pending + +buffer)
+              }
+            />
+          )}
           <Notice text={error} />
           <Action
             title="Update reserves"
-            light
             press={() => {
               if (![reserve, pending, buffer].every((v) => valid(v, true)))
                 return warn("Use zero or a positive amount.");
@@ -415,11 +465,13 @@ export function Forecast() {
       <Print id="forecast" label="Payday forecast" />
       {f ? (
         <>
-          <Figure>{money(f.free)}</Figure>
-          <H>{f.free < 0 ? "Shortfall" : "available"}</H>
-          <T b size={21}>
-            {f.count} days until payday.
-          </T>
+          <Tint tone={1}>
+            <Figure>{money(f.free)}</Figure>
+            <H>{f.free < 0 ? "Shortfall" : "available"}</H>
+            <T b size={21}>
+              {f.count} days until payday.
+            </T>
+          </Tint>
           <View style={{ borderRadius: 14, backgroundColor: "#cce8ff" }}>
             <Plot
               values={project(
@@ -457,6 +509,12 @@ export function Forecast() {
                 money(f.perDay, true) +
                 " per day, including today."}
           </T>
+          <Tiles
+            items={[
+              ["Stress test", "Delayed income", () => go("Stress")],
+              ["Time machine", "Compare scenarios", () => go("Timeline")],
+            ]}
+          />
           <Link title="How it adds up" press={() => show(true)} />
           {details && (
             <Sheet title="How it adds up" close={() => show(false)}>
@@ -1110,7 +1168,11 @@ export function ImportCSV() {
     preview(csv.data, cols, db, method, db.names.indexOf(category), today);
   return (
     <Shell brand>
-      <Print id="csv" label="Import CSV" />{" "}
+      <Print id="csv" label="Import CSV" />
+      <Tint>
+        <T b>{csv ? "2 · Review your transactions" : "1 · Choose a file"}</T>
+        <T>Choose file → Review → Import</T>
+      </Tint>
       <T>
         Use YYYY-MM-DD dates, negative expenses and positive income. Imported
         rows change your account balance. Reconcile afterward if they’re already

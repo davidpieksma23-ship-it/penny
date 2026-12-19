@@ -6,6 +6,13 @@ const results = (text) => findTasks(text).flatMap(([, , items]) => items);
 test("common task terms lead to the correct screen and mode", () => {
   for (const [query, target, mode] of [
     ["rent", "Bills", "create"],
+    ["move money", "Move"],
+    ["M-PESA", "Advisor", "tab"],
+    ["monthly review", "Review"],
+    ["add a subscription", "Bills", "subscription"],
+    ["calendar", "Envelopes", "calendar"],
+    ["manage reminders", "Preferences", "reminders"],
+    ["time machine", "Timeline"],
     ["bill reminders", "Bills", "alerts"],
     ["carry over", "Rollover"],
     ["rollovers", "Rollover"],
@@ -55,4 +62,16 @@ test("tour has distinct targets and keeps its text opposite the highlighted cont
     true,
   );
   assert.equal(spotlight({ x: 0, y: 830, w: 120, h: 58 }, 360, 740), null);
+});
+
+test("task shortcuts retain their intended screen state", () => {
+  const choices = groups.flatMap(([, , items]) => items);
+  for (const [name, params] of [
+    ["Plan changes", { tab: "plan" }],
+    ["Check transaction alerts", { tab: "alerts" }],
+    ["Savings near you", { tab: "savings" }],
+    ["Add a subscription", { create: true, subscription: true }],
+    ["Set bill reminders", { alerts: true }],
+  ])
+    assert.deepEqual(choices.find(([title]) => title === name)?.[3], params);
 });

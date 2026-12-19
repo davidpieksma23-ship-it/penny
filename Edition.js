@@ -1,6 +1,7 @@
+import { Banner, Tiles } from "./Panels";
 import { Tour } from "./Tour";
 import { tourSteps } from "./tourSteps";
-import { findTasks } from "./tasks";
+import { findTasks, groups } from "./tasks";
 import { ReviewLink } from "./Advisor";
 import { Pace, Alerts, Reminders, CategoryView, FloatingPenny } from "./Depth";
 import React, { useState } from "react";
@@ -71,10 +72,22 @@ function Home() {
         <Shell top tourScroll={scroll} addRef={targets.add}>
           <Btn label="Ask Penny" onPress={() => open("Companion")}>
             <FloatingPenny paused={tour}>
-              <Print id="home" label="Penny. Save smarter" max={185} />
+              <View style={s.split}>
+                <View style={s.fill}>
+                  <H size={24}>Hi, {db.nickname || db.name || "Friend"}!</H>
+                  <T>Here’s your money at a glance.</T>
+                </View>
+                {db.showPenny !== false && <Print id="peek" max={115} />}
+              </View>
             </FloatingPenny>
           </Btn>
           <Btn
+            style={{
+              backgroundColor: "#ffeba1",
+              padding: 16,
+              borderRadius: 22,
+              gap: 5,
+            }}
             targetRef={targets.safe}
             label="Safe to spend"
             onPress={() => open(f ? "Safe" : "Wallets")}
@@ -82,7 +95,7 @@ function Home() {
             <T b size={24}>
               Safe to spend
             </T>
-            <Figure size={62}>
+            <Figure size={44}>
               {db.hidden ? "••••" : f ? money(f.free) : "Set balance"}
             </Figure>
             {f && !db.hidden && (
@@ -94,6 +107,15 @@ function Home() {
               How it’s calculated
             </T>
           </Btn>
+          <View
+            style={{
+              padding: 12,
+              backgroundColor: "#e9d8ff",
+              borderRadius: 20,
+            }}
+          >
+            <Pace />
+          </View>
           <TaskShortcuts home targets={targets} />
           <View style={s.split}>
             {[I.Wallet, I.Landmark, I.ChartNoAxesColumn].map((Icon, i) => (
@@ -122,7 +144,12 @@ function Home() {
               </Btn>
             ))}
           </View>
-          <Pace />
+
+          <Row
+            title="Payday forecast"
+            icon={I.CalendarDays}
+            press={() => open("Forecast")}
+          />
           <Alerts />
           <Reminders />
           <Strip
@@ -170,8 +197,12 @@ function Budget() {
     start = later(end, -6);
   return (
     <Shell brand>
-      <H>Budget</H>
+      <Banner title="Budget" hint={monthName(m, true)} art="calendarCat" />
       <TaskShortcuts />
+      <View style={s.wrap}>
+        <Action light title="Envelopes" press={() => go("Envelopes")} />
+        <Link title="Check-in" press={() => go("Advisor")} />
+      </View>
       <Row
         title="Edit monthly plan"
         sub="Income and category limits"
@@ -212,7 +243,21 @@ function Budget() {
             key={i}
             label={db.names[i]}
             onPress={() => go("Category", { i })}
-            style={[s.row, { minHeight: 51 }]}
+            style={[
+              s.row,
+              {
+                minHeight: 51,
+                padding: 9,
+                borderRadius: 16,
+                backgroundColor: [
+                  "#ffd4e1",
+                  "#ffeba1",
+                  "#ccecff",
+                  "#e9d8ff",
+                  "#d6f3df",
+                ][i % 5],
+              },
+            ]}
           >
             <View
               style={{
@@ -237,11 +282,7 @@ function Budget() {
           </Btn>
         );
       })}
-      <Action
-        title="Move money"
-        style={{ backgroundColor: c[0] }}
-        press={() => go("Move")}
-      />
+      <Action title="Move money" press={() => go("Move")} />
     </Shell>
   );
 }
@@ -267,8 +308,7 @@ function Goals() {
               gap: compact ? 7 : 14,
               borderWidth: 2,
               borderRadius: 25,
-              backgroundColor: c[5],
-              transform: [{ rotate: "-4deg" }],
+              backgroundColor: "#e9d8ff",
             }}
           >
             <View style={s.row}>
@@ -282,21 +322,28 @@ function Goals() {
             <Progress ratio={saved(g) / g.target} />
             <T b>{Math.round((saved(g) * 100) / g.target)}%</T>
           </Btn>
-          <View style={s.split}>
-            <Link
-              title="Previous"
-              press={() => set((i + db.goals.length - 1) % db.goals.length)}
-            />
-            <T>
-              {i + 1} of {db.goals.length} goals
-            </T>
-            <Link title="Next" press={() => set((i + 1) % db.goals.length)} />
-          </View>
-          <Link title="Goal history" press={() => go("Goal", { id: g.id })} />
+          <Action title="View goal" press={() => go("CheckIn", { id: g.id })} />
+          {db.goals.length > 1 && (
+            <View style={s.split}>
+              <Link
+                title="Previous"
+                press={() => set((i + db.goals.length - 1) % db.goals.length)}
+              />
+              <T>
+                {i + 1} of {db.goals.length} goals
+              </T>
+              <Link title="Next" press={() => set((i + 1) % db.goals.length)} />
+            </View>
+          )}
+          <Action
+            light
+            title="Goal history"
+            press={() => go("Goal", { id: g.id })}
+          />
         </>
       )}
       <Action title="Add a Savings Goal" press={() => go("GoalForm")} />
-      <Link title="Debt planner" press={() => go("Debts")} />
+      <Action light title="Debt planner" press={() => go("Debts")} />
     </Shell>
   );
 }
@@ -483,52 +530,61 @@ function Directory() {
           <Link title="Show all tools" press={() => search("")} />
         </>
       )}
-      {matches.map(([name, hint, items], i) => {
-        const searching = !!query.trim(),
-          open = searching || expanded === name;
-        return (
-          <View key={name} style={s.stack}>
-            {searching ? (
-              <H size={18}>{name}</H>
-            ) : (
-              <Btn
-                label={name}
-                expanded={open}
-                onPress={() => toggle(open ? null : name)}
-                style={[
-                  s.row,
-                  { padding: 14, borderRadius: 18, backgroundColor: c[i % 5] },
-                ]}
-              >
-                <T b size={20}>
-                  {i + 1}
-                </T>
-                <View style={s.fill}>
-                  <T b size={18}>
-                    {name}
-                  </T>
-                  <T size={14}>{hint}</T>
-                </View>
-                {open ? <I.ChevronUp /> : <I.ChevronDown />}
-              </Btn>
-            )}
-            {open &&
-              items
-                .filter(
-                  ([, route]) =>
-                    !demo ||
-                    !["Backup", "Household", "ImportCSV"].includes(route),
-                )
-                .map(([title, route, , params]) => (
-                  <Row
-                    key={title}
-                    title={title}
-                    press={() => go(route, params)}
-                  />
-                ))}
-          </View>
-        );
-      })}
+      {!query.trim() && !expanded ? (
+        <>
+          <Banner
+            title="Penny tools"
+            hint="Choose a task or search by name."
+            art="face"
+          />
+          <Tiles
+            items={groups.map(([name, hint], i) => [
+              name,
+              hint,
+              () => toggle(name),
+              [
+                I.Wallet,
+                I.ReceiptText,
+                I.ArrowRightLeft,
+                I.PiggyBank,
+                I.ChartNoAxesColumn,
+                I.Settings,
+              ][i],
+            ])}
+          />
+          <Action light title="Ask Penny" press={() => go("Companion")} />
+        </>
+      ) : (
+        <>
+          <Link
+            title="All categories"
+            press={() => {
+              search("");
+              toggle(null);
+            }}
+          />
+          {matches
+            .filter(([name]) => query.trim() || expanded === name)
+            .map(([name, hint, items]) => (
+              <View key={name} style={s.stack}>
+                <Banner title={name} hint={hint} tone={2} />
+                {items
+                  .filter(
+                    ([, route]) =>
+                      !demo ||
+                      !["Backup", "Household", "ImportCSV"].includes(route),
+                  )
+                  .map(([title, route, , params]) => (
+                    <Row
+                      key={title}
+                      title={title}
+                      press={() => go(route, params)}
+                    />
+                  ))}
+              </View>
+            ))}
+        </>
+      )}
     </Shell>
   );
 }

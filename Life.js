@@ -1,3 +1,4 @@
+import { Banner } from "./Panels";
 import { skies } from "./skies";
 import React, { useState } from "react";
 import { View, ScrollView, Share } from "react-native";
@@ -274,6 +275,12 @@ export function Timeline() {
   const scale = Math.max(1, ...rows.map((r) => Math.abs(r.scenario)));
   return (
     <Shell setup title="Financial time machine">
+      <Banner
+        title="Compare your future balance"
+        hint="Tap a date to see the effect of your changes. Your budget stays unchanged."
+        tone={2}
+        art="calendarCat"
+      />
       {!f ? (
         <Action
           title="Confirm payday"
@@ -290,7 +297,12 @@ export function Timeline() {
             }}
           />
           {point ? (
-            <View style={s.panel}>
+            <View
+              style={[
+                s.panel,
+                { backgroundColor: "#e9d8ff", borderRadius: 20, padding: 14 },
+              ]}
+            >
               <T>
                 {short(point.date)}, {point.date.slice(0, 4)} · estimated close
               </T>

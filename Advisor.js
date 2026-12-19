@@ -1,3 +1,4 @@
+import { Panel, Banner, Tiles } from "./Panels";
 import { pendingReceipts } from "./receiptLogic";
 import { Receipt } from "./Receipt";
 import { DeviceEventEmitter } from "react-native";
@@ -47,7 +48,9 @@ export function ReviewLink() {
           : "Budget check-in"
       }
       sub={review(db, today).title}
-      press={() => go("Advisor")}
+      press={() =>
+        go("Advisor", queue.length ? { opened: Date.now() } : undefined)
+      }
     />
   );
 }
@@ -102,6 +105,8 @@ export function Advisor() {
   return <CheckIn key={p.opened || "manual"} requested={p.receiptId} />;
 }
 function CheckIn({ requested }) {
+  const { tab, opened } = useApp().p;
+  const [examples, expand] = useState(false);
   const { db, today, money, go, save, demo } = useApp(),
     { l, f, title, tight, fast, gaps, plan } = review(db, today);
   const [p, set] = useState(null),
@@ -124,8 +129,8 @@ function CheckIn({ requested }) {
   const pending = pendingReceipts(queue, db.rows, dismissed);
   const item = selected ? pending.find((v) => v.id === selected) : pending[0];
   useEffect(() => {
-    if (!selected && item && !list) select(item.id);
-  }, [selected, item?.id, list]);
+    if (opened && !selected && item && !list) select(item.id);
+  }, [opened, selected, item?.id, list]);
   if ((list && pending.length) || (selected && !item && !list))
     return (
       <Shell setup title="Pending transactions">
@@ -175,7 +180,7 @@ function CheckIn({ requested }) {
       },
     );
   const category = l.used.reduce((a, v, i) => (v > l.used[a] ? i : a), 0);
-  if (item)
+  if (item && (opened || selected))
     return (
       <Receipt
         key={item.id}
@@ -196,85 +201,154 @@ function CheckIn({ requested }) {
       />
     );
   return (
-    <Shell setup title="Budget check-in">
-      <T b size={22}>
-        {title}
-      </T>
-      <T>
-        {db.nickname || db.name}, you’ve spent {money(l.spent)} of{" "}
-        {money(l.budget)} this month.{" "}
-        {l.used[category] > 0
-          ? db.names[category] +
-            " accounts for the most at " +
-            money(l.used[category]) +
-            "."
-          : ""}
-      </T>
-      <T>
-        {!f
-          ? "Confirm pay and balances before planning ahead."
-          : f.free < 0
-            ? "You’re short " +
-              money(-f.free) +
-              " before payday. Stop optional purchases and cover bills first."
-            : tight || fast
-              ? "Pause optional purchases. Keep daily spending under " +
-                money(f.perDay) +
-                " until payday."
-              : "Keep it up. Your daily guide is " +
-                money(f.perDay) +
-                " until payday."}
-      </T>
-      {l.used.map((v, i) => (
-        <Row
-          small
-          key={i}
-          title={db.names[i]}
-          sub={
-            money(v) +
-            " of " +
-            money(l.limits[i]) +
-            (gaps[i]
-              ? " · needs " + money(gaps[i] / 100) + " including bills"
-              : "")
-          }
-        />
-      ))}
-      {(gaps.some(Boolean) || fast || f?.free < 0) && (
+    <Shell
+      setup
+      title={
+        {
+          alerts: "Transaction alerts",
+          plan: "Plan changes",
+          savings: "Savings near you",
+        }[tab] || "Budget check-in"
+      }
+    >
+      {pending.length > 0 && (
         <Action
-          title="Review a rebalanced plan"
-          press={() => preview("rebalance my plan")}
+          title={"Review drafts · " + pending.length}
+          press={() => showList(true)}
         />
       )}
-      <Action light title="Ask Penny" press={() => go("Companion")} />
-      <T b>Plan changes</T>
-      <Field
-        label="What should change?"
-        value={command}
-        set={type}
-        placeholder="Set monthly income to 50000"
-      />
-      <Action title="Preview change" press={() => preview(command)} />
+      {!tab && (
+        <>
+          <Panel>
+            <T b size={22}>
+              {title}
+            </T>
+            <T>
+              {db.nickname || db.name}, you’ve spent {money(l.spent)} of{" "}
+              {money(l.budget)} this month.{" "}
+              {l.used[category] > 0
+                ? db.names[category] +
+                  " accounts for the most at " +
+                  money(l.used[category]) +
+                  "."
+                : ""}
+            </T>
+          </Panel>
+          <Panel tone={2}>
+            <T>
+              {!f
+                ? "Confirm pay and balances before planning ahead."
+                : f.free < 0
+                  ? "You’re short " +
+                    money(-f.free) +
+                    " before payday. Stop optional purchases and cover bills first."
+                  : tight || fast
+                    ? "Pause optional purchases. Keep daily spending under " +
+                      money(f.perDay) +
+                      " until payday."
+                    : "Keep it up. Your daily guide is " +
+                      money(f.perDay) +
+                      " until payday."}
+            </T>
+          </Panel>
+          <Tiles
+            items={[
+              [
+                "Plan changes",
+                "Preview edits",
+                () => go("Advisor", { tab: "plan" }),
+              ],
+              [
+                "Savings near you",
+                "Compare options",
+                () => go("Advisor", { tab: "savings" }),
+              ],
+              [
+                "Reminders",
+                "Bills and budget",
+                () => go("Preferences", { reminders: true }),
+              ],
+              ...(bridge && !demo
+                ? [
+                    [
+                      "Transaction alerts",
+                      "M-PESA and banks",
+                      () => go("Advisor", { tab: "alerts" }),
+                    ],
+                  ]
+                : []),
+            ]}
+          />
+          {l.used.map((v, i) => (
+            <Row
+              small
+              press={() => go("Category", { i })}
+              key={i}
+              title={db.names[i]}
+              sub={
+                money(v) +
+                " of " +
+                money(l.limits[i]) +
+                (gaps[i]
+                  ? " · needs " + money(gaps[i] / 100) + " including bills"
+                  : "")
+              }
+            />
+          ))}
+          {(gaps.some(Boolean) || fast || f?.free < 0) && (
+            <Action
+              title="Review a rebalanced plan"
+              press={() => preview("rebalance my plan")}
+            />
+          )}
+          <Action light title="Ask Penny" press={() => go("Companion")} />
+        </>
+      )}
+      {tab === "plan" && (
+        <>
+          <Banner
+            title="What would you like to change?"
+            hint="Review the new amounts before saving."
+            art="face"
+          />
+          <Tiles
+            items={[
+              ["Edit income", "", () => type("Set monthly income to ")],
+              ["Record expense", "", () => type("Spent 100 on " + db.names[1])],
+              ["Move money", "", () => go("Move")],
+            ]}
+          />
+          <Field
+            label="What should change?"
+            value={command}
+            set={type}
+            placeholder="Set monthly income to 50000"
+          />
+          <Action title="Preview change" press={() => preview(command)} />
+          <Link
+            title={examples ? "Hide examples" : "More examples"}
+            press={() => expand(!examples)}
+          />
+          {examples &&
+            [
+              "Create a budget for 50000",
+              "Change currency to KES",
+              "I received 500 Salary",
+              "Spent 100 on " + db.names[1],
+              "Update expense Rent to 1200",
+              "Move 100 from " + db.names[4] + " to " + db.names[1],
+              ...(db.wallets?.length > 1
+                ? [
+                    "Transfer 100 from " +
+                      db.wallets[0].name +
+                      " to " +
+                      db.wallets[1].name,
+                  ]
+                : []),
+            ].map((q) => <Link key={q} title={q} press={() => type(q)} />)}
+        </>
+      )}
       {!!note && <T>{note}</T>}
-      <T c={gray}>Try these here or in chat. Tap to edit.</T>
-      {[
-        "Create a budget for 50000",
-        "Change currency to KES",
-        "I received 500 Salary",
-        "Spent 100 on " + db.names[1],
-        "Update expense Rent to 1200",
-        "Move 100 from " + db.names[4] + " to " + db.names[1],
-        ...(db.wallets?.length > 1
-          ? [
-              "Transfer 100 from " +
-                db.wallets[0].name +
-                " to " +
-                db.wallets[1].name,
-            ]
-          : []),
-      ].map((q) => (
-        <Link key={q} title={q} press={() => type(q)} />
-      ))}
       <Approval
         proposal={p}
         set={set}
@@ -283,101 +357,114 @@ function CheckIn({ requested }) {
           tell("Change saved.");
         }}
       />
-      <T b>Savings near you</T>
-      <Field label="Country" value={country} set={edit} maxLength={60} />
-      {country.trim() !== (db.country || "") && (
-        <Action
-          light
-          title="Save country"
-          press={() => save({ country: country.trim() })}
-        />
-      )}
-      {!f || f.free <= 0 || tight || fast ? (
-        <T>
-          Keep savings accessible until your cash flow and spending are on
-          track.
-        </T>
-      ) : (
+      {tab === "savings" && (
         <>
-          <T>
-            Keep an emergency fund accessible. For money you won’t need soon,
-            compare{" "}
-            {kenya
-              ? "these Kenyan accounts"
-              : "regulated savings accounts and fixed deposits in " +
-                (db.country || "your country")}
-            . Check minimums, fees and early withdrawal rules first.
-          </T>
-          {kenya &&
-            products.map(([name, url]) => (
-              <Row
-                key={name}
-                title={name}
-                press={() =>
-                  Linking.openURL(url).catch(() =>
-                    tell("Couldn’t open the bank website."),
-                  )
-                }
-              />
-            ))}
-        </>
-      )}
-      <Row title="Bills and budget alerts" press={() => go("Preferences")} />
-      {bridge && !demo && (
-        <>
-          <T b>
-            Transaction alerts ·{" "}
-            {enabled && allowed && connected
-              ? "Listening"
-              : enabled
-                ? "Needs attention"
-                : "Off"}
-          </T>
-          {enabled && allowed && !connected && (
-            <T>
-              Listener disconnected. Turn Penny notification access off and on
-              in Android settings.
-            </T>
-          )}
-          {enabled && canNotify === false && (
-            <Link
-              title="Unblock Penny notifications"
-              press={() => Linking.openSettings()}
+          <Banner
+            title="Compare savings options"
+            hint="Check fees, access and minimum deposits."
+            art="savingCat"
+            tone={3}
+          />
+          <Field label="Country" value={country} set={edit} maxLength={60} />
+          {country.trim() !== (db.country || "") && (
+            <Action
+              light
+              title="Save country"
+              press={() => save({ country: country.trim() })}
             />
           )}
-          {enabled && (
-            <T accessibilityLiveRegion="polite">
-              {unmatched > detected
-                ? "Last financial alert didn’t match a supported payment."
-                : detected
-                  ? "Last transaction detected · " +
-                    new Date(detected).toLocaleString()
-                  : "Waiting for a new transaction notification. Enable message previews in your banking or SMS app."}
+          {!f || f.free <= 0 || tight || fast ? (
+            <T>
+              Keep savings accessible until your cash flow and spending are on
+              track.
             </T>
+          ) : (
+            <>
+              <T>
+                Keep an emergency fund accessible. For money you won’t need
+                soon, compare{" "}
+                {kenya
+                  ? "these Kenyan accounts"
+                  : "regulated savings accounts and fixed deposits in " +
+                    (db.country || "your country")}
+                . Check minimums, fees and early withdrawal rules first.
+              </T>
+              {kenya &&
+                products.map(([name, url]) => (
+                  <Row
+                    key={name}
+                    title={name}
+                    press={() =>
+                      Linking.openURL(url).catch(() =>
+                        tell("Couldn’t open the bank website."),
+                      )
+                    }
+                  />
+                ))}
+            </>
           )}
-          <T>
-            Android notification access can expose all notifications. Penny
-            checks new M-PESA and supported bank alerts from Messages on this
-            phone. It keeps up to 50 receipts on this phone until review,
-            including fees, recipient names and reported savings or loan
-            balances. No message text is saved or sent. Confirm each entry
-            before adding it to your budget.
-          </T>
-          <Action
-            light
-            title={
-              enabled ? "Stop and clear alerts" : "Allow transaction review"
-            }
-            press={async () => {
-              try {
-                if (!enabled && !(await permit()))
-                  return tell("Allow Penny notifications first.");
-                await bridge.configure(!enabled);
-              } catch {
-                tell("Open Android notification access settings.");
+        </>
+      )}
+      {tab === "alerts" && !bridge && (
+        <T>Transaction review requires Android notification access.</T>
+      )}
+      {tab === "alerts" && bridge && !demo && (
+        <>
+          <Panel tone={enabled && allowed && connected ? 4 : 1}>
+            <T b>
+              Transaction alerts ·{" "}
+              {enabled && allowed && connected
+                ? "Listening"
+                : enabled
+                  ? "Needs attention"
+                  : "Off"}
+            </T>
+            {enabled && allowed && !connected && (
+              <T>
+                Listener disconnected. Turn Penny notification access off and on
+                in Android settings.
+              </T>
+            )}
+            {enabled && canNotify === false && (
+              <Link
+                title="Unblock Penny notifications"
+                press={() => Linking.openSettings()}
+              />
+            )}
+            {enabled && (
+              <T accessibilityLiveRegion="polite">
+                {unmatched > detected
+                  ? "Last financial alert didn’t match a supported payment."
+                  : detected
+                    ? "Last transaction detected · " +
+                      new Date(detected).toLocaleString()
+                    : "Waiting for a new transaction notification. Enable message previews in your banking or SMS app."}
+              </T>
+            )}
+            <T>
+              Android notification access can expose all notifications. Penny
+              checks new M-PESA and supported bank alerts from Messages on this
+              phone. It keeps up to 50 receipts on this phone until review,
+              including fees, recipient names and reported savings or loan
+              balances. No message text is saved or sent. Confirm each entry
+              before adding it to your budget.
+            </T>
+            <Action
+              light={enabled}
+              title={
+                enabled ? "Stop and clear alerts" : "Allow transaction review"
               }
-            }}
-          />
+              press={async () => {
+                try {
+                  if (!enabled && !(await permit()))
+                    return tell("Allow Penny notifications first.");
+                  await bridge.configure(!enabled);
+                } catch {
+                  tell("Open Android notification access settings.");
+                }
+              }}
+            />
+          </Panel>
           {enabled && (!allowed || !connected) && (
             <Link
               title="Open notification access"

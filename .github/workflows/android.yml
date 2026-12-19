@@ -31,6 +31,19 @@ jobs:
     steps:
       - name: Validate release tag
         run: '[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+      - name: Verify signing secrets before compiling
+        env:
+          SIGNING_KEY: ${{ secrets.PAYTIN_KEYSTORE }}
+          STORE_PASSWORD: ${{ secrets.PAYTIN_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${SIGNING_KEY:?Missing PAYTIN_KEYSTORE}"
+          : "${STORE_PASSWORD:?Missing PAYTIN_STORE_PASSWORD}"
+          umask 077
+          file=$(mktemp)
+          trap 'rm -f "$file"' EXIT
+          printf '%s' "$SIGNING_KEY" | tr -d '[:space:]' | base64 --decode > "$file"
+          keytool -exportcert -keystore "$file" -storepass:env STORE_PASSWORD -alias paytin | sha256sum | grep -q '^eaaf760559c67d452dba3b7b9798152277b515623cf6ecb30df41c3f8b1ffe32 '
       - uses: actions/checkout@v4
         with:
           ref: refs/tags/${{ inputs.tag || github.ref_name }}
@@ -158,11 +171,11 @@ jobs:
           apk="Penny-$TAG.apk"
           umask 077
           trap 'rm -f "$RUNNER_TEMP/paytin.p12"' EXIT
-          printf '%s' "$SIGNING_KEY" | base64 --decode > "$RUNNER_TEMP/paytin.p12"
+          printf '%s' "$SIGNING_KEY" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/paytin.p12"
           "$tools/apksigner" sign --ks "$RUNNER_TEMP/paytin.p12" --ks-pass env:STORE_PASSWORD --ks-key-alias paytin --out "$apk" app-release-unsigned.apk
           "$tools/apksigner" verify --verbose --print-certs "$apk" | tee signer.txt
-          # Public signing certificate of the published Penny v1.1.0 APK.
-          grep -Fi 'certificate SHA-256 digest: b820796b1192498d8f722655874ed3cf4b7c113647cf0d0a88f45188cb1a8c48' signer.txt
+          # New Penny release certificate from v3.3.18.
+          grep -Fi 'certificate SHA-256 digest: eaaf760559c67d452dba3b7b9798152277b515623cf6ecb30df41c3f8b1ffe32' signer.txt
           "$tools/zipalign" -c 4 "$apk"
           "$tools/aapt" dump badging "$apk" > badging.txt
           grep "^package: name='com.paytin.budget'.*versionName='${TAG#v}'" badging.txt
@@ -181,6 +194,6 @@ jobs:
             gh release upload "$TAG" "Penny-$TAG.apk" "Penny-$TAG.apk.sha256"
           else
             gh release create "$TAG" --verify-tag --title "Penny $TAG" \
-              --notes "Download Penny-$TAG.apk on Android. Install over the existing Paytin or Penny app. Confirm your balance and pay schedule after upgrading. Guest budgets work offline with encrypted native storage. Optional account, sync and online guidance features require a configured Penny server." \
+              --notes "Download Penny-$TAG.apk on Android. New signing certificate starting with v3.3.18. Earlier installations require a fresh install. Export and verify a backup outside the app before uninstalling. Uninstalling removes local data. Guest budgets work offline with encrypted native storage. Optional account, sync and online guidance features require a configured Penny server." \
               "Penny-$TAG.apk" "Penny-$TAG.apk.sha256"
           fi

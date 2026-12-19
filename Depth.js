@@ -711,6 +711,15 @@ function SubscriptionList() {
           That’s {money(major(n * 12))} a year at current rates.
         </T>
       </Panel>
+      <T>
+        A subscription is a monthly bill that renews, like a music plan. The
+        total above is already part of Bills. Don’t subtract it again or add a
+        second bill.
+      </T>
+      <T>
+        For an existing bill, choose it below to track renewals. Removing the
+        label won’t cancel the service.
+      </T>
       {list.map((b, i) => (
         <Row
           key={b.id}

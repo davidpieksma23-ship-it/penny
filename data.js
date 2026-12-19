@@ -327,6 +327,11 @@ export function paychecks(db, m) {
   }));
 }
 
+export function releaseSavings(db, amount) {
+  if (!valid(amount) || cents(+amount) > (db.protectedMinor || 0)) return null;
+  return { protectedMinor: db.protectedMinor - cents(+amount) };
+}
+
 export function forecast(db, today, purchase = 0, cash = null) {
   const m = today.slice(0, 7),
     nextMonth = shift(m, 1);

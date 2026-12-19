@@ -917,6 +917,14 @@ export function Entry() {
         </View>
       )}
       <View style={{ gap: 7 }}>
+        {transfer && (
+          <T>
+            Move the money with your bank or wallet first. Record it here once.
+            Transfers between spendable accounts leave Safe to spend unchanged.
+            Moving money into or out of an excluded account changes it.
+            Protected savings stay the same.
+          </T>
+        )}
         {transfer ? (
           <Field
             label="To account"
@@ -1155,6 +1163,15 @@ export function Bills() {
         <T>
           {monthName(m, true)} · {L.pending.length} unpaid
         </T>
+        <T>
+          Adding a bill schedules a monthly payment. Penny holds it back from
+          Safe to spend when it’s due before payday. Your budget limits stay the
+          same.
+        </T>
+        <T>
+          Mark it paid once to record the expense in Bills and deduct it from
+          the paying account. Don’t enter it again as a purchase.
+        </T>
         <Action
           title="Add bill"
           icon={Plus}
@@ -1268,9 +1285,18 @@ export function Bills() {
                 index={draft.subscription ? 1 : 0}
                 change={(i) => set({ ...draft, subscription: i === 1 })}
               />
+              <T>
+                {draft.subscription
+                  ? "A subscription renews each month, like a streaming plan. It counts once in Bills and also appears in Subscriptions."
+                  : "A bill is a regular payment such as rent. Saving it schedules the amount without sending money."}
+              </T>
               <Field
-                label="Bill name"
-                placeholder="For example, rent"
+                label={draft.subscription ? "Subscription name" : "Bill name"}
+                placeholder={
+                  draft.subscription
+                    ? "For example, music plan"
+                    : "For example, rent"
+                }
                 icon={ReceiptText}
                 value={draft.name}
                 set={(name) => set({ ...draft, name })}

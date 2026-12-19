@@ -265,17 +265,45 @@ export function Summary({ f, money }) {
         <T>
           {days} including today · Payday {short(f.next.day)}
         </T>
+        <T b size={21}>
+          {money(f.perDay, true)} a day
+        </T>
+        <T>
+          {shortfall
+            ? "Cover this gap before spending more."
+            : "Use this as your daily limit. Spending less today leaves more for tomorrow."}
+        </T>
       </View>
       <T b size={21}>
         How it adds up
       </T>
       {[
-        ["Spendable accounts", f.balances],
-        ["Unpaid bills before payday", f.due],
-        ["Protected savings", f.savings],
-        ["Pending payments", f.pending],
-        ["Safety buffer", f.buffer],
-      ].map(([label, value], i) => (
+        [
+          "Spendable accounts",
+          f.balances,
+          "Money available now in accounts you marked for spending. Future pay is excluded.",
+        ],
+        [
+          "Unpaid bills before payday",
+          f.due,
+          "Includes overdue bills and subscriptions. Payments due on payday count toward the next cycle.",
+        ],
+        [
+          "Protected savings",
+          f.savings,
+          "Money you chose to keep out of daily spending. Release some in an emergency.",
+        ],
+        [
+          "Pending payments",
+          f.pending,
+          "Temporary holds you entered. Clear each amount when it posts or becomes a listed bill.",
+        ],
+        [
+          "Safety buffer",
+          f.buffer,
+          "Extra money you reserved for unexpected costs.",
+        ],
+      ].map(([label, value, hint], i) => (
         <View
           key={label}
           style={[
@@ -292,6 +320,9 @@ export function Summary({ f, money }) {
           <T b>
             {i > 0 && value > 0 ? "− " : ""}
             {money(value)}
+          </T>
+          <T size={15} style={{ width: "100%" }}>
+            {hint}
           </T>
         </View>
       ))}
@@ -350,8 +381,8 @@ export function Summary({ f, money }) {
         </T>
       </View>
       <T size={15}>
-        Only accounts marked for spending count. Future pay is excluded. Clear
-        pending payments once they appear in your balance.
+        Your category limits are a separate plan. Check Budget before making a
+        large purchase.
       </T>
     </>
   );

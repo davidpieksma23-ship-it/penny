@@ -72,7 +72,16 @@ import {
 } from "./ui";
 import { Penny } from "./Penny";
 import { Select, personalities, focuses } from "./Setup";
-import { forecast, guidance, short, valid, fmt, round, ledger } from "./data";
+import {
+  releaseSavings,
+  forecast,
+  guidance,
+  short,
+  valid,
+  fmt,
+  round,
+  ledger,
+} from "./data";
 import { totals, reconcile, cents, major } from "./wallet";
 import { preview } from "./imports";
 import * as Picker from "expo-document-picker";
@@ -249,8 +258,11 @@ export function Preferences() {
   );
 }
 export function Wallets() {
-  const [reserves, showReserves] = useState(false);
-  const { db, save, go, money, choose } = useApp(),
+  const { db, save, go, money, choose, p, today } = useApp(),
+    [reserves, showReserves] = useState(!!p.reserves),
+    [release, setRelease] = useState(null),
+    change = releaseSavings(db, release || ""),
+    after = change && forecast({ ...db, ...change }, today),
     accounts = totals(db);
   const [editor, edit] = useState(null),
     [pending, changePending] = useState(String(major(db.pendingMinor || 0))),
@@ -391,15 +403,85 @@ export function Wallets() {
       <Row
         title="Savings & reserves"
         press={() => {
+          protect(String(major(db.protectedMinor || 0)));
+          changePending(String(major(db.pendingMinor || 0)));
+          changeBuffer(String(major(db.bufferMinor || 0)));
           warn("");
           showReserves(true);
         }}
       />
-      {reserves && (
+      {reserves && release !== null && (
+        <Sheet title="Release savings" close={() => setRelease(null)}>
+          <Tint tone={2}>
+            <Section
+              title={money(major(db.protectedMinor || 0)) + " protected"}
+            />
+            <T>
+              Release only what you need for the emergency. Your account
+              balances stay the same.
+            </T>
+          </Tint>
+          <Field
+            number
+            label="Amount to release"
+            icon={PiggyBank}
+            value={release}
+            set={setRelease}
+          />
+          {!!release && !change && (
+            <Notice text="Enter a positive amount up to your protected savings." />
+          )}
+          {change && (
+            <Tint tone={1}>
+              <T b>Still protected · {money(major(change.protectedMinor))}</T>
+              {after && (
+                <T>
+                  {after.free < 0 ? "Still short" : "Safe to spend"} ·{" "}
+                  {money(Math.abs(after.free))} · {money(after.perDay, true)} a
+                  day
+                </T>
+              )}
+            </Tint>
+          )}
+          <T>
+            Record the emergency purchase as an expense when you pay. If you
+            move cash between accounts, record that separately under Accounts →
+            Transfer.
+          </T>
+          <Action
+            title={change ? "Release " + money(+release) : "Confirm release"}
+            disabled={!change}
+            press={() => {
+              if (!change) return;
+              save((current) => releaseSavings(current, release));
+              protect(String(major(change.protectedMinor)));
+              setRelease(null);
+              showReserves(false);
+            }}
+          />
+          <Action light title="Cancel" press={() => setRelease(null)} />
+        </Sheet>
+      )}
+      {reserves && release === null && (
         <Sheet title="Savings & reserves" close={() => showReserves(false)}>
           <Tint tone={2}>
             <Section title="Protected savings" />
-            <T c={gray}>Only include savings held in spendable accounts.</T>
+            <T>
+              Hold back one amount across your spendable accounts. Exclude money
+              in accounts already left out of spending.
+            </T>
+            {(db.protectedMinor || 0) > 0 && (
+              <Action
+                title="Release savings for an emergency"
+                press={() => setRelease("")}
+              />
+            )}
+            <T c={gray}>
+              To move savings, transfer with your bank first, then record it in
+              Accounts → Transfer. Keep the same protection between spendable
+              accounts. If you move protected money to an excluded account,
+              reduce this hold by that amount to avoid counting it twice.
+            </T>
             <Field
               label="Amount held back"
               icon={PiggyBank}

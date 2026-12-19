@@ -419,7 +419,8 @@ export function Opening() {
   const [name, setName] = useState("Checking"),
     [cash, setCash] = useState(""),
     [reserve, protect] = useState("0"),
-    [pending, hold] = useState("0"),
+    [pending, hold] = useState(""),
+    [includeBills, showBills] = useState(!!p.edit),
     [bill, label] = useState(""),
     [price, cost] = useState(""),
     [day, due] = useState(1),
@@ -430,11 +431,11 @@ export function Opening() {
     if (
       !name.trim() ||
       !valid(cash.replace(/^-/, ""), true) ||
-      !valid(pending, true) ||
-      !valid(reserve, true)
+      (includeBills && !valid(pending || "0", true)) ||
+      !valid(reserve || "0", true)
     )
       return warn(
-        "Enter an account name and valid amounts for balance, bills and savings.",
+        "Enter your balance, even if it’s zero. Optional amounts can be blank or positive.",
       );
     if (addBill && (bill.trim() || price) && (!valid(price) || !bill.trim()))
       return warn("Enter both the bill name and amount.");
@@ -445,7 +446,7 @@ export function Opening() {
       primary: name.trim(),
       cash: +cash,
       protectedMinor: cents(+reserve),
-      pendingMinor: cents(+pending),
+      pendingMinor: includeBills ? cents(+pending) : 0,
       bill: addBill ? bill.trim() : "",
       price: +price,
       billDay: day,
@@ -475,9 +476,13 @@ export function Opening() {
           }}
         >
           <Print id="balance" label="Your balance" />
-          {[name, "Protected savings", "Bills before payday"].map((t, i) => (
+          {[
+            name,
+            "Protected savings",
+            ...(includeBills ? ["Bills before payday"] : []),
+          ].map((t, i) => (
             <Strip
-              key={t}
+              key={i}
               Icon={[Symbols.Landmark, Symbols.Shield, Symbols.ReceiptText][i]}
               title={t}
               color={[1, 0, 3][i]}
@@ -499,6 +504,27 @@ export function Opening() {
               />
             </Strip>
           ))}
+          <T>
+            Only your balance is required. Leave savings blank if you don’t need
+            to set money aside.
+          </T>
+          <Link
+            title={
+              includeBills
+                ? "Skip bills for now"
+                : "Set aside money for bills (optional)"
+            }
+            press={() => {
+              showBills(!includeBills);
+              hold("");
+              warn("");
+            }}
+          />
+          <T c={gray}>
+            {includeBills
+              ? "This is a temporary hold. Clear it in Accounts → Savings & reserves when you pay or add these bills individually."
+              : "You can add monthly bills later from Home → Bills."}
+          </T>
         </View>
       </Shell>
     );
@@ -533,7 +559,7 @@ export function Opening() {
         set={protect}
       />
       <Field
-        label="Bills before payday"
+        label="Bills before payday (optional)"
         icon={CalendarDays}
         number
         currency={p.currency}

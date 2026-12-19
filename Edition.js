@@ -212,7 +212,13 @@ function Safe() {
           Confirm your account balance and set a payday to see your daily guide.
         </T>
       )}
-      <Row title="Accounts and reserves" press={() => go("Wallets")} />
+      {f && (
+        <Row title="Review bills and subscriptions" press={() => go("Bills")} />
+      )}
+      <Row
+        title={f ? "Manage savings and reserves" : "Accounts and reserves"}
+        press={() => go("Wallets", { reserves: !!f })}
+      />
       {!f && (
         <Action title="Set payday" press={() => go("Income", { edit: true })} />
       )}

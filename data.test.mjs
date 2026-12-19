@@ -263,3 +263,22 @@ test("safe-to-spend breakdown reconciles individual deductions and excludes nons
   assert.ok(low.free < 0);
   assert.equal(low.perDay, 0);
 });
+
+import { releaseSavings } from "./data.js";
+test("optional bills, subscription payments and emergency releases count once", () => {
+  const db = {...example(), rows:[], wallets:[{name:"Cash", opening:58000, spendable:true}],
+    bills:[], protectedMinor:20000, pendingMinor:0, bufferMinor:0, payday:26};
+  assert.equal(forecast(db,today).free,380);
+  const budget = ledger(db,m,today).budget;
+  db.bills.push({id:"music", name:"Music", price:200, day:17, start:m, subscription:true});
+  const f = forecast(db,today);
+  assert.deepEqual([f.due,f.free,f.count,f.perDay],[200,180,13,13.84]);
+  db.rows.push({id:"p",bill:"music",day:today,amount:200,method:"Cash",cat:3});
+  assert.equal(ledger(db,m,today).budget,budget);
+  assert.equal(ledger(db,m,today).spent,200);
+  assert.equal(forecast(db,today).free,180);
+  for(const amount of ["","0","-1","200.01","1.333"]) assert.equal(releaseSavings(db,amount),null);
+  assert.equal(releaseSavings(db,"200").protectedMinor,0);
+  const next=forecast({...db,...releaseSavings(db,"50")},today);
+  assert.deepEqual([next.balances,next.savings,next.free],[380,150,230]);
+});

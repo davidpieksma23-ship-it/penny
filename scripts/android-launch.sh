@@ -59,7 +59,11 @@ find_control() {
   adb exec-out cat /sdcard/penny-controls.xml > "$RUNNER_TEMP/penny-controls.xml"
   python3 - "$RUNNER_TEMP/penny-controls.xml" "$1" <<'PY'
 import re,sys,xml.etree.ElementTree as ET
-for node in ET.parse(sys.argv[1]).iter("node"):
+try:
+    tree=ET.parse(sys.argv[1])
+except ET.ParseError:
+    sys.exit(0) # UIAutomator did not reach idle. Let the caller use OCR.
+for node in tree.iter("node"):
     if node.get("package")!="com.paytin.budget": continue
     desc=node.get("content-desc","")
     label=node.get("text","")
@@ -99,6 +103,18 @@ read -r x y <<< "$(find_control 'Try demo')"
 test -n "$x"
 adb shell input swipe "$x" "$y" "$x" "$y" 1200
 sleep 7
+# Verify the new first-visit overlay and dismiss it before interacting with Home.
+skip="$(find_control 'Skip tour')"
+if [[ -z "$skip" ]]; then
+  adb exec-out screencap -p > "$RUNNER_TEMP/tour.png"
+  skip=$(tesseract "$RUNNER_TEMP/tour.png" stdout --psm 11 tsv 2>/dev/null |
+    awk 'tolower($12)=="skip" && !found {print int($7+$9/2),int($8+$10/2); found=1}')
+fi
+read -r x y <<< "$skip"
+test -n "$x"
+adb shell input tap "$x" "$y"
+sleep 3
+echo "Found and tapped Skip tour"
 adb exec-out screencap -p > "$RUNNER_TEMP/home.png"
 # Continuous native movement can prevent UIAutomator from reaching idle.
 # Find the orange printed wordmark and tap the kitten to its right.
@@ -119,8 +135,8 @@ for y in range(h//10,h//2):
         count+=r>205 and 65<g<175 and b<110
     if count>w/40:
         rows.append(y)
-if len(rows)>h//40:
-    print(int(w*.65), rows[len(rows)//2])
+if len(rows)>h//80:
+    print(int(w*.57), rows[len(rows)//2])
 PYTHON
 )
 if [[ -z "$target" ]]; then

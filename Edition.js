@@ -70,7 +70,7 @@ function Home() {
       >
         <Shell top tourScroll={scroll} addRef={targets.add}>
           <Btn label="Ask Penny" onPress={() => open("Companion")}>
-            <FloatingPenny>
+            <FloatingPenny paused={tour}>
               <Print id="home" label="Penny. Save smarter" max={185} />
             </FloatingPenny>
           </Btn>

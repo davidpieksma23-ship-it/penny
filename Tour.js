@@ -202,6 +202,7 @@ export function Tour({ targets, scroll, finish }) {
               <Pressable
                 accessibilityRole="button"
                 style={styles.link}
+                accessibilityLabel="Skip tour"
                 onPress={finish}
               >
                 <T c={cream}>Skip tour</T>

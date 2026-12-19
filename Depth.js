@@ -84,9 +84,9 @@ function useTween(target) {
   }, [target, off, value]);
   return value;
 }
-export function FloatingPenny({ children }) {
+export function FloatingPenny({ children, paused = false }) {
   const focused = useIsFocused(),
-    off = useMotionOff(),
+    off = useMotionOff() || paused,
     y = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!focused || off) {

@@ -360,6 +360,9 @@ export function forecast(db, today, purchase = 0, cash = null) {
     due,
     balances: major(available),
     protected: major(protectedMinor),
+    savings: major(db.protectedMinor ?? 0),
+    pending: major(db.pendingMinor ?? 0),
+    buffer: major(db.bufferMinor ?? 0),
     free: major(freeMinor),
     perDay,
   };

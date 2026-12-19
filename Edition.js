@@ -92,22 +92,29 @@ function Home() {
               gap: 5,
             }}
             targetRef={targets.safe}
-            label="Safe to spend"
-            onPress={() => open(f ? "Safe" : "Wallets")}
+            label={
+              !db.hidden && f?.free < 0
+                ? "Shortfall before payday"
+                : "Safe to spend"
+            }
+            onPress={() => open("Safe")}
           >
             <T b size={24}>
-              Safe to spend
+              {!db.hidden && f?.free < 0
+                ? "Shortfall before payday"
+                : "Safe to spend"}
             </T>
             <Figure size={44}>
-              {db.hidden ? "••••" : f ? money(f.free) : "Set balance"}
+              {db.hidden ? "••••" : f ? money(Math.abs(f.free)) : "Set balance"}
             </Figure>
             {f && !db.hidden && (
               <T b size={18}>
-                {money(f.perDay)} a day · {f.count} days left
+                {money(f.perDay, true)} a day · {f.count}{" "}
+                {f.count === 1 ? "day" : "days"} left
               </T>
             )}
             <T style={{ textDecorationLine: "underline" }}>
-              How it’s calculated
+              {f ? "See the breakdown" : "Set up your accounts"}
             </T>
           </Btn>
           <View
@@ -178,13 +185,26 @@ function Safe() {
     f = forecast(db, today);
   return (
     <Shell brand>
-      <Print id="safe" label="Safe to spend" />
+      <Print
+        id="safe"
+        label={
+          !db.hidden && f?.free < 0
+            ? "Shortfall before payday"
+            : "Safe to spend"
+        }
+      />
       {f ? (
-        <Summary f={f} money={money} pending={(db.pendingMinor || 0) / 100} />
+        <Summary f={f} money={money} />
       ) : (
-        <Action title="Confirm balance" press={() => go("Wallets")} />
+        <T>
+          Confirm your account balance and set a payday to see your daily guide.
+        </T>
       )}
-      <Action title="Simulate purchase" press={() => go("Simulation")} />
+      <Row title="Accounts and reserves" press={() => go("Wallets")} />
+      {!f && (
+        <Action title="Set payday" press={() => go("Income", { edit: true })} />
+      )}
+      {f && <Action title="Simulate purchase" press={() => go("Simulation")} />}
       <Link title="Payday forecast" press={() => go("Forecast")} />
     </Shell>
   );

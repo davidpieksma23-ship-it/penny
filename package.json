@@ -1,6 +1,6 @@
 {
   "name": "paytin",
-  "version": "3.3.21",
+  "version": "3.3.22",
   "private": true,
   "main": "expo/AppEntry.js",
   "scripts": {

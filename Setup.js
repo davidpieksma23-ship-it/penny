@@ -729,12 +729,7 @@ export function Plan() {
           }}
         >
           <Print id="plan" label="Your plan" />
-          <MathRows
-            f={preview}
-            money={money}
-            pending={(p.pendingMinor || 0) / 100}
-            review
-          />
+          <MathRows f={preview} money={money} />
         </View>
       </Shell>
     );

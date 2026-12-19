@@ -1,3 +1,4 @@
+import { short } from "./data";
 import { artScale } from "./typeScale";
 import React from "react";
 import {
@@ -243,52 +244,115 @@ export function Pad({ value, set, blue = false }) {
     </View>
   );
 }
-export function Summary({ f, money, pending = 0, review = false }) {
-  const { db } = useApp();
-  const amount = money(Math.abs(f.free));
-  const guide = money(f.perDay) + " a day · " + f.count + " days left";
+export function Summary({ f, money }) {
+  const [details, expand] = React.useState(false);
+  const days = f.count === 1 ? "1 day" : f.count + " days";
+  const shortfall = f.free < 0;
   return (
     <>
       <View
         style={{
-          padding: review ? 16 : 0,
-          backgroundColor: review ? colors[0] : undefined,
-          borderRadius: 16,
+          backgroundColor: shortfall ? "#ffd4e1" : "#ffeba1",
+          padding: 16,
+          borderRadius: 20,
+          gap: 6,
         }}
       >
-        {review && (
-          <T b size={21}>
-            Safe to spend
-          </T>
-        )}
-        <Figure>
-          {f.free < 0 ? "−" : ""}
-          {amount}
-        </Figure>
-        {review && <T b>{guide}</T>}
+        <T b size={18}>
+          {shortfall ? "Short by" : "Left to spend before payday"}
+        </T>
+        <Figure size={38}>{money(Math.abs(f.free))}</Figure>
+        <T>
+          {days} including today · Payday {short(f.next.day)}
+        </T>
       </View>
+      <T b size={21}>
+        How it adds up
+      </T>
       {[
-        [db.accounts?.length === 1 ? db.accounts[0] : "Balance", f.balances],
-        ["Bills", -f.due - pending],
-        ["Savings", -f.protected + pending],
-      ].map(([t, v], i) => (
+        ["Spendable accounts", f.balances],
+        ["Unpaid bills before payday", f.due],
+        ["Protected savings", f.savings],
+        ["Pending payments", f.pending],
+        ["Safety buffer", f.buffer],
+      ].map(([label, value], i) => (
         <View
-          key={i}
-          style={[s.split, { borderBottomWidth: 1, paddingVertical: 10 }]}
+          key={label}
+          style={[
+            s.split,
+            {
+              flexWrap: "wrap",
+              borderBottomWidth: 1,
+              borderColor: "#dfd7ce",
+              paddingVertical: 6,
+            },
+          ]}
         >
-          <T b size={19}>
-            {review && !i ? "Balance" : t}
-          </T>
-          <T b size={20}>
-            {money(v)}
+          <T style={{ flexGrow: 1, flexBasis: 140 }}>{label}</T>
+          <T b>
+            {i > 0 && value > 0 ? "− " : ""}
+            {money(value)}
           </T>
         </View>
       ))}
-      {!review && (
-        <T b size={20}>
-          {guide}
-        </T>
+      {!!f.bills.length && (
+        <>
+          <Btn
+            label={details ? "Hide bills" : "See included bills"}
+            onPress={() => expand(!details)}
+            expanded={details}
+          >
+            <T
+              b
+              style={{ paddingVertical: 8, textDecorationLine: "underline" }}
+            >
+              {details
+                ? "Hide bills"
+                : "See included bills (" + f.bills.length + ")"}
+            </T>
+          </Btn>
+          {details &&
+            f.bills.map((b) => (
+              <View key={b.id + b.date} style={s.split}>
+                <T style={s.fill}>
+                  {b.name} · {short(b.date)}
+                </T>
+                <T b>{money(b.price)}</T>
+              </View>
+            ))}
+        </>
       )}
+      <View
+        style={{
+          backgroundColor: "#ccecff",
+          borderRadius: 18,
+          padding: 15,
+          gap: 6,
+        }}
+      >
+        <T b size={20}>
+          Daily guide
+        </T>
+        <T b size={18}>
+          {shortfall
+            ? money(0) + " a day"
+            : money(f.free) +
+              " ÷ " +
+              days +
+              " = " +
+              money(f.perDay, true) +
+              " a day"}
+        </T>
+        <T>
+          {shortfall
+            ? "Your balance won’t cover everything set aside. Check your bills and reserves before spending."
+            : "This spreads what’s left across the days before payday, rounded down to the nearest cent."}
+        </T>
+      </View>
+      <T size={15}>
+        Only accounts marked for spending count. Future pay is excluded. Clear
+        pending payments once they appear in your balance.
+      </T>
     </>
   );
 }

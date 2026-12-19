@@ -49,9 +49,9 @@ const faqs = [
   ],
   [
     "Why is my safe-to-spend amount lower than my balance?",
-    "Penny reserves money for bills and protected savings. Check the due dates, income and limits in your budget.",
-    "View budget",
-    "Budget",
+    "Start with spendable accounts. Subtract unpaid bills due before payday, protected savings, pending payments and your safety buffer. Divide what’s left by the days before payday, including today.",
+    "See the breakdown",
+    "Safe",
   ],
   [
     "Why didn’t Penny detect a payment?",

@@ -229,3 +229,37 @@ test("wrapped separates refunds, transfers, income and deposits", () => {
   assert.equal(parseEntry("Spent 25 on lunch").name, "lunch");
   assert.equal(parseEntry("spent 0 on tea"), null);
 });
+
+test("safe-to-spend breakdown reconciles individual deductions and excludes nonspendable accounts", () => {
+  const db = {
+    ...example(),
+    rows: [],
+    bills: [],
+    frequency: "Monthly",
+    payday: 23,
+    wallets: [
+      { name: "Cash", opening: 3663200, spendable: true },
+      { name: "Savings", opening: 90000, spendable: false },
+    ],
+    protectedMinor: 100,
+    pendingMinor: 1000000,
+    bufferMinor: 100000,
+  };
+  const f = forecast(db, today);
+  assert.deepEqual(
+    [
+      f.balances,
+      f.due,
+      f.savings,
+      f.pending,
+      f.buffer,
+      f.free,
+      f.count,
+      f.perDay,
+    ],
+    [36632, 0, 1, 10000, 1000, 25631, 10, 2563.1],
+  );
+  const low = forecast({ ...db, pendingMinor: 4000000 }, today);
+  assert.ok(low.free < 0);
+  assert.equal(low.perDay, 0);
+});

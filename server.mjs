@@ -127,10 +127,10 @@ export function pennyServer(file, origin, send, coach, clerk, speak = elevenVoic
       res.setHeader("access-control-allow-methods", "GET, POST");
     }
     if (req.method === "OPTIONS") return reply(200, {});
-    if (req.method === "GET" && req.url === "/health") {
+    if (req.method === "GET" && req.url.split("?")[0] === "/health") {
       try {
         await db.check();
-        res.setHeader("X-Penny-Version", "3.3.12");
+        res.setHeader("X-Penny-Version", "3.3.23");
         return reply(200, { ok: true, chatImages:!!images, guidance:!!coach, primaryProvider:coach?.primaryProvider, textModel:coach?.textModel, vision:!!(images && coach?.visionModel) });
       } catch {
         return fail(503, "Database unavailable or schema missing.");
@@ -475,10 +475,12 @@ export function pennyServer(file, origin, send, coach, clerk, speak = elevenVoic
           if (!timingSafeEqual(user.verifier, key))
             return fail(403, "Incorrect password.");
         }
-        if(images)await images.remove(hash(session.subject||session.email));
-        if(process.env.IMAGEKIT_PRIVATE_KEY)
-          await removePortrait(process.env.IMAGEKIT_PRIVATE_KEY,hash(session.subject||session.email));
-        if(session.clerk) await clerk.remove(session.subject);
+        const removeExternal = async () => {
+          if(images)await images.remove(hash(session.subject||session.email));
+          if(process.env.IMAGEKIT_PRIVATE_KEY)
+            await removePortrait(process.env.IMAGEKIT_PRIVATE_KEY,hash(session.subject||session.email));
+          if(session.clerk) await clerk.remove(session.subject);
+        };
         await db.batch([
           ...["members", "shared", "homes"].map((table) => [
             "DELETE FROM " + table + " WHERE owner=?",
@@ -494,7 +496,7 @@ export function pennyServer(file, origin, send, coach, clerk, speak = elevenVoic
             "DELETE FROM " + table + " WHERE email=?",
             session.email,
           ]),
-        ]);
+        ], removeExternal);
         replyCaches.delete(hash(session.email));
         return reply(200, {});
       }
@@ -800,6 +802,8 @@ if (
           mode === "register" ? "Verify Penny email" : "Reset Penny password",
         text: "Your Penny code is " + code + ". It expires in ten minutes.",
       }));
+  if (process.env.RENDER && process.env.DATABASE_URL)
+    console.log("Penny database: " + (new URL(process.env.DATABASE_URL).hostname.endsWith(".neon.tech") ? "Neon PostgreSQL" : "PostgreSQL"));
   const coach = createCoach(process.env);
   pennyServer(
     process.env.DATABASE_URL || process.env.PENNY_DB || "penny.sqlite",

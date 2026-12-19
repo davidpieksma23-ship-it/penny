@@ -63,7 +63,7 @@ export function thresholds(L, percentage) {
     .filter((x) => x.spent > 0 && x.ratio * 100 >= percentage);
 }
 export function challengeStatus(db, today) {
-  const c = db.challenge;
+  const c = typeof db.challenge === "string" ? null : db.challenge;
   if (!c) return null;
   const end = later(c.start, 6);
   const inRange = (d) => d >= c.start && d <= end && d <= today;

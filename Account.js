@@ -290,6 +290,8 @@ export function Auth() {
       if (!active) return;
       const config = await get("sync");
       if (!active) return;
+      if (account.clerk) await session.save(JSON.stringify(account));
+      if (!active) return;
       if (copy && !copy.local) await replaceBudget(copy.budget);
       if (!copy && !own) await replaceBudget(null);
       if (

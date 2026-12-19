@@ -222,8 +222,9 @@ function BudgetApp() {
   }, [ready, reviewRequested, locked, user, demo]);
   const syncStatus = useSync(
     user,
-    !inAuth && !demo && !locked && !modal && !undo && !error,
+    !inAuth && !demo && !locked && !modal && !error,
     async (value) => {
+      deleted(null);
       setUser(value);
       await persist("budget", encode(value));
     },

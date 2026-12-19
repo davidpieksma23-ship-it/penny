@@ -85,7 +85,7 @@ export function isBudget(db) {
     (!db.rollFrom || (month(db.rollFrom) && db.rollFrom >= "2000-01")) &&
     (!db.reflections ||
       list(db.reflections, (r) => r && date(r.date) && text(r.note))) &&
-    (!db.challenge ||
+    (!db.challenge || text(db.challenge) ||
       (["save", "check"].includes(db.challenge.type) &&
         date(db.challenge.start) &&
         amount(db.challenge.target) &&
@@ -229,7 +229,7 @@ async function readyForDeletion(base) {
     const timer = setTimeout(() => controller.abort(), 30000);
     try {
       const response = await fetch(url, {
-        redirect: "error", signal: controller.signal, cache: "no-store",
+        redirect: "error", signal: controller.signal,
       });
       if (response.ok && (await response.json()).ok === true) return;
     } catch {
@@ -242,6 +242,16 @@ async function readyForDeletion(base) {
 }
 
 export async function request(base, action, body, token) {
+  // A cold server can miss the first read. Never replay a write.
+  try {
+    return await requestOnce(base, action, body, token);
+  } catch (e) {
+    if (action !== "budget" || body || (e.status && ![502,503,504].includes(e.status))) throw e;
+    return requestOnce(base, action, body, token);
+  }
+}
+
+async function requestOnce(base, action, body, token) {
   if (action === "delete") await readyForDeletion(base);
   if (token?.startsWith("clerk:")) {
     if (
@@ -257,7 +267,7 @@ export async function request(base, action, body, token) {
   const controller = new AbortController();
   const timer = setTimeout(
     () => controller.abort(),
-    action === "delete" ? 90000 : action === "guidance" ? 40000 : 15000,
+    action === "delete" ? 90000 : action === "budget" ? 45000 : action === "guidance" ? 40000 : 15000,
   );
   try {
     const res = await fetch(url, {
@@ -277,7 +287,7 @@ export async function request(base, action, body, token) {
       throw error;
     }
     if (!res.ok) {
-      const e = Error(result.error || "Server request failed.");
+      const e = Error(result?.error || "Server request failed.");
       e.status = res.status;
       throw e;
     }

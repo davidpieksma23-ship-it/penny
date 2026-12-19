@@ -38,6 +38,9 @@ test("real account sessions isolate budgets, prevent stale writes and revoke on 
   t.after(() => server.close());
   const api = (...args) =>
     request("http://127.0.0.1:" + server.address().port, ...args);
+  const health = await fetch("http://127.0.0.1:" + server.address().port + "/health?_=1797700000000");
+  assert.equal(health.status, 200);
+  assert.equal(health.headers.get("cache-control"), "no-store");
   const a = { email: "a@example.com", password: "test phrase 123" };
   const register = async (user) => {
     await api("register", user);
@@ -159,7 +162,7 @@ test("sync refuses ambiguous replacement after offline edits", () => {
 });
 
 test("Clerk sessions isolate budgets and never claim an existing email", async (t) => {
-  let removed, code;
+  let removed, code, unavailable = true;
   const identities = {
     "test.one.jwt": {
       id: "issuer|one",
@@ -183,6 +186,7 @@ test("Clerk sessions isolate budgets and never claim an existing email", async (
       return identities[token];
     },
     remove(id) {
+      if (unavailable) throw Error("Unavailable");
       removed = id;
     },
   });
@@ -205,7 +209,14 @@ test("Clerk sessions isolate budgets and never claim an existing email", async (
   await assert.rejects(api("forgot", { email: "one@example.com" }), {
     status: 403,
   });
-  await api("budget", {budget:example(),revision:0}, "test.two.jwt");
+  const snapshot = {...example(),challenge:"Save more"};
+  await api("budget", {budget:snapshot,revision:0}, "test.two.jwt");
+  identities["test.fresh.jwt"] = identities["test.two.jwt"];
+  const restore = async () => (await api("budget",null,"test.fresh.jwt")).budget;
+  assert.deepEqual(await restore(),JSON.parse(JSON.stringify(snapshot)));
+  await assert.rejects(api("delete", {confirm:true}, "test.two.jwt"));
+  assert.deepEqual(await restore(),JSON.parse(JSON.stringify(snapshot)));
+  unavailable = false;
   await assert.rejects(api("delete", {}, "test.two.jwt"), { status: 400 });
   await api("delete", { confirm: true }, "test.two.jwt");
   assert.equal(removed, "two");
@@ -315,4 +326,15 @@ test("deletion retries only readiness checks and reports uncertain outcomes", as
   assert.equal(posts,1);
   await assert.rejects(remove(), /Unexpected response/);
   assert.equal(posts,2);
+});
+
+test("cold starts retry budget reads but never replay writes", async (t) => {
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async () =>
+    ++calls === 2 ? Response.json({ revision: 0, budget: null }) : new Response("", {status:503}),
+  );
+  const api = body => request("https://example.org", "budget", body, "synthetic");
+  assert.equal((await api()).revision, 0);
+  await assert.rejects(api({revision:0, budget:example()}), {status:503});
+  assert.equal(calls,3);
 });

@@ -54,6 +54,11 @@ export async function syncOnce(a, user, apply, current) {
     if (saved.revision !== remote.revision + 1)
       throw Error("Backup not confirmed");
   }
+  if (way === "upload" && !remote.budget && (await current())) {
+    const confirmed = checkedCopy(await api());
+    if (!confirmed.budget || (await digest(confirmed.budget)) !== localHash)
+      throw Error("Initial backup not confirmed");
+  }
   if (way === "download") await apply(remote.budget);
   // If a newer edit arrived during upload, retain the revision we just saved
   // as its baseline. Never resurrect a signed-out or disabled session.
@@ -70,10 +75,15 @@ export async function syncOnce(a, user, apply, current) {
   return "Backed up to Penny Cloud";
 }
 export function useSync(user, active, apply) {
-  const [status, report] = useState("");
+  const [result, setResult] = useState(null);
   const busy = useRef(false);
   useEffect(() => {
-    if (!active || !user) return;
+    if (!user) {
+      setResult(null);
+      return;
+    }
+    if (!active) return;
+    const report = (status) => setResult({ user, status });
     let cancelled = false,
       timer;
     async function run() {
@@ -87,7 +97,12 @@ export function useSync(user, active, apply) {
       try {
         const raw = await session.get(),
           a = JSON.parse(raw);
-        if (!a?.token || !a.base) return;
+        if (cancelled) return;
+        if (!a?.token || !a.base) {
+          const linked = await get("sync");
+          if (!cancelled) report(linked ? "Sign in again to back up." : "");
+          return;
+        }
         const status = await syncOnce(
           a,
           user,
@@ -101,13 +116,15 @@ export function useSync(user, active, apply) {
           report(
             e.status === 401
               ? "Sign in again to back up."
-              : "Saved on this device. Cloud backup will retry.",
+              : [400, 413].includes(e.status)
+                ? "Backup rejected. Keep this copy and check Account & sync."
+                : "Saved on this device. Cloud backup will retry.",
           );
       } finally {
         busy.current = false;
       }
     }
-    timer = setTimeout(run, 700);
+    run();
     const poll = setInterval(run, 30000);
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "active") run();
@@ -119,5 +136,9 @@ export function useSync(user, active, apply) {
       sub.remove();
     };
   }, [active, user]);
-  return status;
+  return result?.user === user
+    ? result.status
+    : result?.status
+      ? "Checking cloud backup…"
+      : "";
 }

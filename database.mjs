@@ -73,7 +73,9 @@ export function database(file) {
       get: (sql, ...args) => db.prepare(sql).get(...args),
       all: (sql, ...args) => db.prepare(sql).all(...args),
       run: (sql, ...args) => db.prepare(sql).run(...args),
-      batch(queries) {
+      async batch(queries, beforeCommit) {
+        // Never yield during a transaction on the shared SQLite connection.
+        if (beforeCommit) await beforeCommit();
         db.exec("BEGIN");
         try {
           for (const [sql, ...args] of queries) db.prepare(sql).run(...args);
@@ -107,12 +109,14 @@ export function database(file) {
     run: async (sql, ...args) => ({
       changes: (await query(sql, args)).rowCount,
     }),
-    async batch(queries) {
+    async batch(queries, beforeCommit) {
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
         for (const [sql, ...args] of queries)
           await client.query(postgresQuery(sql), args);
+        // A rejected identity deletion must leave the account recoverable.
+        if (beforeCommit) await beforeCommit();
         await client.query("COMMIT");
       } catch (e) {
         await client.query("ROLLBACK");

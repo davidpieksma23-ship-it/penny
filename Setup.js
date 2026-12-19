@@ -645,7 +645,7 @@ export function Plan() {
           "personality",
           "focus",
           "country",
-          "challenge",
+
           "source",
           "secondDay",
           "anchor",
@@ -653,6 +653,7 @@ export function Plan() {
           .filter((k) => p[k] !== undefined)
           .map((k) => [k, p[k]]),
       ),
+      ...(p.challenge ? { priorityNote: p.challenge } : {}),
       ...(p.primary
         ? {
             confirmed: true,

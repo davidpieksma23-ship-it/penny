@@ -55,7 +55,18 @@ function Home() {
     [],
   );
   const scroll = React.useRef();
-  const { db, today, month, now, go, money, tour, finishTour } = useApp(),
+  const {
+      db,
+      today,
+      month,
+      now,
+      go,
+      money,
+      tour,
+      finishTour,
+      syncStatus,
+      demo,
+    } = useApp(),
     f = forecast(db, today);
   function open(route) {
     month(now);
@@ -126,6 +137,7 @@ function Home() {
           >
             <Pace />
           </View>
+          {!demo && !!syncStatus && <T size={14}>{syncStatus}</T>}
           <H size={21}>Quick actions</H>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
             {homeActions.map(([key, title, route], i) => {

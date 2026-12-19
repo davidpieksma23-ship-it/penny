@@ -1,3 +1,4 @@
+import { Penny } from "./Penny";
 import { DeleteAccount } from "./DeleteAccount";
 import { reminders } from "./reminder";
 import {
@@ -24,7 +25,7 @@ import { white } from "./ui";
 import { encode } from "./wallet";
 import { enableSync, digest, belongsToAccount, syncOnce } from "./sync";
 import React, { useState, useEffect } from "react";
-import { View, Modal, Platform } from "react-native";
+import { ActivityIndicator, View, Modal, Platform } from "react-native";
 import {
   Cloud,
   HardDrive,
@@ -279,8 +280,7 @@ export function Auth() {
           own || !key
             ? encode(user)
             : { budget: encode(user), saved: Date.now() };
-        if (target === "beforeRestore")
-          await put("beforeRestoreOwner", null);
+        if (target === "beforeRestore") await put("beforeRestoreOwner", null);
         await put(target, previous);
         if (JSON.stringify(await get(target)) !== JSON.stringify(previous))
           throw Error("Device backup failed");
@@ -497,7 +497,10 @@ export function Auth() {
         }
         if (action === "delete") {
           await deletePennyAccount(account, {
-            get, put, api, password,
+            get,
+            put,
+            api,
+            password,
             clearSession: async () => {
               await clear();
               if (clerk) await clerk.logout().catch(() => {});
@@ -655,7 +658,7 @@ export function Auth() {
     );
   if (account && !checkingSaved && (!user || completed)) {
     return (
-      <Shell setup title="Signing in">
+      <Shell setup title={found?.failed ? "Signing in" : ""}>
         {found?.failed ? (
           <>
             <T>
@@ -670,7 +673,37 @@ export function Auth() {
             <Notice text={error} />
           </>
         ) : (
-          <T>Opening your budget…</T>
+          <View
+            accessibilityLiveRegion="polite"
+            style={{
+              flexGrow: 1,
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 20,
+              paddingBottom: 50,
+            }}
+          >
+            <H size={36}>PENNY</H>
+            <View
+              style={{
+                width: 174,
+                height: 174,
+                borderRadius: 87,
+                overflow: "hidden",
+                backgroundColor: "#ffeba1",
+                justifyContent: "center",
+              }}
+            >
+              <Penny size={156} mood="happy" still />
+            </View>
+            <H>Signing in</H>
+            <T>Opening your budget…</T>
+            <ActivityIndicator
+              accessibilityLabel="Loading budget"
+              size="large"
+              color="#ff711f"
+            />
+          </View>
         )}
       </Shell>
     );
@@ -1085,7 +1118,9 @@ export function Auth() {
               <MainButton
                 light
                 title="Continue as guest"
-                press={() => nav.replace(draft?.step || "Personal", draft?.params)}
+                press={() =>
+                  nav.replace(draft?.step || "Personal", draft?.params)
+                }
                 disabled={busy}
               />
             )}

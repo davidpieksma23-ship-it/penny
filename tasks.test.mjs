@@ -75,3 +75,32 @@ test("task shortcuts retain their intended screen state", () => {
   ])
     assert.deepEqual(choices.find(([title]) => title === name)?.[3], params);
 });
+
+import { homeActions } from "./tasks.js";
+test("home shortcuts are unique and avoid bottom navigation destinations", () => {
+  const destinations = homeActions.map(([, , route]) => route);
+  assert.equal(new Set(destinations).size, destinations.length);
+  assert.ok(destinations.includes("Directory"));
+  for (const route of [
+    "Home",
+    "Budget",
+    "Entry",
+    "Goals",
+    "Settings",
+    "Rollover",
+  ])
+    assert.ok(!destinations.includes(route));
+  assert.deepEqual(
+    new Set(tourSteps.map(([id]) => id)),
+    new Set(["safe", "budget", "add", ...homeActions.map(([id]) => id)]),
+  );
+});
+test("directory keeps each action once and removes the duplicate dashboard", () => {
+  const routes = results("").map(([, route, , params]) =>
+    JSON.stringify([route, params]),
+  );
+  assert.equal(new Set(routes).size, routes.length);
+  assert.ok(
+    !results("").some(([, route]) => route === "Home" || route === "Directory"),
+  );
+});

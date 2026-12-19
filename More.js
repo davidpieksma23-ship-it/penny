@@ -868,7 +868,7 @@ export function Settings() {
         ["Exchange rates", Coins, () => go("Region")],
         ["Categories", Folder, () => edit("Categories")],
         ["Accounts", Wallet, () => go("Wallets")],
-        ["Budget check-in", Target, () => go("Advisor")],
+
         ["Smart rules", SlidersHorizontal, () => go("Rules")],
         ["Reminders", Bell, () => open("Reminders")],
       ],

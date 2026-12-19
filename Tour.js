@@ -23,6 +23,7 @@ export function Tour({ targets, scroll, finish }) {
     focused = useIsFocused(),
     safe = useSafeAreaInsets();
   const [name, title, body] = tourSteps[index];
+  const fixed = name === "add" || name === "budget";
   const { width: w, height: h } = size;
   useEffect(() => {
     if (!focused) return;
@@ -38,7 +39,7 @@ export function Tour({ targets, scroll, finish }) {
     let live = true,
       timer;
     mark(null);
-    if (name !== "add") scroll.current?.scrollTo({ y: 0, animated: false });
+    if (!fixed) scroll.current?.scrollTo({ y: 0, animated: false });
     function measure(attempt) {
       if (!live) return;
       const retry = () => {
@@ -54,7 +55,7 @@ export function Tour({ targets, scroll, finish }) {
           if (!width || !height) return retry();
           const local = y - top;
           if (
-            name !== "add" &&
+            !fixed &&
             attempt === 0 &&
             local + height > h - safe.bottom - 75
           ) {
@@ -79,7 +80,7 @@ export function Tour({ targets, scroll, finish }) {
       live = false;
       clearTimeout(timer);
     };
-  }, [name, w, h, focused, scroll, targets, safe.top, safe.bottom]);
+  }, [name, fixed, w, h, focused, scroll, targets, safe.top, safe.bottom]);
   const above = hole?.above;
   const anchor = hole && (hole.x + hole.right) / 2;
   const last = index === tourSteps.length - 1;

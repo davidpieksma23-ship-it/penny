@@ -1,3 +1,9 @@
+export const homeActions = [
+  ["accounts", "Accounts", "Wallets"],
+  ["spending", "Spending", "Activity"],
+  ["Bills", "Bills", "Bills"],
+  ["tools", "All tools", "Directory"],
+];
 // Titles double as searchable instructions. Optional keywords cover everyday terms.
 export const groups = [
   [
@@ -11,12 +17,7 @@ export const groups = [
         "salary edit categories",
         { edit: true },
       ],
-      [
-        "Manage categories and limits",
-        "Budget",
-        "budget plan",
-        { detail: true },
-      ],
+      ["Manage categories and limits", "Budget", "budget plan"],
       ["Move a category limit", "Move", "move money reallocate rebalance"],
       [
         "Set up rollover",
@@ -95,7 +96,8 @@ export const groups = [
       ["Budget check-in", "Advisor", "review"],
       ["Plan changes", "Advisor", "edit income", { tab: "plan" }],
       ["Weekly reflection", "Reflection", "challenge"],
-      ["Explore dashboard", "Home", "more tools", { detail: true }],
+      ["Daily briefing", "Briefing", "dashboard"],
+      ["Forecast and simulations", "Projection", "daily cash flow"],
     ],
   ],
   [

@@ -1,13 +1,6 @@
 import React, { useState } from "react";
 import { View } from "react-native";
-import {
-  Plus,
-  Minus,
-  Cloud,
-  ShieldCheck,
-  Bell,
-  BookOpen,
-} from "lucide-react-native";
+import { Plus, Minus, Cloud, ShieldCheck, Bell } from "lucide-react-native";
 import {
   Shell,
   Btn,
@@ -32,7 +25,7 @@ const faqs = [
   ],
   [
     "How do I roll over unused money?",
-    "Open Rollover from Home or Budget. Review next month’s category limits and select Enable automatic rollover. This changes your plan without transferring money between accounts.",
+    "Open Budget, then Rollover. Review next month’s category limits and select Enable rollover. This changes your plan without transferring money between accounts.",
     "Review rollover",
     "Rollover",
   ],
@@ -239,11 +232,6 @@ export function Help() {
             title="Bill reminders"
             icon={Bell}
             press={() => go("Bills", { alerts: true })}
-          />
-          <Row
-            title="All budget tools"
-            icon={BookOpen}
-            press={() => go("Directory")}
           />
         </>
       )}

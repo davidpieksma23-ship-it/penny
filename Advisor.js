@@ -37,20 +37,14 @@ function useInbox(opened) {
   return state;
 }
 export function ReviewLink() {
-  const { db, today, go } = useApp(),
+  const { db, go } = useApp(),
     queue = pendingReceipts(useInbox().queue, db.rows);
+  if (!queue.length) return null;
   return (
     <Row
       small
-      title={
-        queue.length
-          ? "Review transactions (" + queue.length + ")"
-          : "Budget check-in"
-      }
-      sub={review(db, today).title}
-      press={() =>
-        go("Advisor", queue.length ? { opened: Date.now() } : undefined)
-      }
+      title={"Review transactions (" + queue.length + ")"}
+      press={() => go("Advisor", { opened: Date.now() })}
     />
   );
 }

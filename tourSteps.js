@@ -12,7 +12,7 @@ export const tourSteps = [
   [
     "budget",
     "Plan the month",
-    "Open Budget, then Edit monthly plan to set your income and divide it into spending limits.",
+    "Use Budget below to edit your monthly plan. Open Rollover there to carry unused limits into next month.",
   ],
   [
     "Bills",
@@ -20,9 +20,9 @@ export const tourSteps = [
     "Choose Bills, then Add bill. Set the amount and due date. Review, save and turn on reminders.",
   ],
   [
-    "Rollover",
-    "Keep unused limits",
-    "Preview next month’s limits in Rollover. Turn it on to carry unused limits forward.",
+    "spending",
+    "Review your spending",
+    "Open Spending to search transactions and review expenses by week.",
   ],
   [
     "add",

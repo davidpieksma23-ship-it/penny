@@ -1,7 +1,7 @@
 import { Banner, Tiles } from "./Panels";
 import { Tour } from "./Tour";
 import { tourSteps } from "./tourSteps";
-import { findTasks, groups } from "./tasks";
+import { findTasks, groups, homeActions } from "./tasks";
 import { ReviewLink } from "./Advisor";
 import { Pace, Alerts, Reminders, CategoryView } from "./Depth";
 import React, { useState } from "react";
@@ -69,7 +69,12 @@ function Home() {
         accessibilityElementsHidden={tour}
         pointerEvents={tour ? "none" : "auto"}
       >
-        <Shell top tourScroll={scroll} addRef={targets.add}>
+        <Shell
+          top
+          budgetRef={targets.budget}
+          tourScroll={scroll}
+          addRef={targets.add}
+        >
           <Btn label="Ask Penny" onPress={() => open("Companion")}>
             <View style={s.split}>
               <View style={s.fill}>
@@ -114,48 +119,44 @@ function Home() {
           >
             <Pace />
           </View>
-          <TaskShortcuts home targets={targets} />
-          <View style={s.split}>
-            {[I.Wallet, I.Landmark, I.ChartNoAxesColumn].map((Icon, i) => (
-              <Btn
-                key={i}
-                targetRef={[targets.budget, targets.accounts][i]}
-                outer={s.fill}
-                onPress={() => open(["Budget", "Wallets", "Activity"][i])}
-                label={["Budget", "Accounts", "Spending"][i]}
-              >
-                <View
-                  style={[
-                    s.center,
-                    {
-                      backgroundColor: c[[1, 4, 2][i]],
-                      borderRadius: 13,
-                      height: compact ? 44 : 54,
-                    },
-                  ]}
+          <H size={21}>Quick actions</H>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+            {homeActions.map(([key, title, route], i) => {
+              const Icon = [
+                I.Landmark,
+                I.ChartNoAxesColumn,
+                I.ReceiptText,
+                I.LayoutGrid,
+              ][i];
+              return (
+                <Btn
+                  key={key}
+                  targetRef={targets[key]}
+                  label={title}
+                  outer={{ flexBasis: "46%", flexGrow: 1 }}
+                  onPress={() => open(route)}
+                  style={{
+                    padding: compact ? 10 : 14,
+                    borderRadius: 18,
+                    gap: 5,
+                    backgroundColor: [
+                      "#ffeba1",
+                      "#ccecff",
+                      "#ffd4e1",
+                      "#e9d8ff",
+                    ][i],
+                  }}
                 >
-                  <Icon size={compact ? 25 : 29} />
-                </View>
-                <T b style={{ textAlign: "center" }}>
-                  {["Budget", "Accounts", "Spending"][i]}
-                </T>
-              </Btn>
-            ))}
+                  <Icon size={24} />
+                  <T b size={17}>
+                    {title}
+                  </T>
+                </Btn>
+              );
+            })}
           </View>
-
-          <Row
-            title="Payday forecast"
-            icon={I.CalendarDays}
-            press={() => open("Forecast")}
-          />
           <Alerts />
           <Reminders />
-          <Strip
-            Icon={I.Mic}
-            title="Talk to Penny"
-            on={() => open("Companion")}
-            value=" "
-          />
           <ReviewLink />
         </Shell>
       </View>
@@ -196,11 +197,23 @@ function Budget() {
   return (
     <Shell brand>
       <Banner title="Budget" hint={monthName(m, true)} art="calendarCat" />
-      <TaskShortcuts />
-      <View style={s.wrap}>
-        <Action light title="Envelopes" press={() => go("Envelopes")} />
-        <Link title="Check-in" press={() => go("Advisor")} />
-      </View>
+      <Tiles
+        items={[
+          [
+            "Rollover",
+            db.rollFrom ? "On · View limits" : "Carry unused limits forward",
+            () => go("Rollover"),
+            I.RefreshCw,
+          ],
+          [
+            "Envelopes",
+            "Balances and calendar",
+            () => go("Envelopes"),
+            I.Wallet,
+          ],
+        ]}
+      />
+      <Row title="Budget check-in" press={() => go("Advisor")} />
       <Row
         title="Edit monthly plan"
         sub="Income and category limits"
@@ -298,7 +311,7 @@ function Goals() {
       {g && (
         <>
           <Btn
-            label={g.name}
+            label={"View goal · " + g.name}
             onPress={() => go("CheckIn", { id: g.id })}
             style={{
               marginVertical: compact ? 8 : 16,
@@ -318,9 +331,12 @@ function Goals() {
               <Print id="jar" max={compact ? 64 : 90} />
             </View>
             <Progress ratio={saved(g) / g.target} />
-            <T b>{Math.round((saved(g) * 100) / g.target)}%</T>
+            <View style={s.split}>
+              <T b>{Math.round((saved(g) * 100) / g.target)}%</T>
+              <T b>View goal →</T>
+            </View>
           </Btn>
-          <Action title="View goal" press={() => go("CheckIn", { id: g.id })} />
+
           {db.goals.length > 1 && (
             <View style={s.split}>
               <Link
@@ -333,11 +349,6 @@ function Goals() {
               <Link title="Next" press={() => set((i + 1) % db.goals.length)} />
             </View>
           )}
-          <Action
-            light
-            title="Goal history"
-            press={() => go("Goal", { id: g.id })}
-          />
         </>
       )}
       <Action title="Add a Savings Goal" press={() => go("GoalForm")} />
@@ -458,56 +469,6 @@ function Studio() {
     </Shell>
   );
 }
-function TaskShortcuts({ home = false, targets }) {
-  const { go, month, now, db } = useApp();
-  return (
-    <View style={s.stack}>
-      <View style={s.split}>
-        <H size={21}>{home ? "Quick actions" : "Budget tools"}</H>
-        <Link
-          targetRef={targets?.tools}
-          title="All tools"
-          press={() => go("Directory")}
-        />
-      </View>
-      <View style={s.row}>
-        {[
-          [I.ReceiptText, "Bills", "Bills", c[0]],
-          [I.RefreshCw, "Rollover", "Rollover", c[3]],
-        ].map(([Icon, title, route, bg]) => (
-          <Btn
-            key={route}
-            targetRef={targets?.[route]}
-            outer={s.fill}
-            label={title}
-            onPress={() => {
-              if (home) month(now);
-              go(route);
-            }}
-            style={{
-              backgroundColor: bg,
-              borderRadius: 17,
-              padding: 13,
-              gap: 5,
-            }}
-          >
-            <Icon size={23} />
-            <T b size={18}>
-              {title}
-            </T>
-            <T size={14}>
-              {route === "Bills"
-                ? "Add or track"
-                : db.rollFrom
-                  ? "On · View limits"
-                  : "Carry limits over"}
-            </T>
-          </Btn>
-        ))}
-      </View>
-    </View>
-  );
-}
 function Directory() {
   const { go, demo } = useApp();
   const [query, search] = useState(""),
@@ -525,16 +486,10 @@ function Directory() {
       {!matches.length && (
         <>
           <T>No matching tools. Try a shorter word.</T>
-          <Link title="Show all tools" press={() => search("")} />
         </>
       )}
       {!query.trim() && !expanded ? (
         <>
-          <Banner
-            title="Penny tools"
-            hint="Choose a task or search by name."
-            art="face"
-          />
           <Tiles
             items={groups.map(([name, hint], i) => [
               name,
@@ -550,7 +505,6 @@ function Directory() {
               ][i],
             ])}
           />
-          <Action light title="Ask Penny" press={() => go("Companion")} />
         </>
       ) : (
         <>

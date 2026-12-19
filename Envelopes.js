@@ -1,9 +1,12 @@
+import { View, useWindowDimensions } from "react-native";
+import { Penny } from "./Penny";
 import { Panel, Banner } from "./Panels";
-import { Chips } from "./ui";
+import { Chips, Sheet, Link, s, H, catIcon } from "./ui";
 import React, { useState } from "react";
 import { Shell, Section, Row, Calendar, Action, T, useApp, gray } from "./ui";
 import {
   ledger,
+  sum,
   monthName,
   stamp,
   paychecks,
@@ -91,11 +94,7 @@ export function Envelopes() {
             hint="See what carried forward and what’s left to spend."
             tone={0}
           />
-          <Row
-            title="Rollover"
-            value={db.rollFrom ? "On" : "Off"}
-            press={() => go("Rollover")}
-          />
+          <T b>Rollover · {db.rollFrom ? "On" : "Off"}</T>
           {L.used.map((n, i) => (
             <Row
               key={i}
@@ -148,86 +147,173 @@ export function Envelopes() {
 }
 
 export function Rollover() {
-  const { db, now, today, save, money, go } = useApp();
-  const [confirm, ask] = useState(false);
+  const { db, now, today, money, save } = useApp();
+  const [sheet, show] = useState(null);
   const [notice, say] = useState("");
   const active = !!db.rollFrom;
   const next = shift(now, 1);
   const preview = ledger({ ...db, rollFrom: db.rollFrom || now }, next, today);
+  const carry = preview.carry.slice(0, -1);
+  const display = (v) => (db.hidden ? "••••" : money(v));
+  const { width, fontScale } = useWindowDimensions();
+  const stacked =
+    width < 355 ||
+    fontScale > 1.15 ||
+    carry.some((v, i) => display(preview.limits[i]).length > 12);
+  function update() {
+    save({ rollFrom: active ? null : now });
+    show(null);
+    say(
+      active
+        ? "Rollover is off."
+        : "Rollover is on. Your limits will update next month.",
+    );
+  }
   return (
-    <Shell title="Rollover">
-      <Banner
-        art="savingCat"
-        tone={2}
-        title={
-          active
-            ? "On since " + monthName(db.rollFrom, true)
-            : "Carry unused limits forward"
-        }
-      />
-      <T>
-        At month end, Penny adds each category’s unused limit to the same
-        category next month. Overspending never carries forward.
-      </T>
-      <Panel tone={1}>
-        <T b>Example · Groceries</T>
-        <T>
-          {money(500)} left + {money(3000)} next month = {money(3500)}{" "}
-          available.
-        </T>
-        <T>Your account balance stays the same.</T>
-      </Panel>
-      <Section title={monthName(next, true) + " preview"} />
-      <T>
-        If this month ended today, these amounts would carry over. The reserve
-        is excluded.
-      </T>
-      {preview.carry.slice(0, -1).map((amount, i) => (
-        <Row
-          key={i}
-          title={db.names[i]}
-          value={db.hidden ? "••••" : "+" + money(amount)}
-          sub={
-            db.hidden ? undefined : "Next limit · " + money(preview.limits[i])
-          }
+    <Shell
+      title="Rollover"
+      footer={
+        <Action
+          light={active}
+          title={active ? "Turn off rollover" : "Enable rollover"}
+          press={() => (active ? show("off") : update())}
         />
-      ))}
+      }
+    >
+      <Panel tone={2}>
+        <View style={s.split}>
+          <T b size={19} style={s.fill}>
+            {monthName(next, true)} preview
+          </T>
+          <T
+            b
+            style={{
+              paddingHorizontal: 13,
+              paddingVertical: 4,
+              borderRadius: 20,
+              backgroundColor: active ? "#a3ebbf" : "#eee9e3",
+            }}
+          >
+            {active ? "On" : "Off"}
+          </T>
+        </View>
+        <View style={s.split}>
+          <View style={s.fill}>
+            <H size={30}>{display(sum(carry))}</H>
+            <T size={15}>Available to carry forward</T>
+          </View>
+          {db.showPenny !== false && (
+            <Penny size={80} look={db.look} mood="happy" still />
+          )}
+        </View>
+      </Panel>
       {!!notice && (
         <T accessibilityLiveRegion="polite" b>
           {notice}
         </T>
       )}
-      {confirm && (
-        <T>
-          Turning off rollover removes carried limits. Turning it on later
-          starts fresh in that month. Your transactions stay unchanged.
-        </T>
-      )}
-      <Action
-        title={
-          !active
-            ? "Enable automatic rollover"
-            : confirm
-              ? "Confirm turn off"
-              : "Turn off rollover"
-        }
-        press={() => {
-          if (active && !confirm) {
-            ask(true);
-            say("");
-            return;
-          }
-          save({ rollFrom: active ? null : now });
-          ask(false);
-          say(
-            active
-              ? "Rollover is off."
-              : "Rollover is on. Penny will update limits automatically next month.",
-          );
+      <T>
+        Unused limits stay in the same categories next month. This preview
+        assumes the month ends today.
+      </T>
+      <View
+        style={{
+          borderRadius: 16,
+          overflow: "hidden",
+          backgroundColor: "#fffaf4",
         }}
-      />
-      {confirm && (
-        <Action light title="Keep rollover on" press={() => ask(false)} />
+      >
+        {!stacked && (
+          <View style={[s.row, { backgroundColor: "#ffd4e1", padding: 10 }]}>
+            {["Category", "Carry over", "New limit"].map((label, i) => (
+              <T
+                key={label}
+                size={14}
+                b
+                style={{ flex: i ? 1 : 1.25, textAlign: i ? "right" : "left" }}
+              >
+                {label}
+              </T>
+            ))}
+          </View>
+        )}
+        {carry.map((amount, i) => {
+          const Icon = catIcon(i, db.names.length);
+          const name = db.names[i];
+          return (
+            <View
+              key={i}
+              style={{
+                padding: 10,
+                borderBottomWidth: 1,
+                borderColor: "#eee2d5",
+                flexDirection: stacked ? "column" : "row",
+                alignItems: stacked ? "stretch" : "center",
+                gap: 10,
+              }}
+            >
+              <View style={[s.row, stacked ? {} : { flex: 1.25 }]}>
+                <View
+                  style={{
+                    backgroundColor: [
+                      "#e9d8ff",
+                      "#ffd4e1",
+                      "#ccecff",
+                      "#d6f3df",
+                      "#ffeba1",
+                    ][i % 5],
+                    padding: 4,
+                    borderRadius: 8,
+                  }}
+                >
+                  <Icon size={16} />
+                </View>
+                <T b size={14} style={s.fill}>
+                  {name}
+                </T>
+              </View>
+              {[amount, preview.limits[i]].map((v, k) => (
+                <T
+                  key={k}
+                  size={14}
+                  b={!!k}
+                  style={stacked ? {} : { flex: 1, textAlign: "right" }}
+                >
+                  {stacked ? (k ? "New limit · " : "Carry over · ") : ""}
+                  {display(v)}
+                </T>
+              ))}
+            </View>
+          );
+        })}
+      </View>
+      <Link title="How rollover works" press={() => show("help")} />
+      {sheet === "help" && (
+        <Sheet title="How rollover works" close={() => show(null)}>
+          <Panel tone={1}>
+            <H size={19}>Groceries example</H>
+            <T>
+              {money(500)} unused + {money(3000)} planned = {money(3500)}{" "}
+              available.
+            </T>
+            <T>Your account balances stay the same.</T>
+          </Panel>
+          <T>
+            Overspending and reserves don’t carry over. Turning rollover off
+            removes carried limits.
+          </T>
+          <Action title="Got it" press={() => show(null)} />
+        </Sheet>
+      )}
+      {sheet === "off" && (
+        <Sheet title="Turn off rollover?" close={() => show(null)}>
+          <T>
+            Carried limits will be removed. Turning rollover back on starts
+            fresh in that month. Your transactions stay unchanged.
+          </T>
+          <Action title="Turn off" press={update} />
+          <Action light title="Keep rollover on" press={() => show(null)} />
+        </Sheet>
       )}
     </Shell>
   );

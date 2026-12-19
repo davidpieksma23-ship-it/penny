@@ -773,6 +773,7 @@ export function Shell({
   scrollRef,
   tourScroll,
   addRef,
+  budgetRef,
   flush = false,
   background,
 }) {
@@ -792,12 +793,7 @@ export function Shell({
     };
   });
   const left = top ? (
-    <Btn
-      label="Settings"
-      outer={{ flexShrink: 1 }}
-      onPress={() => go("Settings")}
-      style={s.row}
-    >
+    <View style={[s.row, { flexShrink: 1 }]}>
       {db.photo && !demo ? (
         <Avatar size={36} />
       ) : (
@@ -809,7 +805,7 @@ export function Shell({
       <T b size={28}>
         PENNY
       </T>
-    </Btn>
+    </View>
   ) : noBack ? (
     <View style={{ width: 46 }} />
   ) : (
@@ -925,6 +921,7 @@ export function Shell({
             {!setup && (
               <NavigationBar
                 addRef={addRef}
+                budgetRef={budgetRef}
                 go={go}
                 reset={reset}
                 reduce={reduced}

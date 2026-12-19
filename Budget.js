@@ -259,12 +259,6 @@ export function Home() {
             </Btn>
           ))}
         </View>
-        <Tiles
-          items={[
-            ["All tools", "Search Penny", () => navigate("Directory")],
-            ["Rollover", "Manage limits", () => navigate("Rollover")],
-          ]}
-        />
         <Row title="Payday" icon={Wallet} press={() => navigate("Payday")} />
         <Row
           title="Forecast & simulations"

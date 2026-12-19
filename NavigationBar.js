@@ -7,7 +7,7 @@ import {
   Target,
   UserRound,
 } from "lucide-react-native";
-export function NavigationBar({ go, reset, addRef }) {
+export function NavigationBar({ go, reset, addRef, budgetRef }) {
   return (
     <View
       style={{
@@ -21,7 +21,7 @@ export function NavigationBar({ go, reset, addRef }) {
         const name = ["Home", "Budget", "Entry", "Goals", "Settings"][i];
         return (
           <Pressable
-            ref={i === 2 ? addRef : undefined}
+            ref={i === 2 ? addRef : i === 1 ? budgetRef : undefined}
             accessibilityLabel={i === 2 ? "Add transaction" : name}
             accessibilityRole="button"
             key={name}

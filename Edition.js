@@ -3,7 +3,7 @@ import { Tour } from "./Tour";
 import { tourSteps } from "./tourSteps";
 import { findTasks, groups } from "./tasks";
 import { ReviewLink } from "./Advisor";
-import { Pace, Alerts, Reminders, CategoryView, FloatingPenny } from "./Depth";
+import { Pace, Alerts, Reminders, CategoryView } from "./Depth";
 import React, { useState } from "react";
 import { View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
@@ -71,15 +71,13 @@ function Home() {
       >
         <Shell top tourScroll={scroll} addRef={targets.add}>
           <Btn label="Ask Penny" onPress={() => open("Companion")}>
-            <FloatingPenny paused={tour}>
-              <View style={s.split}>
-                <View style={s.fill}>
-                  <H size={24}>Hi, {db.nickname || db.name || "Friend"}!</H>
-                  <T>Here’s your money at a glance.</T>
-                </View>
-                {db.showPenny !== false && <Print id="peek" max={115} />}
+            <View style={s.split}>
+              <View style={s.fill}>
+                <H size={24}>Hi, {db.nickname || db.name || "Friend"}!</H>
+                <T>Ask Penny →</T>
               </View>
-            </FloatingPenny>
+              {db.showPenny !== false && <Print id="peek" max={115} />}
+            </View>
           </Btn>
           <Btn
             style={{

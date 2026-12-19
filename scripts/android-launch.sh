@@ -116,31 +116,11 @@ adb shell input tap "$x" "$y"
 sleep 3
 echo "Found and tapped Skip tour"
 adb exec-out screencap -p > "$RUNNER_TEMP/home.png"
-# Continuous native movement can prevent UIAutomator from reaching idle.
-# Find the orange printed wordmark and tap the kitten to its right.
-if ! /usr/bin/python3 -c 'import PIL' 2>/dev/null; then
-  sudo apt-get update -qq
-  sudo apt-get install -y --no-install-recommends python3-pil
-fi
-target=$(/usr/bin/python3 - "$RUNNER_TEMP/home.png" <<'PYTHON'
-from PIL import Image
-import sys
-im = Image.open(sys.argv[1]).convert("RGB")
-w,h = im.size
-rows=[]
-for y in range(h//10,h//2):
-    count=0
-    for x in range(w//5,3*w//5,4):
-        r,g,b=im.getpixel((x,y))
-        count+=r>205 and 65<g<175 and b<110
-    if count>w/40:
-        rows.append(y)
-if len(rows)>h//80:
-    print(int(w*.57), rows[len(rows)//2])
-PYTHON
-)
+# The accessible home greeting opens chat. Match its text if the UI is busy.
+target="$(find_control 'Ask Penny')"
 if [[ -z "$target" ]]; then
-  target="$(find_control 'Ask Penny')"
+  target=$(tesseract "$RUNNER_TEMP/home.png" stdout --psm 11 tsv 2>/dev/null |
+    awk 'tolower($12) ~ /^(hi,?|ask)$/ && !found {print int($7+$9/2),int($8+$10/2); found=1}')
 fi
 read -r x y <<< "$target"
 test -n "$x"

@@ -1,6 +1,16 @@
 import React, { useState } from "react";
 import { Shell, Section, Row, Calendar, Action, T, useApp, gray } from "./ui";
-import { stamp, paychecks, short, uid, round, days, shift } from "./data";
+import {
+  ledger,
+  monthName,
+  stamp,
+  paychecks,
+  short,
+  uid,
+  round,
+  days,
+  shift,
+} from "./data";
 import { detect } from "./advice";
 export function Envelopes() {
   const { db, save, L, m, now, today, money, monthPicker, go } = useApp();
@@ -64,13 +74,10 @@ export function Envelopes() {
           />
         ))}
       <Section title="Envelope balances" />
-      <T>
-        Unused category limits carry forward from the month you enable rollover.
-        This changes planning limits only. Turning it off removes carryovers.
-      </T>
-      <Action
-        title={db.rollFrom ? "Disable rollover" : "Enable automatic rollover"}
-        press={() => save({ rollFrom: db.rollFrom ? null : now })}
+      <Row
+        title="Rollover"
+        value={db.rollFrom ? "On" : "Off"}
+        press={() => go("Rollover")}
       />
       {L.used.map((n, i) => (
         <Row
@@ -107,6 +114,86 @@ export function Envelopes() {
           }
         />
       ))}
+    </Shell>
+  );
+}
+
+export function Rollover() {
+  const { db, now, today, save, money, go } = useApp();
+  const [confirm, ask] = useState(false);
+  const [notice, say] = useState("");
+  const active = !!db.rollFrom;
+  const next = shift(now, 1);
+  const preview = ledger({ ...db, rollFrom: db.rollFrom || now }, next, today);
+  return (
+    <Shell title="Rollover">
+      <Section
+        title={
+          active
+            ? "On since " + monthName(db.rollFrom, true)
+            : "Carry unused limits forward"
+        }
+      />
+      <T>
+        At month end, Penny adds each category’s unused limit to the same
+        category next month. Overspending never carries forward.
+      </T>
+      <T c={gray}>
+        For example, spending 80 of a 100 grocery limit adds 20 to next month’s
+        grocery limit. Your account balance stays the same.
+      </T>
+      <Section title={monthName(next, true) + " preview"} />
+      <T>
+        If this month ended today, these amounts would carry over. The reserve
+        is excluded.
+      </T>
+      {preview.carry.slice(0, -1).map((amount, i) => (
+        <Row
+          key={i}
+          title={db.names[i]}
+          value={db.hidden ? "••••" : "+" + money(amount)}
+          sub={
+            db.hidden ? undefined : "Next limit · " + money(preview.limits[i])
+          }
+        />
+      ))}
+      {!!notice && (
+        <T accessibilityLiveRegion="polite" b>
+          {notice}
+        </T>
+      )}
+      {confirm && (
+        <T>
+          Turning off rollover removes carried limits. Turning it on later
+          starts fresh in that month. Your transactions stay unchanged.
+        </T>
+      )}
+      <Action
+        title={
+          !active
+            ? "Enable automatic rollover"
+            : confirm
+              ? "Confirm turn off"
+              : "Turn off rollover"
+        }
+        press={() => {
+          if (active && !confirm) {
+            ask(true);
+            say("");
+            return;
+          }
+          save({ rollFrom: active ? null : now });
+          ask(false);
+          say(
+            active
+              ? "Rollover is off."
+              : "Rollover is on. Penny will update limits automatically next month.",
+          );
+        }}
+      />
+      {confirm && (
+        <Action light title="Keep rollover on" press={() => ask(false)} />
+      )}
     </Shell>
   );
 }

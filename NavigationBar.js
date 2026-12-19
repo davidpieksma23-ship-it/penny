@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Pressable } from "react-native";
+import { View, Pressable, Text } from "react-native";
 import {
   House,
   ChartNoAxesColumn,
@@ -7,7 +7,7 @@ import {
   Target,
   UserRound,
 } from "lucide-react-native";
-export function NavigationBar({ go, reset }) {
+export function NavigationBar({ go, reset, addRef }) {
   return (
     <View
       style={{
@@ -21,13 +21,14 @@ export function NavigationBar({ go, reset }) {
         const name = ["Home", "Budget", "Entry", "Goals", "Settings"][i];
         return (
           <Pressable
+            ref={i === 2 ? addRef : undefined}
             accessibilityLabel={i === 2 ? "Add transaction" : name}
             accessibilityRole="button"
             key={name}
             onPress={() => (i === 2 ? go(name) : reset(name))}
             style={{
               flex: 1,
-              height: 48,
+              minHeight: 60,
               alignItems: "center",
               justifyContent: "center",
             }}
@@ -39,8 +40,18 @@ export function NavigationBar({ go, reset }) {
                 backgroundColor: i === 2 ? "#ff711f" : "transparent",
               }}
             >
-              <Icon size={25} color={i === 2 ? "white" : "black"} />
+              <Icon size={22} color={i === 2 ? "white" : "black"} />
             </View>
+            <Text
+              style={{
+                fontFamily: "Body",
+                fontSize: 12,
+                color: "#211911",
+                textAlign: "center",
+              }}
+            >
+              {["Home", "Budget", "Add", "Goals", "Profile"][i]}
+            </Text>
           </Pressable>
         );
       })}

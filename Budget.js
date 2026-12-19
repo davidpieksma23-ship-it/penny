@@ -397,9 +397,9 @@ export function Budget() {
           );
         })}
         <Action
-          title={db.rollFrom ? "Rollover on" : "Enable rollover"}
+          title={db.rollFrom ? "Rollover settings · On" : "Set up rollover"}
           light
-          press={() => save({ rollFrom: db.rollFrom ? null : now })}
+          press={() => go("Rollover")}
         />
       </View>
       <Panel>
@@ -1089,10 +1089,17 @@ export function Details() {
 }
 export function Bills() {
   const [account, payFrom] = useState(0);
-  const { db, L, m, now, month, monthPicker, money, save, when, go } = useApp(),
-    [draft, set] = useState(null),
+  const { db, L, m, now, month, money, save, go, p } = useApp(),
+    [step, next] = useState(1),
+    [message, report] = useState(""),
+    [alerts, toggleAlerts] = useState(!!p.alerts),
+    [draft, set] = useState(() => (p.create ? newBill(m) : null)),
     [error, warn] = useState("");
+  function newBill(start) {
+    return { name: "", price: "", day: 1, start };
+  }
   const close = () => {
+    next(1);
     set(null);
     warn("");
   };
@@ -1105,6 +1112,8 @@ export function Bills() {
         { ...draft, id: draft.id || uid(), price: +draft.price },
       ],
     });
+    report(draft.name.trim() + " saved. Select the bill to record a payment.");
+    toggleAlerts(true);
     close();
   }
   function paid() {
@@ -1123,14 +1132,32 @@ export function Bills() {
         ...db.rows,
       ],
     });
+    report(draft.name + " marked paid.");
     close();
   }
   return (
-    <Shell brand>
-      <Print id="bills" label="Bills calendar" />
-      <BillAlerts />
+    <Shell title="Bills">
+      <Action
+        title="Add bill"
+        icon={Plus}
+        press={() => {
+          report("");
+          set(newBill(m));
+        }}
+      />
+      {!!message && (
+        <T accessibilityLiveRegion="polite" b>
+          {message}
+        </T>
+      )}
+      <Row
+        title="Bill reminders"
+        sub={db.remind ? "Phone alerts on" : "Phone alerts off"}
+        value={alerts ? "Hide" : "Set up"}
+        press={() => toggleAlerts(!alerts)}
+      />
+      {alerts && <BillAlerts />}
       <Link title="Upcoming bills" press={() => go("Upcoming")} />
-      <T>Upcoming bills in {monthName(m)}</T>
       <View style={s.panel}>
         <View style={s.split}>
           <Circle
@@ -1154,6 +1181,7 @@ export function Bills() {
           marked={L.pending.map((b) => Math.min(days(m), b.day))}
         />
       </View>
+      <T c={gray}>Tap an unpaid bill to edit it or record a payment.</T>
       {m === now &&
         overdue(db, now + "-01").map((b) => (
           <Row
@@ -1190,11 +1218,6 @@ export function Bills() {
           press={() => set({ ...b, price: String(b.price) })}
         />
       ))}
-      <Action
-        title="Add bill"
-        icon={Plus}
-        press={() => set({ name: "", price: "", day: 1, start: m })}
-      />
       {L.rows.some((t) => t.bill) && (
         <Section
           title="Paid this month"
@@ -1206,11 +1229,95 @@ export function Bills() {
         .map((t) => (
           <Transaction key={t.id} t={t} />
         ))}
-      {draft && (
+      {draft && !draft.id && (
         <Sheet
-          title={draft.id ? "Recurring bill" : "Add monthly bill"}
+          key={step}
+          title={"Add monthly bill · " + step + " of 3"}
           close={close}
         >
+          {step === 1 && (
+            <>
+              <H size={21}>What do you pay for?</H>
+              <Chips
+                items={["Bill", "Subscription"]}
+                index={draft.subscription ? 1 : 0}
+                change={(i) => set({ ...draft, subscription: i === 1 })}
+              />
+              <Field
+                label="Bill name"
+                placeholder="For example, rent"
+                icon={ReceiptText}
+                value={draft.name}
+                set={(name) => set({ ...draft, name })}
+              />
+              <Field
+                number
+                label="Monthly amount"
+                icon={Coins}
+                value={draft.price}
+                set={(price) => set({ ...draft, price })}
+              />
+              <Notice text={error} />
+              <Action
+                title="Choose due date"
+                press={() => {
+                  if (!draft.name.trim() || !valid(draft.price))
+                    return warn("Enter a name and an amount above zero.");
+                  warn("");
+                  set({ ...draft, name: draft.name.trim() });
+                  next(2);
+                }}
+              />
+            </>
+          )}
+          {step === 2 && (
+            <>
+              <H size={21}>When is it due?</H>
+              <T>
+                Starts in {monthName(m, true)}. Tap a day to repeat each month.
+              </T>
+              <Calendar
+                m={m}
+                selected={draft.day}
+                choose={(day) => set({ ...draft, day })}
+              />
+              <T b>Due on the {ordinal(draft.day)} of each month</T>
+              <Action title="Review bill" press={() => next(3)} />
+            </>
+          )}
+          {step === 3 && (
+            <>
+              <H size={21}>{draft.name}</H>
+              <Row
+                title={draft.subscription ? "Subscription" : "Bill"}
+                value={money(+draft.price)}
+              />
+              <Row title="Every month on the" value={ordinal(draft.day)} />
+              <Row
+                title="First due date"
+                value={short(stamp(m, draft.day)) + " " + m.slice(0, 4)}
+              />
+              <T>
+                Saving schedules the bill. Record a payment only after you pay
+                it.
+              </T>
+              <T>
+                Phone reminders are {db.remind ? "on" : "off"}. You can change
+                them after saving.
+              </T>
+              <Notice text={error} />
+              <Action title="Save bill" press={commit} />
+            </>
+          )}
+          {step > 1 && <Link title="Back" press={() => next(step - 1)} />}
+        </Sheet>
+      )}
+      {draft?.id && (
+        <Sheet title="Recurring bill" close={close}>
+          <T>
+            To record a payment, choose an account under Pay from below. Save
+            bill updates the schedule only.
+          </T>
           <Chips
             items={["Bill", "Subscription"]}
             index={draft.subscription ? 1 : 0}

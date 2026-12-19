@@ -15,7 +15,7 @@ import { updateWidgets } from "./Widget";
 import { Household } from "./Household";
 import { useSync } from "./sync";
 import { Memories } from "./Memories";
-import { Envelopes } from "./Envelopes";
+import { Envelopes, Rollover } from "./Envelopes";
 import { Coach } from "./Coach";
 import { Briefing, Studio, Closet, Timeline, Wishes, Wrapped } from "./Life";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -94,6 +94,7 @@ const pages = {
   Region,
   Memories,
   Envelopes,
+  Rollover,
   Closet,
   Timeline,
   Wishes,
@@ -166,6 +167,7 @@ function BudgetApp() {
     Title: require("@expo-google-fonts/fredoka/700Bold/Fredoka_700Bold.ttf"),
     Body: Outfit_600SemiBold,
   });
+  const [tour, showTour] = useState(false);
   const [user, setUser] = useState(),
     [sample, setSample] = useState(example),
     [demo, setDemo] = useState(false),
@@ -239,8 +241,9 @@ function BudgetApp() {
   }, [widgetFigures, guard, demo, user, date, home]);
   const system = useColorScheme();
   useEffect(() => {
-    Promise.all([loadBudget(), get("draft"), get("guard")])
-      .then(([value, pending, requireLock]) => {
+    Promise.all([loadBudget(), get("draft"), get("guard"), get("homeTourSeen")])
+      .then(([value, pending, requireLock, seen]) => {
+        showTour(!value && !seen);
         setDraft(pending);
         guarded(!!requireLock);
         lock(!!requireLock);
@@ -404,6 +407,12 @@ function BudgetApp() {
         <StatusBar barStyle={dark ? "light-content" : "dark-content"} />
         <Context.Provider
           value={{
+            tour,
+            replayTour: () => showTour(true),
+            finishTour: () => {
+              showTour(false);
+              persist("homeTourSeen", true);
+            },
             billStatus,
             refreshAlerts,
             widgetFigures,

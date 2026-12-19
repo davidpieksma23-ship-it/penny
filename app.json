@@ -3,7 +3,7 @@
     "name": "Penny",
     "slug": "paytin",
     "scheme": "com.paytin.budget",
-    "version": "3.3.15",
+    "version": "3.3.16",
     "userInterfaceStyle": "light",
     "plugins": [
       "expo-font",
@@ -60,7 +60,7 @@
     },
     "android": {
       "package": "com.paytin.budget",
-      "versionCode": 45,
+      "versionCode": 46,
       "allowBackup": false
     },
     "ios": {

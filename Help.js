@@ -25,6 +25,18 @@ import { Print } from "./Paper";
 import { pennyServer } from "./publicConfig";
 const faqs = [
   [
+    "How do I create and pay a bill?",
+    "Open Bills from Home, then Add bill. Enter the name and monthly amount, choose the due date and review before saving. Once you have paid, tap the bill, choose the account and select Mark paid today. Penny only records payments.",
+    "Open bills",
+    "Bills",
+  ],
+  [
+    "How do I roll over unused money?",
+    "Open Rollover from Home or Budget. Review next month’s category limits and select Enable automatic rollover. This changes your plan without transferring money between accounts.",
+    "Review rollover",
+    "Rollover",
+  ],
+  [
     "How do I move to another phone?",
     "On your old phone open Account & sync and check that Penny Cloud has your latest entries. Then sign in on the new phone using the same sign-in method. Keep the old app until you see the entries on the new phone.",
     "Account & sync",
@@ -57,9 +69,9 @@ const faqs = [
   [
     "Why aren’t bill alerts arriving?",
     "Allow notifications in your phone settings, check the bill date and enable reminders. Paid bills won’t alert again.",
-    "Reminders",
-    "Settings",
-    { section: "Reminders" },
+    "Bill reminders",
+    "Bills",
+    { alerts: true },
   ],
   [
     "How do I keep chat history?",
@@ -79,7 +91,7 @@ const faqs = [
   ],
 ];
 export function Help() {
-  const { go, demo, syncStatus } = useApp();
+  const { go, demo, syncStatus, reset, replayTour } = useApp();
   const [tab, change] = useState("FAQ"),
     [query, type] = useState(""),
     [expanded, expand] = useState(""),
@@ -112,6 +124,14 @@ export function Help() {
   }
   return (
     <Shell setup title="Help">
+      <Action
+        light
+        title="Replay Penny’s guided tour"
+        press={() => {
+          replayTour();
+          reset("Home");
+        }}
+      />
       <View style={s.row}>
         {["FAQ", "Ask Penny", "Tools"].map((name) => (
           <Btn
@@ -218,7 +238,7 @@ export function Help() {
           <Row
             title="Bill reminders"
             icon={Bell}
-            press={() => go("Settings", { section: "Reminders" })}
+            press={() => go("Bills", { alerts: true })}
           />
           <Row
             title="All budget tools"

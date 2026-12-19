@@ -1,4 +1,4 @@
-import {CategoryArt,fallbackIcon} from "./CategoryArt";
+import { CategoryArt, fallbackIcon } from "./CategoryArt";
 import { compactPhone, typeSize } from "./typeScale";
 import { NavigationBar } from "./NavigationBar";
 import { Atmosphere } from "./Penny";
@@ -199,6 +199,8 @@ export function Btn({
   onPress,
   label,
   selected,
+  expanded,
+  targetRef,
   style,
   outer,
   disabled = false,
@@ -207,11 +209,12 @@ export function Btn({
     reduce = useMotionOff();
   return (
     <Pressable
+      ref={targetRef}
       style={outer}
       disabled={disabled || !onPress}
       accessibilityRole={onPress ? "button" : undefined}
       accessibilityLabel={label}
-      accessibilityState={{ selected, disabled }}
+      accessibilityState={{ selected, disabled, expanded }}
       onPress={onPress}
       onPressIn={() => set(true)}
       onPressOut={() => set(false)}
@@ -266,11 +269,12 @@ export function Action({
     </Btn>
   );
 }
-export function Link({ title, press, icon: Icon }) {
+export function Link({ title, press, icon: Icon, targetRef }) {
   return (
     <Btn
       label={title}
       onPress={press}
+      targetRef={targetRef}
       style={[s.row, { minHeight: 44, gap: 5 }]}
     >
       {Icon && <Icon color={ink} size={20} />}
@@ -339,10 +343,16 @@ export function catIcon(i, count) {
   if (count && i === count - 1) return PiggyBank;
   if (!categoryComponents.has(i)) {
     function CategorySymbol(props) {
-      const {db} = useApp();
+      const { db } = useApp();
       const still = useMotionOff();
       const name = db.categoryIcons?.[i] || fallbackIcon(i);
-      return <CategoryArt {...props} name={name} still={still || !db.categoryIcons?.[i]} />;
+      return (
+        <CategoryArt
+          {...props}
+          name={name}
+          still={still || !db.categoryIcons?.[i]}
+        />
+      );
     }
     categoryComponents.set(i, CategorySymbol);
   }
@@ -761,6 +771,8 @@ export function Shell({
   right,
   noBack = false,
   scrollRef,
+  tourScroll,
+  addRef,
   flush = false,
   background,
 }) {
@@ -860,7 +872,7 @@ export function Shell({
             </Animated.View>
           )}
           <Animated.ScrollView
-            ref={scrollRef}
+            ref={scrollRef || tourScroll}
             onContentSizeChange={
               scrollRef
                 ? () => scrollRef.current?.scrollToEnd({ animated: false })
@@ -910,7 +922,14 @@ export function Shell({
                 {footer}
               </View>
             )}
-            {!setup && <NavigationBar go={go} reset={reset} reduce={reduced} />}
+            {!setup && (
+              <NavigationBar
+                addRef={addRef}
+                go={go}
+                reset={reset}
+                reduce={reduced}
+              />
+            )}
           </SafeAreaView>
         </KeyboardAvoidingView>
       </SafeAreaView>

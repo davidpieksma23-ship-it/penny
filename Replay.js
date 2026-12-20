@@ -7,11 +7,13 @@ import {
   Image,
   Linking,
   Animated,
+  Easing,
+  AppState,
   Platform,
   NativeModules,
   Pressable,
 } from "react-native";
-import Svg, { Polyline, Circle } from "react-native-svg";
+import Svg, { Circle } from "react-native-svg";
 import * as Location from "expo-location";
 import {
   Shell,
@@ -29,7 +31,7 @@ import { asDate, days, stamp, short, monthName, sum } from "./data";
 import {
   stops,
   categoryTotals,
-  project,
+  routeFrames,
   validPin,
   receipt,
   whatsappURL,
@@ -206,71 +208,258 @@ export function Place({ t }) {
     </Panel>
   );
 }
-function Camera({ x, y, children }) {
-  const reduced = useMotionOff();
-  const offset = React.useRef(new Animated.ValueXY({ x, y })).current;
-  useEffect(() => {
-    const motion = Animated.timing(offset, {
-      toValue: { x, y },
-      duration: reduced ? 0 : 1050,
-      useNativeDriver: Platform.OS !== "web",
-    });
-    motion.start();
-    return () => motion.stop();
-  }, [offset, x, y, reduced]);
-  return (
-    <Animated.View
-      style={{
-        position: "absolute",
-        left: 0,
-        top: 0,
-        transform: offset.getTranslateTransform(),
-      }}
-    >
-      {children}
-    </Animated.View>
-  );
+const nativeDriver = Platform.OS !== "web";
+function fillMotion(progress, from, length) {
+  const fraction = progress.interpolate({
+    inputRange: [from, from + 1],
+    outputRange: [0, 1],
+    extrapolate: "clamp",
+  });
+  return [
+    {
+      translateX: Animated.multiply(Animated.subtract(fraction, 1), length / 2),
+    },
+    { scaleX: fraction },
+  ];
 }
-function Marker({ x, y }) {
-  const position = React.useRef(new Animated.ValueXY({ x, y })).current;
-  const reduced = useMotionOff();
-  useEffect(() => {
-    const motion = Animated.timing(position, {
-      toValue: { x, y },
-      duration: reduced ? 0 : 1050,
-      useNativeDriver: Platform.OS !== "web",
-    });
-    motion.start();
-    return () => motion.stop();
-  }, [position, x, y, reduced]);
+
+const StreetLayer = React.memo(function StreetLayer({
+  geometry,
+  width,
+  height,
+  progress,
+  fail,
+}) {
+  const { frames, tiles, points } = geometry;
+  const inputRange = frames.map((_, i) => i);
+  const motion = (key) =>
+    frames.length === 1
+      ? frames[0][key]
+      : progress.interpolate({
+          inputRange,
+          outputRange: frames.map((f) => f[key]),
+          extrapolate: "clamp",
+        });
+  const segments = [];
+  for (let i = 1; i < frames.length; i++) {
+    const a = frames[i - 1],
+      b = frames[i];
+    if (!a.known || !b.known) continue;
+    const dx = b.x - a.x,
+      dy = b.y - a.y,
+      len = Math.hypot(dx, dy);
+    if (len < 1) continue;
+    segments.push(
+      <View
+        key={i}
+        style={{
+          position: "absolute",
+          left: (a.x + b.x - len) / 2,
+          top: (a.y + b.y) / 2 - 2,
+          width: len,
+          height: 4,
+          transform: [{ rotate: Math.atan2(dy, dx) + "rad" }],
+        }}
+      >
+        <Animated.View
+          style={{
+            flex: 1,
+            borderRadius: 2,
+            backgroundColor: "#2854e8",
+            transform: fillMotion(progress, i - 1, len),
+          }}
+        />
+      </View>,
+    );
+  }
   return (
     <Animated.View
       pointerEvents="none"
       style={{
         position: "absolute",
-        top: -11,
-        left: -11,
-        width: 22,
-        height: 22,
-        borderRadius: 11,
-        borderWidth: 3,
-        borderColor: "#241913",
-        backgroundColor: "#ffdb3c",
-        transform: position.getTranslateTransform(),
+        width: width * 2,
+        height: height * 2,
+        transform: [
+          { translateX: motion("panX") },
+          { translateY: motion("panY") },
+        ],
       }}
-    />
+    >
+      {tiles.map(({ uri, left, top }) => (
+        <Image
+          key={uri}
+          source={{
+            uri,
+            headers: { "User-Agent": "PennyBudget/3.3 (com.paytin.budget)" },
+          }}
+          onError={() => fail(true)}
+          fadeDuration={120}
+          style={{ position: "absolute", left, top, width: 256, height: 256 }}
+        />
+      ))}
+      {segments}
+      <Svg
+        width={width * 2}
+        height={height * 2}
+        style={{ position: "absolute", left: 0, top: 0 }}
+      >
+        {points.map(([cx, cy], i) => (
+          <Circle
+            key={i}
+            cx={cx}
+            cy={cy}
+            r={5}
+            stroke="#211710"
+            strokeWidth={2}
+            fill="#fff9ef"
+          />
+        ))}
+      </Svg>
+      <Animated.View
+        style={{
+          position: "absolute",
+          left: -18,
+          top: -18,
+          width: 36,
+          height: 36,
+          borderRadius: 18,
+          backgroundColor: "#2457ef42",
+          alignItems: "center",
+          justifyContent: "center",
+          opacity:
+            frames.length === 1
+              ? 1
+              : progress.interpolate({
+                  inputRange,
+                  outputRange: frames.map((f) => Number(f.known)),
+                  extrapolate: "clamp",
+                }),
+          transform: [{ translateX: motion("x") }, { translateY: motion("y") }],
+        }}
+      >
+        <View
+          style={{
+            width: 21,
+            height: 21,
+            borderRadius: 11,
+            borderWidth: 3,
+            borderColor: "#201811",
+            backgroundColor: "#ffdb3c",
+          }}
+        />
+      </Animated.View>
+    </Animated.View>
+  );
+});
+function RouteMap({ rows, index, progress }) {
+  const { go, money, db } = useApp();
+  const [width, resize] = useState(0),
+    [failed, fail] = useState(false);
+  const height = 330,
+    item = rows[index];
+  const geometry = React.useMemo(
+    () => routeFrames(rows, width, height),
+    [rows, width],
+  );
+  const pin = validPin(item.purchasePin);
+  const [error, warn] = useState(false);
+  return (
+    <View style={{ gap: 7 }}>
+      <View
+        onLayout={(e) => resize(e.nativeEvent.layout.width)}
+        style={{
+          height,
+          overflow: "hidden",
+          borderRadius: 22,
+          backgroundColor: "#d9efe5",
+        }}
+      >
+        {geometry && (
+          <StreetLayer
+            geometry={geometry}
+            width={width}
+            height={height}
+            progress={progress}
+            fail={fail}
+          />
+        )}
+        <Arrive
+          key={item.id}
+          style={{
+            position: "absolute",
+            left: 12,
+            right: 12,
+            ...(geometry &&
+            geometry.frames[index].y + geometry.frames[index].panY < 110
+              ? { bottom: 32 }
+              : { top: 12 }),
+          }}
+        >
+          <Btn
+            onPress={() => go("Details", { id: item.id })}
+            style={{
+              ...between,
+              backgroundColor: "#fff8ed",
+              borderWidth: 1.5,
+              borderRadius: 18,
+              padding: 12,
+            }}
+          >
+            <View style={{ flex: 1 }}>
+              <T b numberOfLines={2}>
+                {item.name}
+              </T>
+              <T size={13}>
+                {db.names[item.cat]}
+                {pin ? "" : " · No pin"}
+              </T>
+            </View>
+            <T b>{money(item.amount, true)}</T>
+          </Btn>
+        </Arrive>
+        <Btn
+          outer={{ position: "absolute", bottom: 4, right: 5 }}
+          style={{ backgroundColor: "#fff8ed", padding: 3 }}
+          onPress={() =>
+            Linking.openURL("https://www.openstreetmap.org/copyright")
+          }
+        >
+          <T size={12}>© OpenStreetMap contributors</T>
+        </Btn>
+      </View>
+      <T size={14}>
+        {failed ? "Some streets couldn’t load. " : ""}Lines connect recorded
+        purchases. Your journey isn’t tracked.
+      </T>
+      {pin ? (
+        <Link
+          title="Open Google Maps"
+          press={() =>
+            Linking.openURL(
+              "https://www.google.com/maps/search/?api=1&query=" +
+                item.purchasePin.join(","),
+            ).catch(() => warn(true))
+          }
+        />
+      ) : (
+        <Link
+          title="Add location"
+          press={() => go("Details", { id: item.id })}
+        />
+      )}
+      {error && <T>Couldn’t open Google Maps.</T>}
+    </View>
   );
 }
-function MapPanel({ rows, index, active }) {
-  const { money, db, save, go } = useApp();
+function MapPanel({ rows, index, active, progress }) {
+  const { money, db, go } = useApp();
   const item = rows[index];
-  const online = true;
-  const [route, showRoute] = useState(false);
+
   const [blocked, block] = useState(false);
   const [message, report] = useState("");
   const pin = item.purchasePin;
   const coordinates = validPin(pin) ? pin.join(",") : null;
-  const google = coordinates && !route && !blocked;
+  const google = coordinates && !active && !blocked;
   const maps = coordinates
     ? "https://www.google.com/maps/search/?api=1&query=" + coordinates
     : null;
@@ -280,9 +469,9 @@ function MapPanel({ rows, index, active }) {
     );
 
   const height = active ? 330 : 215;
-  const [width, resize] = useState(0),
-    [failed, fail] = useState(false);
   const pins = rows.filter((t) => validPin(t.purchasePin));
+  if (pins.length && (active || blocked || !coordinates))
+    return <RouteMap rows={rows} index={index} progress={progress} />;
   if (google)
     return (
       <View style={{ gap: 9 }}>
@@ -323,185 +512,25 @@ function MapPanel({ rows, index, active }) {
         </View>
         <View style={between}>
           <Link title="Open Google Maps" press={openMap} />
-          <Link title="Animated route" press={() => showRoute(true)} />
         </View>
         {!!message && <T>{message}</T>}
       </View>
     );
-  if (!pins.length || (!coordinates && active))
-    return (
-      <Panel tone={2}>
-        <Arrive key={item.id} kind="slide">
-          <H size={20}>
-            {item.name} · {money(item.amount, true)}
-          </H>
-          <Link
-            title="Add store location"
-            press={() => go("Details", { id: item.id })}
-          />
-        </Arrive>
-        <T>
-          No pin was recorded for this purchase. You can still replay amounts.
-        </T>
-      </Panel>
-    );
-  const { points, tiles } =
-    width > 80
-      ? project(
-          pins.map((t) => t.purchasePin),
-          active ? width * 1.65 : width,
-          active ? height * 1.65 : height,
-        )
-      : { points: [], tiles: [] };
-  const count = rows
-    .slice(0, index + 1)
-    .filter((t) => validPin(t.purchasePin)).length;
-  const [px, py] = points[count - 1] || points[0] || [0, 0];
-  const x = active ? Math.max(-width * 0.65, Math.min(0, width / 2 - px)) : 0;
-  const y = active
-    ? Math.max(-height * 0.65, Math.min(0, height * 0.55 - py))
-    : 0;
   return (
-    <View style={{ gap: 7 }}>
-      <View
-        onLayout={(e) => resize(e.nativeEvent.layout.width)}
-        style={{
-          height,
-          backgroundColor: "#d9efe5",
-          borderRadius: 22,
-          overflow: "hidden",
-        }}
-      >
-        <Camera key={active ? "play" : "overview"} x={x} y={y}>
-          <View
-            style={{
-              width: active ? width * 1.65 : width,
-              height: active ? height * 1.65 : height,
-            }}
-          >
-            {online &&
-              tiles.map(({ uri, left, top }) => (
-                <Image
-                  key={uri}
-                  source={{
-                    uri,
-                    headers: {
-                      "User-Agent": "PennyBudget/3.3 (com.paytin.budget)",
-                    },
-                  }}
-                  onError={() => fail(true)}
-                  style={{
-                    position: "absolute",
-                    left,
-                    top,
-                    width: 256,
-                    height: 256,
-                  }}
-                />
-              ))}
-            <Svg
-              style={{ position: "absolute", left: 0, top: 0 }}
-              width={active ? width * 1.65 : width}
-              height={active ? height * 1.65 : height}
-            >
-              {count > 1 && points.length > 1 && (
-                <Polyline
-                  points={points
-                    .slice(0, count)
-                    .map((p) => p.join(","))
-                    .join(" ")}
-                  fill="none"
-                  stroke="#344dc4"
-                  strokeWidth={4}
-                  strokeDasharray="7 4"
-                />
-              )}
-              {points.map(([cx, cy], i) => (
-                <Circle
-                  key={i}
-                  cx={cx}
-                  cy={cy}
-                  r={6}
-                  stroke="#211710"
-                  strokeWidth={2}
-                  fill={i < count ? "#ff7927" : "white"}
-                />
-              ))}
-            </Svg>
-            {points[count - 1] && validPin(rows[index]?.purchasePin) && (
-              <Marker x={points[count - 1][0]} y={points[count - 1][1]} />
-            )}
-          </View>
-        </Camera>
-        {active && item && (
-          <Arrive
-            key={item.id}
-            delay={index ? 640 : 40}
-            style={{
-              position: "absolute",
-              left: 12,
-              right: 12,
-              ...(py + y < 115 ? { bottom: 32 } : { top: 12 }),
-            }}
-          >
-            <Btn
-              label={"Open " + item.name}
-              onPress={() => go("Details", { id: item.id })}
-              style={{
-                borderRadius: 18,
-                padding: 12,
-                backgroundColor: "#fff8ed",
-                borderWidth: 1.5,
-                borderColor: "#211911",
-                ...between,
-              }}
-            >
-              <View style={{ flex: 1 }}>
-                <T b numberOfLines={2}>
-                  {item.name}
-                </T>
-                <T size={13}>
-                  {db.names[item.cat]}
-                  {validPin(item.purchasePin) ? "" : " · Add location"}
-                </T>
-              </View>
-              <T b>{money(item.amount, true)}</T>
-            </Btn>
-          </Arrive>
-        )}
-        {online && (
-          <Btn
-            style={{ backgroundColor: "#fffaf0", padding: 3 }}
-            outer={{ position: "absolute", bottom: 4, right: 6 }}
-            onPress={() =>
-              Linking.openURL("https://www.openstreetmap.org/copyright")
-            }
-          >
-            <T size={12}>© OpenStreetMap contributors</T>
-          </Btn>
-        )}
-      </View>
-      <T size={14}>
-        {pins.length} of {rows.length} pinned · Dots connect purchases, not your
-        actual route.{failed ? " Some streets could not load." : ""}
+    <Panel tone={2}>
+      <Arrive key={item.id} kind="slide">
+        <H size={20}>
+          {item.name} · {money(item.amount, true)}
+        </H>
+        <Link
+          title="Add store location"
+          press={() => go("Details", { id: item.id })}
+        />
+      </Arrive>
+      <T>
+        No pin was recorded for this purchase. You can still replay amounts.
       </T>
-      {blocked && (
-        <T>Google Maps could not load. Showing the route with OpenStreetMap.</T>
-      )}
-      {coordinates && (
-        <View style={between}>
-          <Link title="Open Google Maps" press={openMap} />
-          <Link
-            title="Google map view"
-            press={() => {
-              block(false);
-              showRoute(false);
-            }}
-          />
-        </View>
-      )}
-      {!!message && <T>{message}</T>}
-    </View>
+    </Panel>
   );
 }
 export function Replay() {
@@ -515,21 +544,75 @@ function Day({ m, L, db, monthPicker, money, today }) {
   const [day, select] = useState(
       L.spentRows[0]?.day || (today.startsWith(m) ? today : stamp(m, 1)),
     ),
-    [step, seek] = useState(null),
+    [step, setStep] = useState(null),
     [playing, play] = useState(false);
-  const rows = stops(L.spentRows, day),
+  const rows = React.useMemo(() => stops(L.spentRows, day), [L.spentRows, day]),
     last = rows.length - 1,
     index = Math.min(step ?? last, last),
     current = rows[index];
+  const progress = React.useRef(new Animated.Value(0)).current;
+  const reduced = useMotionOff();
+  const fraction = React.useRef(0);
+  const generation = React.useRef(0);
+  function seek(next) {
+    generation.current++;
+    fraction.current = 0;
+    progress.setValue(next ?? 0);
+    setStep(next);
+  }
+  function start() {
+    scroll.current?.scrollTo({ y: 0, animated: false });
+    seek(0);
+    play(last > 0);
+  }
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s !== "active") play(false);
+    });
+    return () => sub.remove();
+  }, []);
   useEffect(() => {
     if (!playing) return;
     if (index >= last) {
       play(false);
       return;
     }
-    const timer = setTimeout(() => seek(index + 1), 3200);
-    return () => clearTimeout(timer);
-  }, [playing, index, last]);
+    const id = ++generation.current;
+    let live = true;
+    const duration = 2900;
+    const advance = () => {
+      if (!live || generation.current !== id) return;
+      fraction.current = 0;
+      generation.current++;
+      progress.setValue(index + 1);
+      setStep(index + 1);
+    };
+    if (reduced) {
+      const timer = setTimeout(advance, duration);
+      return () => {
+        live = false;
+        clearTimeout(timer);
+      };
+    }
+    const animation = Animated.timing(progress, {
+      toValue: index + 1,
+      duration: Math.round(duration * (1 - fraction.current)),
+      easing: Easing.inOut(Easing.sin),
+      useNativeDriver: nativeDriver,
+      isInteraction: false,
+    });
+    animation.start(({ finished }) => {
+      if (finished) advance();
+    });
+    return () => {
+      live = false;
+      if (generation.current === id)
+        progress.stopAnimation((v) => {
+          if (generation.current === id)
+            fraction.current = Math.max(0, Math.min(1, v - index));
+        });
+    };
+  }, [playing, index, last, reduced, progress]);
   const [track, setTrack] = useState(0);
   const offset = asDate(m).getDay();
   return (
@@ -598,16 +681,14 @@ function Day({ m, L, db, monthPicker, money, today }) {
       </Panel>
       {current ? (
         <>
-          <MapPanel rows={rows} index={index} active={step !== null} />
+          <MapPanel
+            rows={rows}
+            index={index}
+            active={step !== null}
+            progress={progress}
+          />
           {step === null ? (
-            <Action
-              title="Replay this day"
-              press={() => {
-                scroll.current?.scrollTo({ y: 0, animated: false });
-                seek(0);
-                play(last > 0);
-              }}
-            />
+            <Action title="Replay this day" press={start} />
           ) : (
             <>
               {last > 0 && (
@@ -659,20 +740,38 @@ function Day({ m, L, db, monthPicker, money, today }) {
                       backgroundColor: "#e5d6ff",
                     }}
                   >
-                    <View
+                    <Animated.View
                       style={{
                         height: 9,
                         borderRadius: 9,
                         backgroundColor: "#3555dc",
-                        width: (100 * index) / last + "%",
+                        transform: [
+                          {
+                            translateX: Animated.multiply(
+                              Animated.subtract(
+                                Animated.divide(progress, last),
+                                1,
+                              ),
+                              track / 2,
+                            ),
+                          },
+                          { scaleX: Animated.divide(progress, last) },
+                        ],
                       }}
                     />
-                    <View
+                    <Animated.View
                       style={{
                         position: "absolute",
                         top: -5,
-                        left: (100 * index) / last + "%",
-                        marginLeft: -9,
+                        left: -9,
+                        transform: [
+                          {
+                            translateX: Animated.multiply(
+                              progress,
+                              track / last,
+                            ),
+                          },
+                        ],
                         width: 19,
                         height: 19,
                         borderRadius: 10,

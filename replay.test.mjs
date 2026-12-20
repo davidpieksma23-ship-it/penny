@@ -65,3 +65,18 @@ test("WhatsApp draft only contains reviewed fields and validates the destination
     "https://wa.me/254712345678?text=" + encodeURIComponent(msg),
   );
 });
+import { routeFrames } from "./replayLogic.js";
+test("one projected map serves all stops and missing pins never create destinations", () => {
+  const a = { purchasePin: [-1.28, 36.81] },
+    b = { purchasePin: [-1.31, 36.88] };
+  const route = routeFrames([{}, a, {}, b, b], 340, 330);
+  assert.equal(route.points.length, 3);
+  assert.deepEqual(route.frames[2], { ...route.frames[1], known: false });
+  assert.deepEqual(route.frames[3], route.frames[4]);
+  assert.notEqual(route.frames[1].panX, route.frames[3].panX);
+  for (const f of route.frames) {
+    assert.ok(f.x + f.panX >= 0 && f.x + f.panX <= 340);
+    assert.ok(f.y + f.panY >= 0 && f.y + f.panY <= 330);
+  }
+  assert.equal(routeFrames([{}], 340, 330), null);
+});

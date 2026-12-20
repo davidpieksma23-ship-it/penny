@@ -83,3 +83,29 @@ export function whatsappURL(phone, message) {
     "https://wa.me/" + digits.slice(1) + "?text=" + encodeURIComponent(message)
   );
 }
+
+// Only recorded places contribute to the route. Keep the camera still at
+// unlocated purchases and never imply that the missing stop has a known pin.
+export function routeFrames(rows, width, height) {
+  const places = rows.filter((t) => validPin(t.purchasePin));
+  if (!places.length || width < 90) return null;
+  const { tiles, points } = project(
+    places.map((t) => t.purchasePin),
+    width * 2,
+    height * 2,
+  );
+  let cursor = -1;
+  const frames = rows.map((t) => {
+    const known = validPin(t.purchasePin);
+    if (known) cursor++;
+    const [x, y] = points[Math.max(0, cursor)];
+    return {
+      known,
+      x,
+      y,
+      panX: Math.max(-width, Math.min(0, width / 2 - x)),
+      panY: Math.max(-height, Math.min(0, height * 0.56 - y)),
+    };
+  });
+  return { frames, tiles, points };
+}

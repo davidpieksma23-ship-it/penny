@@ -1,3 +1,4 @@
+import { pendingRollover } from "./rolloverLogic";
 import { CategoryArt, fallbackIcon } from "./CategoryArt";
 import { compactPhone, typeSize } from "./typeScale";
 import { NavigationBar } from "./NavigationBar";
@@ -777,8 +778,19 @@ export function Shell({
   flush = false,
   background,
 }) {
-  const { go, reset, db, undo, restore, clearUndo, nav, dark, demo, hour } =
-      useApp(),
+  const {
+      go,
+      reset,
+      db,
+      undo,
+      restore,
+      clearUndo,
+      nav,
+      dark,
+      demo,
+      hour,
+      today,
+    } = useApp(),
     reduced = useMotionOff();
   const { gutter, space, compact } = useLayoutScale();
   const offset = useSharedValue(0),
@@ -848,7 +860,8 @@ export function Shell({
                   onPress={() => go("Notifications")}
                 >
                   <Bell size={21} color={ink} />
-                  {!db.read && db.alerts.some(Boolean) && (
+                  {(pendingRollover(db, today) ||
+                    (!db.read && db.alerts.some(Boolean))) && (
                     <View
                       style={{
                         position: "absolute",

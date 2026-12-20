@@ -1,3 +1,4 @@
+import { pendingRollover } from "./rolloverLogic";
 import { Banner, Tiles } from "./Panels";
 import { Tour } from "./Tour";
 import { tourSteps } from "./tourSteps";
@@ -255,7 +256,11 @@ function Budget() {
         items={[
           [
             "Rollover",
-            db.rollFrom ? "On · View limits" : "Carry unused limits forward",
+            pendingRollover(db, today)
+              ? "Approval needed"
+              : db.rollFrom
+                ? "Review savings"
+                : "Save unused money",
             () => go("Rollover"),
             I.RefreshCw,
           ],

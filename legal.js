@@ -25,7 +25,7 @@ export const documents = {
       ],
       [
         "Photos, speech and AI",
-        "Camera and photo access let you scan receipts or select images. Uploaded chat images and profile photos may be stored through ImageKit. When you use Ask Penny, your message, recent conversation, relevant budget details and any submitted image may go to an AI provider such as Xkiro or Dahl. Your device’s speech service may process microphone audio. Online read-aloud may send reply text to ElevenLabs. Avoid including secrets or unnecessary personal details.",
+        "Camera and photo access let you scan receipts or select images. Rollover screenshots are displayed locally during review. Penny does not send them to AI or include them in your budget backup. A missing expense you choose to record will sync like other entries. Uploaded chat images and profile photos may be stored through ImageKit. When you use Ask Penny, your message, recent conversation, relevant budget details and any submitted image may go to an AI provider such as Xkiro or Dahl. Your device’s speech service may process microphone audio. Online read-aloud may send reply text to ElevenLabs. Avoid including secrets or unnecessary personal details.",
       ],
       [
         "Sharing and optional services",

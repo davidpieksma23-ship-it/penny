@@ -82,6 +82,8 @@ export function isBudget(db) {
             ) &&
             a.bills + a.savings <= a.total,
         ))) &&
+    (db.rollReviews == null || (typeof db.rollReviews==="object" && !Array.isArray(db.rollReviews) &&
+      Object.entries(db.rollReviews).every(([k,v])=>month(k)&&v&&date(v.date)&&Number.isSafeInteger(v.saved)&&v.saved>=0))) &&
     (!db.rollFrom || (month(db.rollFrom) && db.rollFrom >= "2000-01")) &&
     (!db.reflections ||
       list(db.reflections, (r) => r && date(r.date) && text(r.note))) &&

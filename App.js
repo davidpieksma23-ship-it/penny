@@ -311,6 +311,7 @@ function BudgetApp() {
     };
   }, [
     alertRun,
+    user?.rollFrom,
     user?.healthPing,
     user?.wallets,
     user?.base,

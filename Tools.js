@@ -1,3 +1,4 @@
+import { rolloverReview } from "./rolloverLogic";
 import { Banner, Tiles, Panel as Tint } from "./Panels";
 import { BillAlerts } from "./BillAlerts";
 import { ChatEntry } from "./ChatEntry";
@@ -804,7 +805,21 @@ export function Companion() {
     const recorded =
       draftEntry && db.rows.some((t) => t.sourceId === draftEntry.id);
     const action = draftEntry ? null : propose(db, today, question);
+    const review =
+      /\b(roll\s*over|unspent|unaccounted|leftover|missing money)\b/i.test(
+        question,
+      )
+        ? rolloverReview(db, today)
+        : null;
     const summary = {
+      ...(review
+        ? {
+            rolloverMonth: review.month,
+            rolloverUnused: major(review.unused),
+            rolloverMaximum: major(review.limit),
+            rolloverPending: !!review.due,
+          }
+        : {}),
       history: recentTurns(messages, retry?.id),
       preferredName: db.nickname || db.name,
       categories: l.used.map((amount, i) => ({

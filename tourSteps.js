@@ -12,7 +12,7 @@ export const tourSteps = [
   [
     "budget",
     "Plan the month",
-    "Use Budget below to edit your monthly plan. Open Rollover there to carry unused limits into next month.",
+    "Use Budget below to edit your monthly plan. Open Rollover there to review unused money for savings.",
   ],
   [
     "Bills",

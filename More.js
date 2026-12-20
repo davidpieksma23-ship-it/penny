@@ -1,3 +1,4 @@
+import { pendingRollover } from "./rolloverLogic";
 import { Panel, Banner } from "./Panels";
 import {
   ProfileHome,
@@ -631,7 +632,7 @@ export function Report() {
   );
 }
 export function Notifications() {
-  const { db, L, go, m, money, save } = useApp(),
+  const { db, L, go, m, money, save, today } = useApp(),
     alerts = thresholds(L, db.threshold ?? 80);
   React.useEffect(() => {
     if (!db.read) save({ read: true });
@@ -639,6 +640,14 @@ export function Notifications() {
   return (
     <Shell title="Penny" brand>
       <Banner title="Notifications" art="face" tone={1} />
+      {pendingRollover(db, today) && (
+        <Row
+          title="Approve month-end savings?"
+          sub="Check your real balances first."
+          icon={Wallet}
+          press={() => go("Rollover")}
+        />
+      )}
       <Row
         title="Weekly reflection"
         icon={CalendarDays}
@@ -835,8 +844,16 @@ export function Settings() {
         ],
         !demo && ["Account & sync", ShieldCheck, () => go("Auth")],
         ["Privacy", LockKeyhole, () => go("Security")],
-        ["Privacy Policy", ShieldCheck, () => go("Legal", { document: "privacy" })],
-        ["Terms & Conditions", FileText, () => go("Legal", { document: "terms" })],
+        [
+          "Privacy Policy",
+          ShieldCheck,
+          () => go("Legal", { document: "privacy" }),
+        ],
+        [
+          "Terms & Conditions",
+          FileText,
+          () => go("Legal", { document: "terms" }),
+        ],
         Platform.OS === "android" &&
           !demo && [
             widgetFigures ? "Hide widget amounts" : "Show widget amounts",

@@ -25,7 +25,7 @@ const faqs = [
   ],
   [
     "How do I roll over unused money?",
-    "Open Budget, then Rollover. Review next month’s category limits and select Enable rollover. This changes your plan without transferring money between accounts.",
+    "Open Budget, then Rollover. Enable monthly reviews. Check each account against your actual balance. Resolve differences before you approve all or part of the available amount as protected savings.",
     "Review rollover",
     "Rollover",
   ],

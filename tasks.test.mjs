@@ -30,7 +30,7 @@ test("common task terms lead to the correct screen and mode", () => {
   assert.deepEqual(findTasks(""), groups);
   assert.deepEqual(findTasks("unmatchedzzz"), []);
 });
-test("rollover preview spans December, excludes reserve and ignores deficits", () => {
+test("month-end review never increases January limits before approval", () => {
   const db = {
     ...example(),
     rollFrom: "2026-12",
@@ -42,8 +42,8 @@ test("rollover preview spans December, excludes reserve and ignores deficits", (
     ],
   };
   const next = ledger(db, "2027-01", "2026-12-16");
-  assert.deepEqual(next.carry, [20, 0, 0, 0, 0, 0]);
-  assert.equal(next.limits[0], 120);
+  assert.deepEqual(next.carry, [0, 0, 0, 0, 0, 0]);
+  assert.equal(next.limits[0], 100);
   assert.equal(
     ledger({ ...db, rollFrom: null }, "2027-01", "2026-12-16").limits[0],
     100,

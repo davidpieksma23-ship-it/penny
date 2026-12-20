@@ -10,6 +10,10 @@ export function remindersFor(db, today) {
     if (!byDay.has(date)) byDay.set(date, new Set());
     byDay.get(date).add(text);
   }
+  if (db.rollFrom) {
+    for(let i=1;i<=6;i++)
+      add(shift(today.slice(0,7),i)+"-01","Review last month in Budget → Rollover. Approve savings only after checking balances.");
+  }
   if (db.reviewSubs?.notify)
     add(db.reviewSubs.date, "Review your subscriptions.");
   for (const goal of db.goals || [])

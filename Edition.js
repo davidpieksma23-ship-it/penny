@@ -8,7 +8,7 @@ import { ReviewLink } from "./Advisor";
 import { Pace, Alerts, Reminders, CategoryView } from "./Depth";
 import React, { useState } from "react";
 import { View } from "react-native";
-import Svg, { Circle } from "react-native-svg";
+import { Insights } from "./Breakdown";
 import * as I from "lucide-react-native";
 import { Print, Figure, colors as c, Strip, Summary } from "./Paper";
 import {
@@ -498,78 +498,6 @@ function Goals() {
       ))}
       <Action title="Add a Savings Goal" press={() => go("GoalForm")} />
       <Action light title="Debt planner" press={() => go("Debts")} />
-    </Shell>
-  );
-}
-function Insights() {
-  const { compact } = useLayoutScale();
-  const diameter = compact ? 174 : 222;
-  const { L, db, money, go, m } = useApp();
-  const amounts = L.used.map((x) => Math.max(0, x)),
-    total = sum(amounts),
-    tones = ["#ff7022", "#315eff", "#ffda32", "#bb92ff", "#97939c"];
-  let offset = 0;
-  return (
-    <Shell brand>
-      <Print id="spending" label="Your spending" max={250} />
-      <View style={[s.center, { height: diameter + 2 }]}>
-        <Svg width={diameter} height={diameter} viewBox="0 0 240 240">
-          <Circle
-            cx={120}
-            cy={120}
-            r={98}
-            stroke="#eee1d6"
-            fill="none"
-            strokeWidth={38}
-          />
-          {amounts.map((v, i) => {
-            const start = offset;
-            offset += v;
-            return v > 0 ? (
-              <Circle
-                key={i}
-                cx={120}
-                cy={120}
-                r={98}
-                fill="none"
-                strokeWidth={38}
-                stroke={tones[i % 5]}
-                strokeDasharray={[(616 * v) / total, 616]}
-                rotation={(360 * start) / total - 90}
-                origin="120,120"
-              />
-            ) : null;
-          })}
-        </Svg>
-        <View
-          style={[s.center, { position: "absolute", width: diameter * 0.59 }]}
-        >
-          <T>Total</T>
-          <Figure center size={30}>
-            {money(L.spent)}
-          </Figure>
-          <T>{monthName(m, true)}</T>
-        </View>
-      </View>
-      {amounts.map((v, i) => (
-        <Strip
-          key={i}
-          title={db.names[i]}
-          Icon={catIcon(i, db.names.length)}
-          color={[3, 2, 0, 4, 7][i % 5]}
-          value={
-            money(L.used[i]) +
-            "  " +
-            (total ? Math.round((v / total) * 100) : 0) +
-            "%"
-          }
-          on={() => go("Activity", { i })}
-        />
-      ))}
-      <Action
-        title="Reports and trends"
-        press={() => go("Insights", { detail: true })}
-      />
     </Shell>
   );
 }

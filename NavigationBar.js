@@ -5,9 +5,16 @@ import {
   ChartNoAxesColumn,
   Plus,
   Target,
-  UserRound,
+  LayoutGrid,
 } from "lucide-react-native";
-export function NavigationBar({ active, switchTab, addRef, budgetRef }) {
+export function NavigationBar({
+  active,
+  switchTab,
+  addRef,
+  budgetRef,
+  moreRef,
+  quick,
+}) {
   return (
     <View
       style={{
@@ -17,17 +24,28 @@ export function NavigationBar({ active, switchTab, addRef, budgetRef }) {
         paddingVertical: 2,
       }}
     >
-      {[House, ChartNoAxesColumn, Plus, Target, UserRound].map((Icon, i) => {
-        const name = ["Home", "Budget", "Entry", "Goals", "Settings"][i];
+      {[House, ChartNoAxesColumn, Plus, Target, LayoutGrid].map((Icon, i) => {
+        const name = ["Home", "Budget", "Entry", "Goals", "Directory"][i];
         return (
           <Pressable
-            ref={i === 2 ? addRef : i === 1 ? budgetRef : undefined}
+            ref={
+              i === 2
+                ? addRef
+                : i === 1
+                  ? budgetRef
+                  : i === 4
+                    ? moreRef
+                    : undefined
+            }
             accessibilityLabel={
-              i === 2 ? "Add transaction" : i === 4 ? "Profile" : name
+              i === 2 ? "Add transaction" : i === 4 ? "More" : name
             }
             accessibilityRole="button"
-            accessibilityState={{ selected: name === active }}
+            accessibilityState={{
+              selected: name === active || (active === "Settings" && i === 4),
+            }}
             key={name}
+            onLongPress={i === 2 ? quick : undefined}
             onPress={() => switchTab(name)}
             style={{
               flex: 1,
@@ -44,7 +62,7 @@ export function NavigationBar({ active, switchTab, addRef, budgetRef }) {
                 backgroundColor:
                   i === 2
                     ? "#ff711f"
-                    : active === name
+                    : active === name || (active === "Settings" && i === 4)
                       ? "#ffdfb5"
                       : "transparent",
               }}
@@ -59,7 +77,7 @@ export function NavigationBar({ active, switchTab, addRef, budgetRef }) {
                 textAlign: "center",
               }}
             >
-              {["Home", "Budget", "Add", "Goals", "Profile"][i]}
+              {["Home", "Budget", "Add", "Goals", "More"][i]}
             </Text>
           </Pressable>
         );

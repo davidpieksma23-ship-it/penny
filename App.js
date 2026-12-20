@@ -1,3 +1,6 @@
+import { Arrive } from "./Motion";
+import { linkedDebts } from "./wallet";
+import { AccountView } from "./AccountView";
 import { activeTab, backDistance } from "./tasks";
 import { FundsSheet } from "./FundsSheet";
 import { capturePoint, stampNew } from "./purchaseCapture";
@@ -87,6 +90,7 @@ import {
 import { depthPages } from "./Depth";
 import { Replay, WhatsApp } from "./Replay";
 const pages = {
+  AccountView,
   Replay,
   WhatsApp,
   Portrait,
@@ -164,8 +168,8 @@ function Screen({ route, navigation }) {
           if (route.name === name && !Object.keys(route.params || {}).length)
             return;
           if (name === "Entry" && route.name === "Entry") return;
-          app.month(app.now);
           if (name === "Entry") return navigation.push(name);
+          app.month(app.now);
           const routes =
             name === "Home" ? [{ name }] : [{ name: "Home" }, { name }];
           navigation.reset({ routes, index: routes.length - 1 });
@@ -203,6 +207,12 @@ function BudgetApp() {
     Body: Outfit_600SemiBold,
   });
   const [tour, showTour] = useState(false);
+  const [receipt, acknowledge] = useState(null);
+  useEffect(() => {
+    if (!receipt) return;
+    const timer = setTimeout(() => acknowledge(null), 1800);
+    return () => clearTimeout(timer);
+  }, [receipt]);
   const [user, setUser] = useState(),
     [sample, setSample] = useState(example),
     [demo, setDemo] = useState(false),
@@ -405,6 +415,10 @@ function BudgetApp() {
     const current = currentBudget.current;
     if (typeof changes === "function") changes = changes(current);
     if (!changes) return;
+    if (changes.rows && !changes.debts) {
+      const debts = linkedDebts(current, changes.rows);
+      if (debts !== current.debts) changes = { ...changes, debts };
+    }
     const issue = insufficientFunds(current, changes);
     if (issue) {
       Keyboard.dismiss();
@@ -437,6 +451,20 @@ function BudgetApp() {
     }
     const next = { ...current, ...changes };
     currentBudget.current = next;
+    if (record === true && changes.rows?.length > current.rows.length) {
+      const t = changes.rows[0];
+      acknowledge({
+        text: t.to
+          ? "Transfer recorded"
+          : t.bill
+            ? "Payment recorded"
+            : t.refund
+              ? "Refund recorded"
+              : t.cat === -1
+                ? "Income recorded"
+                : "Expense recorded",
+      });
+    }
     if (demo) setSample(next);
     else {
       setUser(next);
@@ -576,9 +604,10 @@ function BudgetApp() {
                       "Budget",
                       "Goals",
                       "Insights",
+                      "Directory",
                       "Settings",
                     ].includes(name)
-                      ? { animation: "none" }
+                      ? { animation: reduced || db.still ? "none" : "fade" }
                       : name === "Companion" && !reduced && !db.still
                         ? { animation: "slide_from_right" }
                         : {}
@@ -590,6 +619,27 @@ function BudgetApp() {
               ))}
             </Stack.Navigator>
           </NavigationContainer>
+          {receipt && !locked && (
+            <View
+              pointerEvents="none"
+              style={{ position: "absolute", alignSelf: "center", bottom: 106 }}
+            >
+              <Arrive kind="pop">
+                <View
+                  style={{
+                    paddingHorizontal: 18,
+                    paddingVertical: 12,
+                    borderRadius: 22,
+                    backgroundColor: "#c9edbc",
+                  }}
+                >
+                  <T b accessibilityLiveRegion="polite">
+                    ✓ {receipt.text}
+                  </T>
+                </View>
+              </Arrive>
+            </View>
+          )}
           {modal?.funds && !locked && (
             <FundsSheet {...modal.funds} close={() => popup(null)} />
           )}

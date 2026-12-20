@@ -1,3 +1,4 @@
+import { Chips } from "./ui";
 import { WhatsAppChat } from "./WhatsAppChat";
 import GooglePlace from "./GooglePlace";
 import { Arrive } from "./Motion";
@@ -534,11 +535,19 @@ function MapPanel({ rows, index, active, progress }) {
   );
 }
 export function Replay() {
-  const { m, L, db, monthPicker, money, today } = useApp();
+  const { m, L: ledger, db, monthPicker, money, today, p } = useApp();
+  const spentRows = ledger.spentRows.filter(
+    (t) => !p.account || p.account === t.method,
+  );
+  const L = {
+    ...ledger,
+    spentRows,
+    spent: spentRows.reduce((a, b) => a + b.amount, 0),
+  };
   return <Day key={m} {...{ m, L, db, monthPicker, money, today }} />;
 }
 function Day({ m, L, db, monthPicker, money, today }) {
-  const { go, nav } = useApp();
+  const { go, nav, p } = useApp();
   useEffect(() => nav.addListener("blur", () => play(false)), [nav]);
   const scroll = React.useRef(null);
   const [day, select] = useState(
@@ -616,7 +625,20 @@ function Day({ m, L, db, monthPicker, money, today }) {
   const [track, setTrack] = useState(0);
   const offset = asDate(m).getDay();
   return (
-    <Shell title="Spending replay" tourScroll={scroll}>
+    <Shell title="Spending" tourScroll={scroll}>
+      <Chips
+        items={["Activity", "Analytics", "Replay"]}
+        index={2}
+        change={(i) => {
+          if (i !== 2)
+            nav.replace(i === 0 ? "Activity" : "Insights", {
+              account: p.account,
+              filters: p.filters,
+              ...(i === 0 ? p.filters : {}),
+            });
+        }}
+      />
+      {!!p.account && <T>{p.account}</T>}
       {step === null && (
         <>
           <View style={between}>
@@ -972,7 +994,7 @@ export function WhatsApp() {
       {tasks.slice(0, 5).map(([title, name, , params]) => (
         <Link key={title} title={title} press={() => go(name, params)} />
       ))}
-      <Link title="All tools" press={() => go("Directory")} />
+      <Link title="More" press={() => go("Directory")} />
     </Shell>
   );
 }

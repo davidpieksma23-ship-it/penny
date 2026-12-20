@@ -19,7 +19,7 @@ import { pennyServer } from "./publicConfig";
 const faqs = [
   [
     "How do I create and pay a bill?",
-    "Open Bills from Home, then Add bill. Enter the name and monthly amount, choose the due date and review before saving. Once you have paid, tap the bill, choose the account and select Mark paid today. Penny only records payments.",
+    "Open Bills from Home, then Add bill. Enter the name and amount, choose a frequency and first due date, then review before saving. Once you have paid, tap the bill, choose the account and select Mark paid today. Penny only records payments.",
     "Open bills",
     "Bills",
   ],

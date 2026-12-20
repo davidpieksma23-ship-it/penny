@@ -115,13 +115,13 @@ function Ring({ groups, money, income }) {
 }
 
 export function Insights() {
-  const { db, m, today, month, money, choose, go } = useApp();
+  const { db, m, today, month, money, choose, go, p, nav } = useApp();
   const [day, setDay] = useState(
-      m === today.slice(0, 7) ? today : stamp(m, 31),
+      (p.month || m) === today.slice(0, 7) ? today : stamp(p.month || m, 31),
     ),
     [mode, setMode] = useState(1),
     [income, setIncome] = useState(0),
-    [account, pick] = useState(null),
+    [account, pick] = useState(p.account || null),
     [history, show] = useState(null);
   const unit = units[mode],
     range = useMemo(() => period(day, unit), [day, unit]);
@@ -150,7 +150,21 @@ export function Insights() {
         ? data.rows
         : data.groups[history]?.items || [];
   return (
-    <Shell title="Breakdown">
+    <Shell title="Spending">
+      <Chips
+        items={["Activity", "Analytics", "Replay"]}
+        index={1}
+        change={(i) => {
+          if (i !== 1) {
+            month(day.slice(0, 7));
+            nav.replace(i === 0 ? "Activity" : "Replay", {
+              account,
+              filters: p.filters,
+              ...(i === 0 ? p.filters : {}),
+            });
+          }
+        }}
+      />
       <Row
         icon={Wallet}
         title={account || "All accounts"}

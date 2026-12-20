@@ -80,7 +80,7 @@ import { homeActions } from "./tasks.js";
 test("home shortcuts are unique and avoid bottom navigation destinations", () => {
   const destinations = homeActions.map(([, , route]) => route);
   assert.equal(new Set(destinations).size, destinations.length);
-  assert.ok(destinations.includes("Directory"));
+  assert.ok(!destinations.includes("Directory"));
   for (const route of [
     "Home",
     "Budget",
@@ -92,7 +92,13 @@ test("home shortcuts are unique and avoid bottom navigation destinations", () =>
     assert.ok(!destinations.includes(route));
   assert.deepEqual(
     new Set(tourSteps.map(([id]) => id)),
-    new Set(["safe", "budget", "add", ...homeActions.map(([id]) => id)]),
+    new Set([
+      "safe",
+      "budget",
+      "add",
+      "tools",
+      ...homeActions.map(([id]) => id),
+    ]),
   );
 });
 test("directory keeps each action once and removes the duplicate dashboard", () => {

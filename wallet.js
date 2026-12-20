@@ -19,7 +19,7 @@ export function reconcile(db, name, current, spendable = true, kind = "Bank") {
     cents(current) - db.rows.reduce((n, t) => n + effect(t, name), 0);
   return [
     ...(db.wallets || []).filter((w) => w.name !== name),
-    { name, kind, spendable, opening, id: old?.id || "wallet-" + name },
+    { ...old, name, kind, spendable, opening, id: old?.id || "wallet-" + name },
   ];
 }
 export function totals(db) {
@@ -74,8 +74,16 @@ export function insufficientFunds(db, changes) {
     if (after === null) {
       const net = (rows) => rows.reduce((sum, t) => sum + effect(t, name), 0);
       if (net(next.rows) < net(db.rows)) return { name, available: null };
-    } else if (after < 0 && after < before) {
-      return { name, available: major(before), short: major(-after) };
+    } else if (
+      after < (next.wallets.find((w) => w.name === name)?.held || 0) &&
+      after < before
+    ) {
+      const held = next.wallets.find((w) => w.name === name)?.held || 0;
+      return {
+        name,
+        available: major(before - held),
+        short: major(held - after),
+      };
     }
   }
   return null;
@@ -92,4 +100,52 @@ export function fundedAlternatives(db, entry) {
       balance(db, name) !== null &&
       !insufficientFunds(db, { rows: [{ ...entry, method: name }, ...rest] }),
   );
+}
+
+// Unassigned protection from earlier budgets remains part of the aggregate.
+export function assigned(db) {
+  return (db.wallets || []).reduce((n, w) => n + (w.held || 0), 0);
+}
+export function reserveChange(db, id, value, kind) {
+  const w = db.wallets.find((w) => w.id === id),
+    total = db.protectedMinor || 0;
+  if (
+    !w ||
+    !w.spendable ||
+    w.archived ||
+    !["Release", "Assign", "Protect"].includes(kind) ||
+    !Number.isSafeInteger(value) ||
+    value <= 0
+  )
+    return null;
+  const held = (w.held || 0) + (kind === "Release" ? -value : value);
+  if (
+    held < 0 ||
+    (held > balance(db, w.name) && kind !== "Release") ||
+    (kind === "Assign" && value > total - assigned(db))
+  )
+    return null;
+  return {
+    wallets: db.wallets.map((x) => (x === w ? { ...x, held } : x)),
+    protectedMinor:
+      total + (kind === "Assign" ? 0 : kind === "Release" ? -value : value),
+  };
+}
+
+// Apply only the change in recorded principal, including delete and undo.
+export function linkedDebts(db, rows) {
+  if (!db.debts?.length || !rows) return db.debts;
+  const principal = (list, id) =>
+    list.reduce(
+      (sum, t) => sum + (t.debtId === id ? t.principalMinor || 0 : 0),
+      0,
+    );
+  let changed = false;
+  const next = db.debts.map((d) => {
+    const delta = principal(rows, d.id) - principal(db.rows, d.id);
+    if (!delta) return d;
+    changed = true;
+    return { ...d, balance: Math.max(0, d.balance - delta) };
+  });
+  return changed ? next : db.debts;
 }

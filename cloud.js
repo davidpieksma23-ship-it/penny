@@ -35,6 +35,7 @@ export function isBudget(db) {
         list(db.weekPlan.amounts, (n) => Number.isSafeInteger(n) && n >= 0))) &&
     (!db.reviewSubs ||
       (date(db.reviewSubs.date) && list(db.reviewSubs.ids, text))) &&
+    (!db.openedNotices||list(db.openedNotices,text))&&
     (!db.seenLimits || list(db.seenLimits, text)) &&
     (!db.limitAlerts ||
       Object.entries(db.limitAlerts).every(
@@ -145,6 +146,7 @@ export function isBudget(db) {
           (w) =>
             entity(w) &&
             Number.isSafeInteger(w.opening) &&
+            (w.held==null||(Number.isSafeInteger(w.held)&&w.held>=0)) &&
             typeof w.spendable === "boolean",
         ))) &&
     (!db.debts ||
@@ -177,6 +179,7 @@ export function isBudget(db) {
         entity(t) &&
         date(t.day) &&
         amount(t.amount) &&
+        (t.principalMinor==null||(Number.isSafeInteger(t.principalMinor)&&t.principalMinor>=0))&&
         Number.isInteger(t.cat) &&
         t.cat >= -2 &&
         t.cat < db.names.length - 1,
@@ -187,6 +190,7 @@ export function isBudget(db) {
         entity(b) &&
         day(b.day) &&
         month(b.start) &&
+        (!b.skipped||list(b.skipped,v=>Array.isArray(v)&&month(v[0])&&month(v[1])))&&
         (!b.end || month(b.end)) &&
         amount(b.price),
     ) &&

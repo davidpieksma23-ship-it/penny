@@ -77,6 +77,7 @@ export function Debts() {
       debts: [
         ...loans.filter((d) => d.id !== id),
         {
+          ...loans.find((d) => d.id === id),
           id: id || uid(),
           name: name.trim(),
           balance: cents(+balance),
@@ -115,6 +116,28 @@ export function Debts() {
         <Notice text={error} />
         <Action title="Save debt" press={commit} />
         {draft.id && (
+          <Row
+            title="Repay through Bills"
+            sub="Record principal and interest separately"
+            press={() => {
+              const b = db.bills.find(
+                (b) => b.debtId === draft.id && (!b.end || b.end > now),
+              );
+              go(
+                "Bills",
+                b
+                  ? { billId: b.id }
+                  : {
+                      create: true,
+                      debtId: draft.id,
+                      name: draft.name,
+                      price: draft.minimum,
+                    },
+              );
+            }}
+          />
+        )}
+        {draft.id && (
           <Link
             title="Remove from planner"
             press={() => {
@@ -130,7 +153,9 @@ export function Debts() {
   return (
     <Shell brand>
       <Print id="debt" label="Compare payoff methods" />
-      <Row title="Record payments in Bills" press={() => go("Bills")} />
+      <T>
+        Choose a debt to link a payment schedule and record repayments in Bills.
+      </T>
       {!loans.length && (
         <>
           <Banner

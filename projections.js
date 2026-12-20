@@ -72,7 +72,7 @@ export function recap(db, start, end) {
       db.goals.flatMap((g) =>
         g.deposits
           .filter((d) => d.date >= start && d.date <= end)
-          .map((d) => d.amount),
+          .map((d) => (d.withdrawal ? -d.amount : d.amount)),
       ),
     ),
   };

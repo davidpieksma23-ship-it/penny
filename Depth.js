@@ -557,6 +557,7 @@ export function CategoryView() {
           <Track ratio={v / peak} />
         </View>
       ))}
+      <Action title="Add expense" press={() => go("Entry", { cat: i })} />
       <H size={23}>Recent transactions</H>
       {!entries.length && <T>No spending in this period.</T>}
       {entries.slice(0, start ? undefined : 3).map((t) => (
@@ -769,7 +770,11 @@ function Upcoming() {
               Icon={billIcon(b)}
               value={money(b.price)}
               on={() =>
-                go("Bills", { billId: b.id, period: b.date.slice(0, 7) })
+                go("Bills", {
+                  billId: b.id,
+                  occurrence: b.occurrence,
+                  period: b.date.slice(0, 7),
+                })
               }
             />
           ))}
@@ -796,7 +801,11 @@ function SubscriptionList() {
     list = subscriptions(db, today),
     n = add(list.map((b) => cents(b.price)));
   function manage() {
-    const active = db.bills.filter((b) => !b.end || b.end > today.slice(0, 7));
+    const active = db.bills.filter(
+      (b) =>
+        (!b.frequency || b.frequency === "Monthly") &&
+        (!b.end || b.end > today.slice(0, 7)),
+    );
     if (!active.length) return go("Bills");
     choose(
       "Toggle subscription",
@@ -836,7 +845,11 @@ function SubscriptionList() {
           value={money(b.price)}
           sub={"Next renewal · " + short(b.date)}
           press={() =>
-            go("Bills", { billId: b.id, period: b.date.slice(0, 7) })
+            go("Bills", {
+              billId: b.id,
+              occurrence: b.occurrence,
+              period: b.date.slice(0, 7),
+            })
           }
         />
       ))}

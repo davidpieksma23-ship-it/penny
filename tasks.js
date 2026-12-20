@@ -2,7 +2,6 @@ export const homeActions = [
   ["accounts", "Accounts", "Wallets"],
   ["spending", "Spending", "Activity"],
   ["Bills", "Bills", "Bills"],
-  ["tools", "All tools", "Directory"],
 ];
 // Titles double as searchable instructions. Optional keywords cover everyday terms.
 export const groups = [
@@ -189,6 +188,7 @@ export function backDistance(routes, name, params = {}) {
 }
 export function activeTab(routes) {
   for (const { name } of [...routes].reverse()) {
+    if (name === "Directory") return "Directory";
     if (["Entry", "Home", "Budget", "Goals", "Settings"].includes(name))
       return name;
     if (

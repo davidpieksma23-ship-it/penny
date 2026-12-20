@@ -1,21 +1,20 @@
-# Penny workflow review · 3.3.34
+# Penny navigation · 3.3.36
 
-The five persistent controls are Home, Budget, Add, Goals and Profile. The current section has a peach highlight and a selected accessibility state. Add opens a transaction form. A tab change starts in the current month, with Home behind the selected tab. Reopening the same list from a child returns to that list. A different filter, schedule or draft is a separate destination.
+Home, Budget, Add, Goals and More are the persistent controls. The Home avatar and More → Settings open the same profile. All tools has been retired. Keep the guided tour anchored to the actual More tab.
 
-## Findings and corrections
-
-| Journey | Friction | Revised path |
-| --- | --- | --- |
-| Home → All tools | Searching a group name matched unrelated rows. Browsing repeated primary destinations. | Browse by task group. Search individual actions and synonyms, including refunds. Demo results exclude unavailable tools before the empty state is evaluated. |
-| Budget → Category | Planning actions pushed the period selector and balances off screen. Category options opened another overview. | Period and spending first. Tap a category to review that period. Monthly details offer limits, alerts and filtered transactions. Flexible weekly details open weekly targets. |
-| Budget → Move budget limits | The action sounded like a bank transfer. | Reallocate category limits here. Use Add → Move for transfers between accounts. |
-| Home → Spending | A large chart preceded search. Category filters were hard to undo. | Search and filters stay near the top. Clear filters in one tap. Open By week for the chart and Breakdown for category totals. Reports and trends has a Back button. |
-| Home → Bills | The payment action followed schedule fields. It was easy to edit a bill while trying to pay it. | Open an unpaid bill, choose the paying account and record payment. Schedule edits have their own view. Stopping a schedule requires confirmation. Paid schedules remain editable. |
-| Notifications or forecast → Bill | Selecting a bill opened the list without identifying the payment. | Resolve the bill by ID and occurrence. Open overdue or pending payments directly. Future renewals open schedule editing only. |
-| Goals → Savings goal | A carousel hid the other goals. Check-in and history repeated progress and contributions. | All goals are visible in one list. The selected goal shows the target, pace, check-in, contribution action and expandable history. |
-| Profile → Preferences | Personalisation repeated motion and haptic controls. Reminder controls lived in separate sheets. | Preferences owns interaction settings and links to Penny’s world. Notifications and reminders contains in-app and supported phone settings. |
-| Profile → Budget settings | The tile looked like a second Budget tab. | Currency, categories, cycle and rules are settings. Home → Accounts owns account management. |
+| Start | Path and behaviour |
+| --- | --- |
+| Home | Open the safe amount for its calculation. Accounts, Spending and Bills are intentional shortcuts to the same pages as More. Select recent activity to open the record. |
+| More | Search locally by task, merchant, account, goal, bill or category. Planning contains forecasts and reports. Data & integrations links to sync, backups, imports, exports and WhatsApp. |
+| Accounts | Select an account and swipe the balance or tap its name to switch. Activity and Overview use that account. The options menu holds reconciliation, reserve controls, CSV statement, archive and delete. |
+| Protected savings | Assign links part of the existing total. Protect increases protection. Release lowers it. None creates a transfer. The shared total cannot fall below assigned funds. |
+| Add | Tap to spend, hold for the action sheet or tap All entry types. Review transfers before recording. Use More options for receipt and voice capture. |
+| Budget | Choose a week or month, select a category to add a matching expense, or open Adjust budget to edit limits and planning. The Move action in Add records a real-world transfer separately. |
+| Bills | Switch between Upcoming, Paid and All. Pick an unpaid installment to record a payment. Manage schedules handles timing, reminder opt-out and pausing. A subscription is one monthly bill. |
+| Spending | Activity, Analytics and Replay share the selected account and month. Search, sort and category selection belong to Activity. Replay shows dated spending with available locations. |
+| Goals | Savings shows the goal dashboard, contribution and withdrawal history. Debts opens the payoff planner. Link a payment from a saved debt, then enter actual interest and fees when recording the bill. |
+| Notifications | Action needed filters current items. Read shows previously opened items still in the inbox. Manage notifications opens the same preferences as the profile. |
 
 ## Regression checks
 
-Run npm test, including tasks.test.mjs. Use a sample budget on a narrow viewport. Check both periods, filtered activity, Reports and trends, two different goals, a bill and subscription, cancellation from each sheet, notification settings, and a search for refund. Confirm Back returns to the originating list and no cancelled action changes balances. On Android, check hardware Back and device notification permission states separately.
+Run npm test. In a sample budget, assign part of an existing reserve, release a portion, record a transfer, pay a bill, add a weekly schedule and withdraw from a goal. Inspect persisted values after each action. Check the More search, account picker, spending tabs, profile avatar and long press on Add. Check device-only behaviours separately on Android, including system Back, notification permissions and voice or camera capture.

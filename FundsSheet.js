@@ -42,7 +42,7 @@ export function FundsSheet({ issue, entry, pay, close }) {
         </View>
         {!missing && (
           <View style={s.split}>
-            <T>Current balance</T>
+            <T>Available to spend</T>
             <T b style={{ flexShrink: 1 }}>
               {money(issue.available, true)}
             </T>

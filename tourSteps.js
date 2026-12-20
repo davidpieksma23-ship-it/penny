@@ -27,12 +27,12 @@ export const tourSteps = [
   [
     "add",
     "Record money in or out",
-    "Use Add for a purchase, income or transfer. Recording a transfer here won’t move money at your bank.",
+    "Tap Add for a purchase. Hold Add for more actions. Recording a transfer here won’t move money at your bank.",
   ],
   [
     "tools",
     "Find anything in Penny",
-    "Open All tools and search for a task like rent or savings. You can replay this tour from Help.",
+    "Tap More and search for a task like rent or savings. You can replay this tour from Help.",
   ],
 ];
 export function spotlight(box, width, height) {

@@ -155,7 +155,11 @@ function Safe() {
               value={money(b.price)}
               sub={short(b.date)}
               press={() =>
-                go("Bills", { billId: b.id, period: b.date.slice(0, 7) })
+                go("Bills", {
+                  billId: b.id,
+                  occurrence: b.occurrence,
+                  period: b.date.slice(0, 7),
+                })
               }
             />
           ))}

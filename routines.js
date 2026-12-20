@@ -22,7 +22,7 @@ export function remindersFor(db, today) {
         add(date, "Check in on your savings goal.");
   if (db.remind)
     for (const b of upcoming(db, today, 6)) {
-      billDays.add(b.date);
+      if(b.silent)continue;billDays.add(b.date);
       billDays.add(later(b.date, -1));
       add(later(b.date, -1), "Check bills due tomorrow.");
       add(b.date, "Review bills due today.");
@@ -78,7 +78,7 @@ export function challengeStatus(db, today) {
         ).size
       : sum(
           db.goals.flatMap((g) =>
-            g.deposits.filter((d) => inRange(d.date)).map((d) => d.amount),
+            g.deposits.filter((d) => inRange(d.date)).map((d) => d.withdrawal?-d.amount:d.amount),
           ),
         );
   return {

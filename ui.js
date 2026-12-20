@@ -775,6 +775,7 @@ export function Shell({
   tourScroll,
   addRef,
   budgetRef,
+  moreRef,
   flush = false,
   background,
 }) {
@@ -806,16 +807,12 @@ export function Shell({
       opacity: 1 - 0.18 * t,
     };
   });
+  const [quick, showQuick] = React.useState(false);
   const left = top ? (
     <View style={[s.row, { flexShrink: 1 }]}>
-      {db.photo && !demo ? (
+      <Btn label="Profile" onPress={() => go("Settings")}>
         <Avatar size={36} />
-      ) : (
-        <Image
-          source={require("./assets/penny.png")}
-          style={{ width: 36, height: 36, borderRadius: 18 }}
-        />
-      )}
+      </Btn>
       <T b size={28}>
         PENNY
       </T>
@@ -934,17 +931,47 @@ export function Shell({
               </View>
             )}
             {!setup && (
-              <NavigationBar
-                addRef={addRef}
-                budgetRef={budgetRef}
-                active={active}
-                switchTab={switchTab}
-                reduce={reduced}
-              />
+              <>
+                <NavigationBar
+                  quick={() => showQuick(true)}
+                  moreRef={moreRef}
+                  addRef={addRef}
+                  budgetRef={budgetRef}
+                  active={active}
+                  switchTab={switchTab}
+                  reduce={reduced}
+                />
+                {quick && <QuickAdd close={() => showQuick(false)} open={go} />}
+              </>
             )}
           </SafeAreaView>
         </KeyboardAvoidingView>
       </SafeAreaView>
     </View>
+  );
+}
+export function QuickAdd({ close, open }) {
+  return (
+    <Sheet title="Record an activity" close={close}>
+      {[
+        ["Expense", "Entry"],
+        ["Income", "Entry", { income: true }],
+        ["Transfer", "Entry", { transfer: true }],
+        ["Refund", "Entry", { refund: true }],
+        ["Pay a bill", "Bills"],
+        ["Save money", "Goals"],
+        ["Scan receipt or dictate", "Entry", { capture: true }],
+        ["Talk to Penny", "Companion"],
+      ].map(([title, name, params]) => (
+        <Row
+          key={title}
+          title={title}
+          press={() => {
+            close();
+            open(name, params);
+          }}
+        />
+      ))}
+    </Sheet>
   );
 }

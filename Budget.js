@@ -1,3 +1,4 @@
+import { QuickAdd } from "./ui";
 import { Place } from "./Replay";
 import { balance, major } from "./wallet";
 import { Banner, Tiles, Panel as Tint } from "./Panels";
@@ -623,13 +624,19 @@ export function Move() {
   );
 }
 export function Activity() {
-  const { p, L, db, m, today, choose, money, go, demo } = useApp(),
-    [type, filter] = useState(0),
-    [q, search] = useState(""),
+  const { p, L, db, m, today, choose, money, go, demo, nav } = useApp(),
+    [account, pickAccount] = useState(p.account || null),
+    [sort, order] = useState(p.sort || 0),
+    [type, filter] = useState(p.type || 0),
+    [q, search] = useState(p.query || ""),
     [chart, showChart] = useState(false),
     [category, select] = useState(p.i ?? -1);
-  const rows = L.rows.filter(
+  const rows = (
+    p.bill ? db.rows.slice().sort((a, b) => b.day.localeCompare(a.day)) : L.rows
+  ).filter(
     (t) =>
+      (!p.bill || t.bill === p.bill) &&
+      (!account || account === t.method || account === t.to) &&
       (category === -1 || category === t.cat) &&
       (type === 0 || (type === 1 ? t.cat >= 0 : t.cat === -1)) &&
       [t.name, t.note, db.names[t.cat]]
@@ -638,15 +645,42 @@ export function Activity() {
         .includes(q.toLowerCase()),
   );
   return (
-    <Shell title="Spending">
-      <Month />
+    <Shell title={p.bill ? "Payment history" : "Spending"}>
+      {!p.bill && (
+        <Chips
+          items={["Activity", "Analytics", "Replay"]}
+          index={0}
+          change={(i) =>
+            i &&
+            nav.replace(i === 1 ? "Insights" : "Replay", {
+              account,
+              filters: { i: category, sort, query: q, type },
+            })
+          }
+        />
+      )}
+      {!p.bill ? <Month /> : <T>All payment dates</T>}
+      <Row
+        title={account || "All accounts"}
+        press={() =>
+          choose(
+            "Account",
+            ["All accounts", ...db.accounts],
+            db.accounts.indexOf(account) + 1,
+            (j) => pickAccount(db.accounts[j - 1] || null),
+          )
+        }
+      />
+      <Link
+        title={sort ? "Largest first" : "Newest first"}
+        press={() => order(1 - sort)}
+      />
       <View style={s.wrap}>
         <Link
           title={chart ? "Hide weeks" : "By week"}
           press={() => showChart(!chart)}
         />
-        <Link title="Breakdown" press={() => go("Insights")} />
-        <Link title="Replay" press={() => go("Replay")} />
+
         {!demo && <Link title="Import CSV" press={() => go("ImportCSV")} />}
       </View>
       {chart && (
@@ -707,29 +741,33 @@ export function Activity() {
         />
       )}
       {!rows.length && <T>No matching entries for this month.</T>}
-      {[...new Set(rows.map((t) => t.day))].map((day) => {
-        const dayRows = rows.filter((t) => t.day === day),
-          net = sum(
-            dayRows.map((t) =>
-              t.to ? 0 : t.cat < 0 || t.refund ? t.amount : -t.amount,
-            ),
-          );
-        return (
-          <View key={day} style={{ backgroundColor: pale, borderRadius: 18 }}>
-            <View style={[s.split, { padding: 12 }]}>
-              <T b>
-                {day === today ? "Today, " : ""}
-                {short(day)}
-              </T>
-              <T b>
-                {net > 0 ? "+" : ""}
-                {money(net, true)}
-              </T>
+      {sort ? (
+        <TxList rows={[...rows].sort((a, b) => b.amount - a.amount)} />
+      ) : (
+        [...new Set(rows.map((t) => t.day))].map((day) => {
+          const dayRows = rows.filter((t) => t.day === day),
+            net = sum(
+              dayRows.map((t) =>
+                t.to ? 0 : t.cat < 0 || t.refund ? t.amount : -t.amount,
+              ),
+            );
+          return (
+            <View key={day} style={{ backgroundColor: pale, borderRadius: 18 }}>
+              <View style={[s.split, { padding: 12 }]}>
+                <T b>
+                  {day === today ? "Today, " : ""}
+                  {short(day)}
+                </T>
+                <T b>
+                  {net > 0 ? "+" : ""}
+                  {money(net, true)}
+                </T>
+              </View>
+              <TxList rows={dayRows} />
             </View>
-            <TxList rows={dayRows} />
-          </View>
-        );
-      })}
+          );
+        })
+      )}
     </Shell>
   );
 }
@@ -746,8 +784,15 @@ export function Entry() {
       reset,
       money,
     } = useApp(),
+    activeAccounts = db.accounts.filter(
+      (name) =>
+        !db.wallets?.find((w) => w.name === name)?.archived ||
+        db.rows.some(
+          (t) => t.id === p.id && (t.method === name || t.to === name),
+        ),
+    ),
     item = db.rows.find((t) => t.id === p.id),
-    m = item?.day.slice(0, 7) || selected,
+    m = item?.day.slice(0, 7) || (p.useMonth ? selected : today.slice(0, 7)),
     L = ledger(db, m, today);
   const [kind, toggle] = useState(
       item?.to || p.transfer
@@ -758,16 +803,21 @@ export function Entry() {
             ? 1
             : 0,
     ),
-    [to, destination] = useState(item?.to || db.accounts[1]),
+    [to, destination] = useState(
+      item?.to ||
+        activeAccounts.find((a) => a !== (p.account || activeAccounts[0])),
+    ),
     income = kind === 1,
     transfer = kind === 2,
     refund = kind === 3,
-    [cat, select] = useState(item && item.cat >= 0 ? item.cat : 1),
+    [cat, select] = useState(item && item.cat >= 0 ? item.cat : (p.cat ?? 1)),
     [name, merchant] = useState(item?.name || p.name || ""),
     [amount, set] = useState(item ? item.amount.toFixed(2) : p.amount || ""),
     [day, date] = useState(item ? +item.day.slice(-2) : L.until),
     [method, pay] = useState(
-      db.accounts.includes(item?.method) ? item.method : db.accounts[0],
+      activeAccounts.includes(item?.method)
+        ? item.method
+        : p.account || activeAccounts[0],
     ),
     [note, write] = useState(item?.note || p.note || ""),
     [error, warn] = useState("");
@@ -775,8 +825,16 @@ export function Entry() {
   const available =
     funds === null
       ? "Confirm balance in Accounts"
-      : "Balance · " + money(major(funds), true);
-  function submit(split = false) {
+      : "Available · " +
+        money(
+          major(
+            funds - (db.wallets?.find((w) => w.name === method)?.held || 0),
+          ),
+          true,
+        );
+  const [quick, showQuick] = useState(false),
+    [review, showReview] = useState(false);
+  function submit(split = false, confirmed = false) {
     if (transfer && (!to || to === method))
       return warn("Choose two different accounts. Add accounts from Home.");
     if ((!name.trim() && !transfer) || !valid(amount))
@@ -793,6 +851,17 @@ export function Entry() {
       method,
       note,
     };
+    if (
+      transfer &&
+      !confirmed &&
+      !item &&
+      funds !== null &&
+      funds - (db.wallets?.find((w) => w.name === method)?.held || 0) >=
+        Math.round(+amount * 100)
+    ) {
+      showReview(true);
+      return;
+    }
     if (split === true) return nav.navigate("Split", { entry: t });
     if (
       save({ rows: [t, ...db.rows.filter((r) => r.id !== t.id)] }, !item, {
@@ -801,10 +870,10 @@ export function Entry() {
       }) === false
     )
       return;
-    if (item) nav.goBack();
-    else nav.replace("Details", { id: t.id });
+    if (nav.canGoBack()) nav.goBack();
+    else reset("Home");
   }
-  const [advanced, more] = useState(false);
+  const [advanced, more] = useState(!!p.capture);
   const optionsScroll = React.useRef(null);
   const what = ["expense", "income", "transfer", "refund"][kind];
   const expanded = !!item || advanced;
@@ -816,6 +885,46 @@ export function Entry() {
       footerError={error}
       footer={<Action title={"Save " + what} press={submit} />}
     >
+      {quick && (
+        <QuickAdd
+          close={() => showQuick(false)}
+          open={(name, params) => {
+            if (name === "Entry") {
+              toggle(
+                params?.income
+                  ? 1
+                  : params?.transfer
+                    ? 2
+                    : params?.refund
+                      ? 3
+                      : 0,
+              );
+              more(!!params?.capture);
+            } else nav.replace(name, params);
+          }}
+        />
+      )}
+      {review && (
+        <Sheet title="Review transfer" close={() => showReview(false)}>
+          <T>
+            {method} · {money(major(funds), true)} →{" "}
+            {money(major(funds) - Number(amount), true)}
+          </T>
+          <T>
+            {to} · {money(major(balance(db, to)), true)} →{" "}
+            {money(major(balance(db, to)) + Number(amount), true)}
+          </T>
+          <T>Penny records this transfer. It does not send money.</T>
+          <Action
+            title="Confirm transfer"
+            press={() => {
+              showReview(false);
+              submit(false, true);
+            }}
+          />
+        </Sheet>
+      )}
+      {!item && <Link title="All entry types" press={() => showQuick(true)} />}
       {!item && kind === 0 ? (
         <Print id="expense" label="Add expense" />
       ) : (
@@ -887,8 +996,11 @@ export function Entry() {
         sub={available}
         color={2}
         on={() =>
-          choose("Account", db.accounts, db.accounts.indexOf(method), (i) =>
-            pay(db.accounts[i]),
+          choose(
+            "Account",
+            activeAccounts,
+            activeAccounts.indexOf(method),
+            (i) => pay(activeAccounts[i]),
           )
         }
       />
@@ -898,8 +1010,11 @@ export function Entry() {
             title={"To · " + (to || "Add another account")}
             color={0}
             on={() =>
-              choose("To account", db.accounts, db.accounts.indexOf(to), (i) =>
-                destination(db.accounts[i]),
+              choose(
+                "To account",
+                activeAccounts,
+                activeAccounts.indexOf(to),
+                (i) => destination(activeAccounts[i]),
               )
             }
           />
@@ -964,6 +1079,7 @@ export function Details() {
         <T>Entry no longer available.</T>
       </Shell>
     );
+  const [confirmDelete, confirm] = useState(false);
   const kind = t.to
       ? "transfer"
       : t.refund
@@ -1005,7 +1121,7 @@ export function Details() {
             title={title}
             value={v}
             icon={Icon}
-            press={auto ? null : edit}
+            press={auto || t.debtId ? null : edit}
           />
         ))}
       </View>
@@ -1018,40 +1134,53 @@ export function Details() {
         title="Keep a money memory"
         press={() => go("Memories", { entry: t.id })}
       />
-      <Action
-        title={auto ? "Edit monthly income" : "Edit " + kind}
-        icon={Pencil}
-        press={edit}
-      />
-      {!auto && (
+      {!t.debtId && (
         <Action
-          title="Delete"
-          light
-          icon={Trash2}
-          press={() => {
-            if (save({ rows: db.rows.filter((r) => r.id !== t.id) }) === false)
-              return;
-            deleted(t);
-            nav.goBack();
-          }}
+          title={auto ? "Edit monthly income" : "Edit " + kind}
+          icon={Pencil}
+          press={edit}
         />
+      )}
+      {!auto && <Link title="Delete" press={() => confirm(true)} />}
+      {confirmDelete && (
+        <Sheet title="Delete transaction?" close={() => confirm(false)}>
+          <T>
+            {t.name} · {money(t.amount, true)}
+          </T>
+          <Action
+            title="Confirm deletion"
+            light
+            icon={Trash2}
+            press={() => {
+              if (
+                save({ rows: db.rows.filter((r) => r.id !== t.id) }) === false
+              )
+                return;
+              confirm(false);
+              deleted(t);
+              nav.goBack();
+            }}
+          />
+        </Sheet>
       )}
     </Shell>
   );
 }
 export function Bills() {
-  const [account, payFrom] = useState(0);
+  const [account, payFrom] = useState(0),
+    [view, changeView] = useState(0);
   const { db, L, m, now, choose, money, save, go, p, nav } = useApp(),
     [step, next] = useState(1),
     [message, report] = useState(""),
     [calendar, showCalendar] = useState(false),
-    [editing, edit] = useState(!!p.billId && p.period > now),
+    [interest, fee] = useState(""),
+    [editing, edit] = useState(!!p.billId && (p.period > now || !!p.schedule)),
     [stopping, stop] = useState(false),
     [draft, set] = useState(() => {
       if (p.create) return newBill(m);
       if (!p.billId) return null;
       const period = p.period || m;
-      if (period > now) {
+      if (period > now || p.schedule) {
         const scheduled = db.bills.find(
           (b) =>
             b.id === p.billId &&
@@ -1068,24 +1197,102 @@ export function Bills() {
           : period < now && m === now
             ? overdue(db, now + "-01").filter((x) => x.period === period)
             : []
-      ).find((x) => x.id === p.billId);
+      ).find(
+        (x) =>
+          x.id === p.billId && (!p.occurrence || p.occurrence === x.occurrence),
+      );
       return b ? { ...b, price: String(b.price) } : null;
     }),
     [error, warn] = useState("");
+  React.useEffect(() => {
+    payFrom(Math.max(0, db.accounts.indexOf(draft?.method)));
+  }, [draft?.id, draft?.method]);
+  const frequencies = [
+    "Once",
+    "Weekly",
+    "Monthly",
+    "Quarterly",
+    "Annual",
+    "Custom",
+  ];
+  const schedule = draft && (
+    <>
+      {!draft.subscription && (
+        <Row
+          title="Frequency"
+          value={draft.frequency || "Monthly"}
+          press={() =>
+            choose(
+              "Frequency",
+              frequencies,
+              frequencies.indexOf(draft.frequency || "Monthly"),
+              (i) => set({ ...draft, frequency: frequencies[i] }),
+            )
+          }
+        />
+      )}
+      {draft.frequency === "Custom" && (
+        <Field
+          number
+          icon={CalendarDays}
+          label="Repeat every N days"
+          value={String(draft.interval || "")}
+          set={(interval) => set({ ...draft, interval })}
+        />
+      )}
+      <Row
+        title="Pay from"
+        value={draft.method || "Choose account"}
+        press={() =>
+          choose(
+            "Account",
+            db.accounts,
+            db.accounts.indexOf(draft.method),
+            (i) => set({ ...draft, method: db.accounts[i] }),
+          )
+        }
+      />
+      <Row
+        title="Bill reminders"
+        value={draft.silent ? "Off" : "Use phone settings"}
+        press={() => set({ ...draft, silent: !draft.silent })}
+      />
+      {draft.id && (
+        <Row
+          title="Pause tracking"
+          value={draft.paused ? "Yes" : "No"}
+          press={() =>
+            set({
+              ...draft,
+              paused: !draft.paused,
+              pausedFrom: !draft.paused ? m : undefined,
+              skipped:
+                draft.paused && draft.pausedFrom && draft.pausedFrom < m
+                  ? [...(draft.skipped || []), [draft.pausedFrom, m]]
+                  : draft.skipped,
+            })
+          }
+        />
+      )}
+    </>
+  );
+  const debt = db.debts?.find((d) => d.id === draft?.debtId);
   function newBill(start) {
     return {
-      name: "",
-      price: "",
+      name: p.name || "",
+      price: p.price || "",
       day: 1,
       start,
       subscription: !!p.subscription,
+      debtId: p.debtId,
     };
   }
   const close = () => {
     edit(false);
     stop(false);
     payFrom(0);
-    if ((p.billId || p.create) && nav.canGoBack()) {
+    fee("");
+    if (((p.billId && draft?.id === p.billId) || p.create) && nav.canGoBack()) {
       nav.goBack();
       return;
     }
@@ -1094,6 +1301,11 @@ export function Bills() {
     warn("");
   };
   function commit() {
+    if (
+      draft.frequency === "Custom" &&
+      !/^[1-9]\d{0,2}$/.test(String(draft.interval))
+    )
+      return warn("Enter a repeat interval of 1 to 999 days.");
     if (!draft.name.trim() || !valid(draft.price))
       return warn("Enter a bill name and amount.");
     save({
@@ -1107,6 +1319,19 @@ export function Bills() {
     close();
   }
   function paid() {
+    const principalMinor = debt
+      ? Math.round(Number(draft.price) * 100) -
+        Math.round(Number(interest) * 100)
+      : 0;
+    if (
+      debt &&
+      (!valid(interest, true) ||
+        principalMinor < 0 ||
+        principalMinor > debt.balance)
+    )
+      return warn(
+        "Enter the actual interest and fees. Principal must fit the remaining debt.",
+      );
     if (
       m !== now ||
       editing ||
@@ -1114,7 +1339,8 @@ export function Bills() {
       db.rows.some(
         (t) =>
           t.bill === draft.id &&
-          (t.period || t.day.slice(0, 7)) === (draft.period || m),
+          (t.period || t.day.slice(0, 7)) ===
+            (draft.occurrence || draft.period || m),
       )
     )
       return warn("Check the month, paying account and payment history.");
@@ -1126,7 +1352,8 @@ export function Bills() {
               name: draft.name,
               id: uid(),
               bill: draft.id,
-              period: draft.period || m,
+              ...(debt ? { debtId: debt.id, principalMinor } : {}),
+              period: draft.occurrence || draft.period || m,
               amount: +draft.price,
               day: stamp(m, L.until),
               cat: 3,
@@ -1143,7 +1370,7 @@ export function Bills() {
     close();
   }
   return (
-    <Shell title="Bills">
+    <Shell title="Bills & subscriptions">
       <Month />
       <Tint tone={0}>
         <H size={23}>
@@ -1183,64 +1410,72 @@ export function Bills() {
           marked={L.pending.map((b) => Math.min(days(m), b.day))}
         />
       )}
-      {m === now && overdue(db, now + "-01").length > 0 && (
-        <H size={19}>Past months · excluded from total</H>
+      <Chips
+        items={["Upcoming", "Paid", "All"]}
+        index={view}
+        change={changeView}
+      />
+      {view !== 1 && (
+        <>
+          {m === now && overdue(db, now + "-01").length > 0 && (
+            <H size={19}>Past months · excluded from total</H>
+          )}
+          {m === now &&
+            overdue(db, now + "-01").map((b) => (
+              <Row
+                key={b.id + (b.occurrence || b.period)}
+                title={b.name}
+                sub={"Overdue · " + short(b.date) + " " + b.date.slice(0, 4)}
+                value={money(b.price)}
+                press={() => set({ ...b, price: String(b.price) })}
+              />
+            ))}
+          <H size={19}>Unpaid in {monthName(m)}</H>
+          {!L.pending.length && <T>No unpaid bills for this month.</T>}
+          {L.pending.map((b) => (
+            <Row
+              key={b.id + (b.occurrence || "")}
+              icon={billIcon(b)}
+              title={b.name}
+              sub={
+                (b.day < L.until ? "Overdue · " : "Due ") +
+                short(stamp(m, b.day))
+              }
+              box
+              value={money(b.price, true)}
+              press={() => set({ ...b, price: String(b.price) })}
+            />
+          ))}
+        </>
       )}
-      {m === now &&
-        overdue(db, now + "-01").map((b) => (
-          <Row
-            key={b.id + b.period}
-            title={b.name}
-            sub={"Overdue · " + short(b.date) + " " + b.date.slice(0, 4)}
-            value={money(b.price)}
-            press={() => set({ ...b, price: String(b.price) })}
-          />
-        ))}
-      <H size={19}>Unpaid in {monthName(m)}</H>
-      {!L.pending.length && <T>No unpaid bills for this month.</T>}
-      {L.pending.map((b) => (
-        <Row
-          key={b.id}
-          icon={billIcon(b)}
-          title={b.name}
-          sub={
-            (b.day < L.until ? "Overdue · " : "Due ") + short(stamp(m, b.day))
-          }
-          box
-          value={money(b.price, true)}
-          press={() => set({ ...b, price: String(b.price) })}
-        />
-      ))}
-      {L.rows.some((t) => t.bill) && (
-        <Section
-          title={"Paid in " + monthName(m)}
-          press={() => go("Activity", { i: 3 })}
-        />
+      {view !== 0 && (
+        <>
+          {!L.rows.some((t) => t.bill) && (
+            <T>No payments recorded for this month.</T>
+          )}
+          {L.rows.some((t) => t.bill) && (
+            <Section
+              title={"Paid in " + monthName(m)}
+              press={() => go("Activity", { i: 3 })}
+            />
+          )}
+          {L.rows
+            .filter((t) => t.bill)
+            .map((t) => (
+              <Transaction key={t.id} t={t} />
+            ))}
+        </>
       )}
-      {L.rows
-        .filter((t) => t.bill)
-        .map((t) => (
-          <Transaction key={t.id} t={t} />
-        ))}
       <H size={20}>Schedules and reminders</H>
-      {db.bills.some(
-        (b) =>
-          b.start <= m &&
-          (!b.end || b.end > m) &&
-          !L.pending.some((t) => t.id === b.id),
-      ) && (
-        <Link
-          title="Edit a paid bill’s schedule"
+      {db.bills.some((b) => !b.end || b.end > m) && (
+        <Row
+          title="Manage schedules"
+          sub="Edit, pause or resume"
           press={() => {
-            const bills = db.bills.filter(
-              (b) =>
-                b.start <= m &&
-                (!b.end || b.end > m) &&
-                !L.pending.some((t) => t.id === b.id),
-            );
+            const bills = db.bills.filter((b) => !b.end || b.end > m);
             choose(
-              "Edit schedule",
-              bills.map((b) => b.name),
+              "Schedules",
+              bills.map((b) => b.name + (b.paused ? " · Paused" : "")),
               -1,
               (i) => {
                 edit(true);
@@ -1252,7 +1487,7 @@ export function Bills() {
       )}
       <Tiles
         items={[
-          ["Upcoming bills", "See due dates", () => go("Upcoming")],
+          ["Before payday", "Reserved payments", () => go("Upcoming")],
           ["Subscriptions", "Manage renewals", () => go("Subscriptions")],
         ]}
       />
@@ -1261,35 +1496,26 @@ export function Bills() {
         sub={db.remind ? "Phone alerts on" : "Phone alerts off"}
         press={() => go("Preferences", { reminders: true })}
       />
-      <T c={gray}>
-        Annual estimate ·{" "}
-        {money(
-          sum(
-            db.bills
-              .filter((b) => b.start <= m && (!b.end || b.end > m))
-              .map((b) => b.price * 12),
-          ),
-        )}{" "}
-        at current rates
-      </T>
       {draft && !draft.id && (
-        <Sheet
-          key={step}
-          title={"Add monthly bill · " + step + " of 3"}
-          close={close}
-        >
+        <Sheet key={step} title={"Add bill · " + step + " of 3"} close={close}>
           {step === 1 && (
             <>
               <H size={21}>What do you pay for?</H>
               <Chips
                 items={["Bill", "Subscription"]}
                 index={draft.subscription ? 1 : 0}
-                change={(i) => set({ ...draft, subscription: i === 1 })}
+                change={(i) =>
+                  set({
+                    ...draft,
+                    subscription: i === 1,
+                    frequency: i === 1 ? "Monthly" : draft.frequency,
+                  })
+                }
               />
               <T>
                 {draft.subscription
                   ? "A subscription renews each month, like a streaming plan. It counts once in Bills and also appears in Subscriptions."
-                  : "A bill is a regular payment such as rent. Saving it schedules the amount without sending money."}
+                  : "A bill can be a single payment or repeat on a schedule. Saving it schedules the amount without sending money."}
               </T>
               <Field
                 label={draft.subscription ? "Subscription name" : "Bill name"}
@@ -1304,7 +1530,7 @@ export function Bills() {
               />
               <Field
                 number
-                label="Monthly amount"
+                label="Amount per payment"
                 icon={Coins}
                 value={draft.price}
                 set={(price) => set({ ...draft, price })}
@@ -1325,15 +1551,13 @@ export function Bills() {
           {step === 2 && (
             <>
               <H size={21}>When is it due?</H>
-              <T>
-                Starts in {monthName(m, true)}. Tap a day to repeat each month.
-              </T>
+              <T>Starts in {monthName(m, true)}. Choose the first due date.</T>
               <Calendar
                 m={m}
                 selected={draft.day}
                 choose={(day) => set({ ...draft, day })}
               />
-              <T b>Due on the {ordinal(draft.day)} of each month</T>
+              {schedule}
               <Action title="Review bill" press={() => next(3)} />
             </>
           )}
@@ -1344,7 +1568,14 @@ export function Bills() {
                 title={draft.subscription ? "Subscription" : "Bill"}
                 value={money(+draft.price)}
               />
-              <Row title="Every month on the" value={ordinal(draft.day)} />
+              <Row
+                title="Frequency"
+                value={
+                  draft.frequency === "Custom"
+                    ? "Every " + draft.interval + " days"
+                    : draft.frequency || "Monthly"
+                }
+              />
               <Row
                 title="First due date"
                 value={short(stamp(m, draft.day)) + " " + m.slice(0, 4)}
@@ -1354,8 +1585,8 @@ export function Bills() {
                 it.
               </T>
               <T>
-                Phone reminders are {db.remind ? "on" : "off"}. You can change
-                them after saving.
+                Phone reminders are {db.remind && !draft.silent ? "on" : "off"}.
+                You can change them after saving.
               </T>
               <Notice text={error} />
               <Action title="Save bill" press={commit} />
@@ -1375,7 +1606,13 @@ export function Bills() {
               <Chips
                 items={["Bill", "Subscription"]}
                 index={draft.subscription ? 1 : 0}
-                change={(i) => set({ ...draft, subscription: i === 1 })}
+                change={(i) =>
+                  set({
+                    ...draft,
+                    subscription: i === 1,
+                    frequency: i === 1 ? "Monthly" : draft.frequency,
+                  })
+                }
               />
               <Field
                 icon={ReceiptText}
@@ -1390,7 +1627,7 @@ export function Bills() {
                 value={draft.price}
                 set={(price) => set({ ...draft, price })}
               />
-              <T b>Due on the {ordinal(draft.day)} of each month</T>
+              {schedule}
               <View style={s.panel}>
                 <Calendar
                   m={m}
@@ -1430,7 +1667,23 @@ export function Bills() {
                 {short(stamp(draft.period || m, draft.day))}
               </H>
               {!draft.period && (
-                <Link title="Edit schedule" press={() => edit(true)} />
+                <Link
+                  title="Edit schedule"
+                  press={() => {
+                    const original = db.bills.find((b) => b.id === draft.id);
+                    set({ ...original, price: String(original.price) });
+                    edit(true);
+                  }}
+                />
+              )}
+              {db.rows.some((t) => t.bill === draft.id) && (
+                <Link
+                  title="Payment history"
+                  press={() => {
+                    set(null);
+                    go("Activity", { bill: draft.id });
+                  }}
+                />
               )}
               {m === now ? (
                 <>
@@ -1438,6 +1691,21 @@ export function Bills() {
                     Record a payment you’ve already made. Penny won’t send
                     money.
                   </T>
+                  {debt && (
+                    <>
+                      <T>
+                        {debt.name} · {money(major(debt.balance))} outstanding.
+                        Only principal reduces this balance.
+                      </T>
+                      <Field
+                        number
+                        label="Interest and fees (enter 0 if none)"
+                        icon={Coins}
+                        value={interest}
+                        set={fee}
+                      />
+                    </>
+                  )}
                   <T b>Pay from</T>
                   {db.accounts.map((a, i) => (
                     <Row

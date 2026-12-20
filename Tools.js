@@ -1,3 +1,5 @@
+import { assigned } from "./wallet";
+import { intent as navigateIntent } from "./navigation";
 import { Arrive } from "./Motion";
 import { rolloverReview } from "./rolloverLogic";
 import { Banner, Tiles, Panel as Tint } from "./Panels";
@@ -275,13 +277,16 @@ export function Preferences() {
   );
 }
 export function Wallets() {
-  const { db, save, go, money, choose, p, today } = useApp(),
+  const { db, save, go, money, choose, p, today, nav } = useApp(),
     [reserves, showReserves] = useState(!!p.reserves),
     [release, setRelease] = useState(null),
     change = releaseSavings(db, release || ""),
     after = change && forecast({ ...db, ...change }, today),
     accounts = totals(db);
-  const [editor, edit] = useState(null),
+  const [editor, edit] = useState(() => {
+      const w = accounts?.values.find((a) => a.name === p.edit);
+      return w ? { ...w, existing: true, value: String(major(w.value)) } : null;
+    }),
     [pending, changePending] = useState(String(major(db.pendingMinor || 0))),
     [buffer, changeBuffer] = useState(String(major(db.bufferMinor || 0))),
     [reserve, protect] = useState(String(major(db.protectedMinor || 0))),
@@ -294,8 +299,13 @@ export function Wallets() {
       !valid(value.replace(/^-/, ""), true)
     )
       return warn("Enter a unique name and balance. Use a minus for debt.");
+    if (editor.held && (!spendable || cents(+value) < editor.held))
+      return warn(
+        "Release the protected amount before excluding or reducing this balance.",
+      );
     const wallets = reconcile(db, name.trim(), +value, spendable, kind);
     save({ wallets, accounts: wallets.map((w) => w.name) });
+    if (p.edit) return nav.goBack();
     edit(null);
     warn("");
   }
@@ -315,6 +325,7 @@ export function Wallets() {
         title={editor.existing ? "Reconcile" : "Add account"}
         back={() => {
           warn("");
+          if (p.edit) return nav.goBack();
           edit(null);
         }}
       >
@@ -366,25 +377,32 @@ export function Wallets() {
     );
   return (
     <Shell brand>
-      <Print id="accounts" label="Accounts" />
+      <H>Accounts</H>
       <Tint tone={2}>
         <T b size={21}>
           Total balance
         </T>
         <Figure>{money(major(accounts.net))}</Figure>
       </Tint>
-      {accounts.values.map((w, i) => (
-        <Strip
-          key={w.id}
-          title={w.name}
-          value={money(major(w.value))}
-          color={[2, 4, 1][i % 3]}
-          Icon={Wallet}
-          on={() =>
-            edit({ ...w, existing: true, value: String(major(w.value)) })
-          }
+      {forecast(db, today) && (
+        <Row
+          title="Safe to spend"
+          value={money(forecast(db, today).free, true)}
+          press={() => go("Safe")}
         />
-      ))}
+      )}
+      {accounts.values
+        .filter((w) => !w.archived)
+        .map((w, i) => (
+          <Strip
+            key={w.id}
+            title={w.name}
+            value={money(major(w.value))}
+            color={[2, 4, 1][i % 3]}
+            Icon={Wallet}
+            on={() => go("AccountView", { name: w.name })}
+          />
+        ))}
       <Tiles
         items={[
           [
@@ -416,6 +434,16 @@ export function Wallets() {
           ],
         ]}
       />
+      {accounts.values.some((w) => w.archived) && <H>Archived accounts</H>}
+      {accounts.values
+        .filter((w) => w.archived)
+        .map((w) => (
+          <Row
+            key={w.id}
+            title={w.name}
+            press={() => go("AccountView", { name: w.name })}
+          />
+        ))}
       <Row title="Net worth" press={() => go("Worth")} />
       <Row
         title="Savings & reserves"
@@ -434,8 +462,9 @@ export function Wallets() {
               title={money(major(db.protectedMinor || 0)) + " protected"}
             />
             <T>
-              Release only what you need for the emergency. Your account
-              balances stay the same.
+              Shared amount available ·{" "}
+              {money(major((db.protectedMinor || 0) - assigned(db)))}. Your
+              account balances stay the same.
             </T>
           </Tint>
           <Field
@@ -484,10 +513,23 @@ export function Wallets() {
           <Tint tone={2}>
             <Section title="Protected savings" />
             <T>
-              Hold back one amount across your spendable accounts. Exclude money
-              in accounts already left out of spending.
+              Total protection includes {money(major(assigned(db)))} assigned to
+              specific accounts. Open an account to release its share.
             </T>
-            {(db.protectedMinor || 0) > 0 && (
+            {accounts.values
+              .filter((w) => w.spendable && !w.archived)
+              .map((w) => (
+                <Row
+                  key={w.id}
+                  title={w.name}
+                  value={money(major(w.held || 0))}
+                  press={() => {
+                    showReserves(false);
+                    go("AccountView", { name: w.name, options: true });
+                  }}
+                />
+              ))}
+            {(db.protectedMinor || 0) > assigned(db) && (
               <Action
                 title="Release savings for an emergency"
                 press={() => setRelease("")}
@@ -500,7 +542,7 @@ export function Wallets() {
               reduce this hold by that amount to avoid counting it twice.
             </T>
             <Field
-              label="Amount held back"
+              label="Total protected including assigned savings"
               icon={PiggyBank}
               number
               value={reserve}
@@ -541,6 +583,10 @@ export function Wallets() {
             press={() => {
               if (![reserve, pending, buffer].every((v) => valid(v, true)))
                 return warn("Use zero or a positive amount.");
+              if (cents(+reserve) < assigned(db))
+                return warn(
+                  "Release assigned savings from their account first.",
+                );
               save({
                 protectedMinor: cents(+reserve),
                 pendingMinor: cents(+pending),
@@ -649,7 +695,11 @@ export function Forecast() {
                   value={money(-b.price)}
                   press={() => {
                     show(false);
-                    go("Bills", { billId: b.id, period: b.date.slice(0, 7) });
+                    go("Bills", {
+                      billId: b.id,
+                      occurrence: b.occurrence,
+                      period: b.date.slice(0, 7),
+                    });
                   }}
                 />
               ))}
@@ -746,6 +796,9 @@ export function Companion() {
       query.trim() ||
       (image ? "Help me understand this photo." : "");
     if (busy || picking || !question || !f) return;
+    const destination = !retry && !image && navigateIntent(db, question);
+    if (destination && /^(open|show|take me|go to)/i.test(question))
+      return go(...destination);
     if (demo) {
       notify(
         "Online chat isn’t available in the demo. Exit the demo and sign in to chat.",
@@ -946,6 +999,12 @@ export function Companion() {
                   />
                 </View>
               </View>
+            )}
+            {!!query && !photo && navigateIntent(db, query) && (
+              <Link
+                title="Open matching tool"
+                press={() => go(...navigateIntent(db, query))}
+              />
             )}
             {!messages.length && (
               <T size={13} c={gray}>

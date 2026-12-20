@@ -1,4 +1,4 @@
-import { reconcile, totals, cents, major } from "./wallet.js";
+import { assigned, reconcile, totals, cents, major } from "./wallet.js";
 export const names = [
   "Housing",
   "Groceries",
@@ -188,7 +188,41 @@ export function migrate(old) {
   };
 }
 export const saved = (g) =>
-  sum([g.initial || 0, ...g.deposits.map((d) => d.amount)]);
+  sum([
+    g.initial || 0,
+    ...g.deposits.map((d) => (d.withdrawal ? -d.amount : d.amount)),
+  ]);
+export function occurrences(b, m) {
+  if (
+    m < b.start ||
+    (b.end && m >= b.end) ||
+    (b.paused && (!b.pausedFrom || m >= b.pausedFrom)) ||
+    b.skipped?.some(([start, end]) => m >= start && m < end)
+  )
+    return [];
+  const offset =
+    (Number(m.slice(0, 4)) - Number(b.start.slice(0, 4))) * 12 +
+    Number(m.slice(5)) -
+    Number(b.start.slice(5));
+  if (
+    (b.frequency === "Once" && offset) ||
+    (b.frequency === "Quarterly" && offset % 3) ||
+    (b.frequency === "Annual" && offset % 12)
+  )
+    return [];
+  if (!["Weekly", "Custom"].includes(b.frequency)) return [b];
+  const interval = b.frequency === "Weekly" ? 7 : Number(b.interval);
+  if (!Number.isInteger(interval) || interval < 1) return [];
+  const start = dayIndex(stamp(b.start, b.day)),
+    rows = [];
+  for (let day = 1; day <= days(m); day++) {
+    const occurrence = stamp(m, day),
+      delta = dayIndex(occurrence) - start;
+    if (delta >= 0 && delta % interval === 0)
+      rows.push({ ...b, day, occurrence });
+  }
+  return rows;
+}
 export function ledger(db, m, today) {
   const carry = db.base.map(() => 0);
   // Rollover is now an approved savings reserve. Never inflate category limits.
@@ -211,12 +245,13 @@ export function ledger(db, m, today) {
   const income = sum(rows.filter((t) => t.cat === -1).map((t) => t.amount));
   const remaining = round(budget - spent);
   const pending = db.bills
+    .flatMap((b) => occurrences(b, m))
     .filter(
       (b) =>
-        b.start <= m &&
-        (!b.end || m < b.end) &&
         !db.rows.some(
-          (t) => t.bill === b.id && (t.period || t.day.slice(0, 7)) === m,
+          (t) =>
+            t.bill === b.id &&
+            (t.period || t.day.slice(0, 7)) === (b.occurrence || m),
         ),
     )
     .sort((a, b) => a.day - b.day);
@@ -224,7 +259,9 @@ export function ledger(db, m, today) {
   const deposits = db.goals
     .flatMap((g) => g.deposits)
     .filter((d) => d.date.startsWith(m));
-  const available = round(reserve - sum(deposits.map((d) => d.amount)));
+  const available = round(
+    reserve - sum(deposits.map((d) => (d.withdrawal ? -d.amount : d.amount))),
+  );
   const until =
     m === today.slice(0, 7) ? Number(today.slice(-2)) : m < today ? days(m) : 0;
   return {
@@ -309,7 +346,11 @@ export function paychecks(db, m) {
 }
 
 export function releaseSavings(db, amount) {
-  if (!valid(amount) || cents(+amount) > (db.protectedMinor || 0)) return null;
+  if (
+    !valid(amount) ||
+    cents(+amount) > (db.protectedMinor || 0) - assigned(db)
+  )
+    return null;
   return { protectedMinor: db.protectedMinor - cents(+amount) };
 }
 
@@ -437,13 +478,16 @@ export function overdue(db, today) {
   for (const bill of db.bills) {
     let period = bill.start > db.confirmedFrom ? bill.start : db.confirmedFrom;
     while (period < month && (!bill.end || bill.end > period)) {
-      if (
-        !db.rows.some(
-          (t) =>
-            t.bill === bill.id && (t.period || t.day.slice(0, 7)) === period,
+      for (const b of occurrences(bill, period)) {
+        if (
+          !db.rows.some(
+            (t) =>
+              t.bill === b.id &&
+              (t.period || t.day.slice(0, 7)) === (b.occurrence || period),
+          )
         )
-      )
-        missed.push({ ...bill, date: stamp(period, bill.day), period });
+          missed.push({ ...b, date: stamp(period, b.day), period });
+      }
       period = shift(period, 1);
     }
   }

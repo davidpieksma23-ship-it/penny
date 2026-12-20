@@ -3,8 +3,9 @@ import { pendingRollover } from "./rolloverLogic";
 import { Banner, Tiles } from "./Panels";
 import { Tour } from "./Tour";
 import { tourSteps } from "./tourSteps";
-import { directoryTasks, homeActions } from "./tasks";
-import { ReviewLink } from "./Advisor";
+import { Directory } from "./Hub";
+import { homeActions } from "./tasks";
+
 import { Pace, Alerts, Reminders, CategoryView } from "./Depth";
 import React, { useState } from "react";
 import { View } from "react-native";
@@ -13,6 +14,7 @@ import * as I from "lucide-react-native";
 import { Print, Figure, colors as c, Strip, Summary } from "./Paper";
 import {
   Shell,
+  Sheet,
   Row,
   Field,
   useApp,
@@ -87,6 +89,7 @@ function Home() {
       >
         <Shell
           top
+          moreRef={targets.tools}
           budgetRef={targets.budget}
           tourScroll={scroll}
           addRef={targets.add}
@@ -107,49 +110,61 @@ function Home() {
             </Btn>
           </Arrive>
           <Arrive skip={tour} delay={70}>
-            <Btn
+            <View
               style={{
                 backgroundColor: "#ffeba1",
                 padding: 16,
                 borderRadius: 22,
                 gap: 5,
               }}
-              targetRef={targets.safe}
-              label={
-                !db.hidden && f?.free < 0
-                  ? f?.flexible
-                    ? "Cash shortfall"
-                    : "Shortfall before payday"
-                  : "Safe to spend"
-              }
-              onPress={() => open("Safe")}
+              ref={targets.safe}
+              collapsable={false}
             >
-              <T b size={24}>
-                {!db.hidden && f?.free < 0
-                  ? f?.flexible
-                    ? "Cash shortfall"
-                    : "Shortfall before payday"
-                  : "Safe to spend"}
-              </T>
-              <Figure size={44}>
-                {db.hidden
-                  ? "••••"
-                  : f
-                    ? money(Math.abs(f.free))
-                    : "Set balance"}
-              </Figure>
-              {f && !db.hidden && (
-                <T b size={18}>
-                  {money(f.perDay, true)} a day ·{" "}
-                  {f.flexible
-                    ? money(round(f.perDay * 7), true) + " a week"
-                    : f.count + (f.count === 1 ? " day left" : " days left")}
+              <Btn
+                label={
+                  !db.hidden && f?.free < 0
+                    ? f?.flexible
+                      ? "Cash shortfall"
+                      : "Shortfall before payday"
+                    : "Safe to spend"
+                }
+                onPress={() => open("Safe")}
+              >
+                <T b size={24}>
+                  {!db.hidden && f?.free < 0
+                    ? f?.flexible
+                      ? "Cash shortfall"
+                      : "Shortfall before payday"
+                    : "Safe to spend"}
                 </T>
+                <Figure size={44}>
+                  {db.hidden
+                    ? "••••"
+                    : f
+                      ? money(Math.abs(f.free))
+                      : "Set balance"}
+                </Figure>
+                <T style={{ textDecorationLine: "underline" }}>
+                  {f ? "See the breakdown" : "Set up your accounts"}
+                </T>
+              </Btn>
+              {f && !db.hidden && (
+                <View style={[s.split, { flexWrap: "wrap" }]}>
+                  <Link
+                    title={money(f.perDay, true) + " a day"}
+                    press={() => open("Week")}
+                  />
+                  <Link
+                    title={
+                      f.flexible
+                        ? money(round(f.perDay * 7), true) + " a week"
+                        : f.count + (f.count === 1 ? " day left" : " days left")
+                    }
+                    press={() => open(f.flexible ? "WeeklyPlan" : "Forecast")}
+                  />
+                </View>
               )}
-              <T style={{ textDecorationLine: "underline" }}>
-                {f ? "See the breakdown" : "Set up your accounts"}
-              </T>
-            </Btn>
+            </View>
           </Arrive>
           <Arrive
             skip={tour}
@@ -178,10 +193,10 @@ function Home() {
                   key={key}
                   targetRef={targets[key]}
                   label={title}
-                  outer={{ flexBasis: "46%", flexGrow: 1 }}
+                  outer={{ flex: 1 }}
                   onPress={() => open(route)}
                   style={{
-                    padding: compact ? 10 : 14,
+                    padding: compact ? 6 : 9,
                     borderRadius: 18,
                     gap: 5,
                     backgroundColor: [
@@ -200,16 +215,58 @@ function Home() {
                   >
                     <Icon size={24} />
                   </Arrive>
-                  <T b size={17}>
+                  <T b size={15} adjustsFontSizeToFit numberOfLines={1}>
                     {title}
                   </T>
                 </Btn>
               );
             })}
           </View>
+          {pendingRollover(db, today) && (
+            <Row
+              title="Review unused money"
+              sub="Rollover approval pending"
+              press={() => open("Rollover")}
+            />
+          )}
+          {f?.bills
+            ?.filter((b) => b.date <= later(today, 1))
+            .slice(0, 1)
+            .map((b) => (
+              <Row
+                key={b.id}
+                title={b.name}
+                sub={(b.date < today ? "Overdue · " : "Due · ") + short(b.date)}
+                press={() =>
+                  go("Bills", {
+                    billId: b.id,
+                    period: b.date.slice(0, 7),
+                    occurrence: b.occurrence,
+                  })
+                }
+              />
+            ))}
           <Alerts />
           <Reminders />
-          <ReviewLink />
+          <H size={20}>Recent activity</H>
+          {[...db.rows]
+            .sort((a, b) => b.day.localeCompare(a.day))
+            .slice(0, 3)
+            .map((t) => (
+              <Row
+                key={t.id}
+                title={t.name}
+                sub={short(t.day)}
+                value={
+                  db.hidden
+                    ? "••••"
+                    : (t.to ? "↔ " : t.refund || t.cat === -1 ? "+" : "−") +
+                      money(t.amount, true)
+                }
+                press={() => go("Details", { id: t.id })}
+              />
+            ))}
+          {!db.rows.length && <T>Tap Add to record your first transaction.</T>}
         </Shell>
       </View>
       {tour && (
@@ -269,6 +326,7 @@ function Budget() {
   const { db, L, m, now, today, go, money, monthPicker } = useApp(),
     cash = m === now ? cashWeek(db, today) : null,
     funding = cash ? weeklyFunding(cash, cash.amounts) : null,
+    [adjust, show] = useState(false),
     [mode, set] = useState(cash ? 0 : 1),
     end = m === now ? today : stamp(m, 31),
     start = later(end, -6);
@@ -282,6 +340,25 @@ function Budget() {
       />
 
       <Chips items={["Weekly", "Monthly"]} index={mode} change={set} />
+      {mode === 1 && (
+        <View
+          style={{
+            padding: 15,
+            backgroundColor: "#ffeba1",
+            gap: 7,
+            borderRadius: 20,
+          }}
+        >
+          <T b>{L.remaining < 0 ? "Over budget" : "Remaining budget"}</T>
+          <Figure size={30}>{money(Math.abs(L.remaining))}</Figure>
+          <Progress
+            ratio={L.budget ? L.spent / L.budget : L.spent > 0 ? 1 : 0}
+          />
+          <T>
+            {money(L.spent)} of {money(L.budget)} spent
+          </T>
+        </View>
+      )}
       {!cash && !mode && (
         <T>
           {short(start)} – {short(end)} · Seven-day share of monthly limits
@@ -413,14 +490,54 @@ function Budget() {
           </Btn>
         );
       })}
-      <H size={21}>Plan and adjust</H>
-      {(!cash || mode === 1) && (
-        <Row
-          title="Move budget limits"
-          sub="Reallocate between categories without moving cash"
-          press={() => go("Move")}
-        />
+      <Action title="Adjust budget" press={() => show(true)} />
+      {adjust && (
+        <Sheet title="Adjust budget" close={() => show(false)}>
+          <Row
+            title={cash ? "Edit cash plan" : "Edit monthly plan"}
+            sub="Income and category limits"
+            press={() => {
+              show(false);
+              go("Income", { edit: true });
+            }}
+          />
+          <Row
+            title="Move budget limits"
+            sub="Reallocate without moving cash"
+            press={() => {
+              show(false);
+              go("Move");
+            }}
+          />
+          {cash && (
+            <Row
+              title="Weekly targets"
+              press={() => {
+                show(false);
+                go("WeeklyPlan");
+              }}
+            />
+          )}
+          <Row
+            title="Budget settings"
+            sub="Currency and categories"
+            press={() => {
+              show(false);
+              go("Settings", { page: "Budget" });
+            }}
+          />
+        </Sheet>
       )}
+      <H size={21}>Planning</H>
+      <Row
+        title="Recovery plan"
+        sub={
+          L.used.some((v, i) => v > L.limits[i])
+            ? "Review overspending"
+            : undefined
+        }
+        press={() => go("Recovery")}
+      />
       <Tiles
         items={[
           [
@@ -442,16 +559,6 @@ function Budget() {
         ]}
       />
       <Row title="Budget check-in" press={() => go("Advisor")} />
-      <Row
-        title={cash ? "Edit cash plan" : "Edit monthly plan"}
-        sub={
-          cash
-            ? "Coverage period and monthly targets"
-            : "Income and category limits"
-        }
-        icon={I.SlidersHorizontal}
-        press={() => go("Income", { edit: true })}
-      />
     </Shell>
   );
 }
@@ -464,6 +571,14 @@ function Goals() {
         <Print id="goals" max={160} label="Savings goals" />
         <Print id="face" max={85} />
       </View>
+      <Chips
+        items={["Savings", "Debts"]}
+        index={0}
+        change={(i) => i && go("Debts")}
+      />
+      <T b size={20}>
+        Total saved · {money(sum(db.goals.map(saved)))}
+      </T>
       {!db.goals.length && (
         <T>Choose a target and track each contribution here.</T>
       )}
@@ -497,72 +612,11 @@ function Goals() {
         </Btn>
       ))}
       <Action title="Add a Savings Goal" press={() => go("GoalForm")} />
-      <Action light title="Debt planner" press={() => go("Debts")} />
-    </Shell>
-  );
-}
-function Directory() {
-  const { go, demo } = useApp();
-  const [query, search] = useState(""),
-    [expanded, toggle] = useState(null);
-  const matches = directoryTasks(query, demo);
-  return (
-    <Shell title="All tools">
-      <Field
-        icon={I.Search}
-        label="What do you want to do?"
-        placeholder="Try rent, rollover or savings"
-        value={query}
-        set={search}
+      <Row
+        title="Protected savings"
+        press={() => go("Wallets", { reserves: true })}
       />
-      {!matches.length && (
-        <>
-          <T>No matching tools. Try a shorter word.</T>
-        </>
-      )}
-      {!query.trim() && !expanded ? (
-        <>
-          <Tiles
-            items={matches.map(([name, hint], i) => [
-              name,
-              hint,
-              () => toggle(name),
-              [
-                I.Wallet,
-                I.ReceiptText,
-                I.ArrowRightLeft,
-                I.PiggyBank,
-                I.ChartNoAxesColumn,
-                I.Settings,
-              ][i],
-            ])}
-          />
-        </>
-      ) : (
-        <>
-          <Link
-            title="All categories"
-            press={() => {
-              search("");
-              toggle(null);
-            }}
-          />
-          {matches
-            .filter(([name]) => query.trim() || expanded === name)
-            .map(([name, hint, items]) => (
-              <View key={name} style={s.stack}>
-                <H size={20}>{name}</H>
-                {items.map(([title, route, , params]) => (
-                  <Row
-                    key={title}
-                    title={title}
-                    press={() => go(route, params)}
-                  />
-                ))}
-              </View>
-            ))}
-        </>
-      )}
+      <Row title="Savings rules" press={() => go("Rules")} />
     </Shell>
   );
 }

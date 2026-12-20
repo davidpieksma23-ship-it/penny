@@ -198,15 +198,45 @@ export function Goals() {
 }
 export function GoalForm() {
   const { db, save, now, nav, choose, money, p } = useApp(),
-    [name, setName] = useState(p.name || ""),
-    [amount, setAmount] = useState(p.amount || ""),
-    [months, change] = useState(6),
+    original = db.goals.find((g) => g.id === p.id),
+    [name, setName] = useState(original?.name || p.name || ""),
+    [amount, setAmount] = useState(
+      original ? String(original.target) : p.amount || "",
+    ),
+    [months, change] = useState(
+      original
+        ? Math.max(
+            1,
+            12 * (+original.deadline.slice(0, 4) - +now.slice(0, 4)) +
+              Number(original.deadline.slice(5)) -
+              Number(now.slice(5)),
+          )
+        : 6,
+    ),
     [error, warn] = useState("");
   const deadline = shift(now, months),
-    monthly = Math.ceil(((Number(amount) || 0) * 100) / months) / 100;
+    monthly =
+      Math.ceil(
+        (Math.max(0, (Number(amount) || 0) - (original ? saved(original) : 0)) *
+          100) /
+          months,
+      ) / 100;
   function submit() {
     if (!name.trim() || !valid(amount))
       return warn("Enter a name and a positive target.");
+    if (original) {
+      if (+amount < saved(original))
+        return warn("Target cannot be below existing savings.");
+      save({
+        goals: db.goals.map((g) =>
+          g.id === original.id
+            ? { ...g, name: name.trim(), target: +amount, monthly, deadline }
+            : g,
+        ),
+      });
+      nav.goBack();
+      return;
+    }
     const goal = {
       id: uid(),
       name: name.trim(),
@@ -224,9 +254,11 @@ export function GoalForm() {
       brand
       setup
       footerError={error}
-      footer={<Action title="Create goal" press={submit} />}
+      footer={
+        <Action title={original ? "Save goal" : "Create goal"} press={submit} />
+      }
     >
-      <H>Create goal</H>
+      <H>{original ? "Edit goal" : "Create goal"}</H>
       <T>Set a savings goal and plan how to reach it.</T>
 
       <Field
@@ -269,9 +301,10 @@ export function GoalForm() {
   );
 }
 export function Goal() {
-  const { db, p, go, money, today, month, now } = useApp(),
+  const { db, p, go, money, today, month, now, save } = useApp(),
     g = db.goals.find((g) => g.id === p.id);
-  const [all, more] = useState(false);
+  const [all, more] = useState(false),
+    [withdraw, setWithdraw] = useState(null);
   if (!g)
     return (
       <Shell title="Goal">
@@ -335,6 +368,49 @@ export function Goal() {
           }}
         />
       )}
+      <Row title="Edit goal" press={() => go("GoalForm", { id: g.id })} />
+      {saved(g) > 0 && (
+        <Row title="Withdraw from goal" press={() => setWithdraw("")} />
+      )}
+      {withdraw !== null && (
+        <Sheet title="Withdraw from goal" close={() => setWithdraw(null)}>
+          <T>
+            Up to {money(saved(g))}. This reduces goal progress. No bank
+            transfer is made.
+          </T>
+          <Field
+            number
+            icon={Coins}
+            label="Amount"
+            value={withdraw}
+            set={setWithdraw}
+          />
+          <Action
+            title="Confirm withdrawal"
+            disabled={!valid(withdraw) || Number(withdraw) > saved(g)}
+            press={() => {
+              save({
+                goals: db.goals.map((x) =>
+                  x.id === g.id
+                    ? {
+                        ...x,
+                        deposits: [
+                          {
+                            date: today,
+                            amount: Number(withdraw),
+                            withdrawal: true,
+                          },
+                          ...x.deposits,
+                        ],
+                      }
+                    : x,
+                ),
+              });
+              setWithdraw(null);
+            }}
+          />
+        </Sheet>
+      )}
       <Section
         title={all ? "Contribution history" : "Recent contributions"}
         action={all ? "Show less" : "See all"}
@@ -346,7 +422,7 @@ export function Goal() {
           title={short(d.date)}
           sub={d.date.slice(0, 4)}
           icon={CalendarDays}
-          value={"+" + money(d.amount)}
+          value={(d.withdrawal ? "−" : "+") + money(d.amount)}
         />
       ))}
       {!g.deposits.length && (
@@ -618,87 +694,96 @@ export function Report() {
 }
 export function Notifications() {
   const { db, L, go, m, money, save, today } = useApp(),
-    alerts = thresholds(L, db.threshold ?? 80);
+    [filter, select] = useState(0);
   React.useEffect(() => {
     if (!db.read) save({ read: true });
   }, []);
+  const rows = [],
+    seen = db.openedNotices || [];
+  if (pendingRollover(db, today))
+    rows.push([
+      "roll" + m,
+      "Review unused money",
+      "Check your balances before approval.",
+      "Rollover",
+      undefined,
+      true,
+    ]);
+  if (db.alerts[0])
+    for (const a of thresholds(L, db.threshold ?? 80))
+      rows.push([
+        "limit" + m + "-" + a.i + "-" + a.spent,
+        db.names[a.i],
+        money(a.spent) + " of " + money(a.limit),
+        "Category",
+        { i: a.i },
+        true,
+      ]);
+  if (db.alerts[1])
+    for (const b of L.pending)
+      rows.push([
+        "bill" + b.id + stamp(m, b.day),
+        b.name + " due " + short(stamp(m, b.day)),
+        money(b.price) +
+          " · " +
+          (b.day < L.until
+            ? "Overdue"
+            : b.day === L.until
+              ? "Due today"
+              : "Upcoming"),
+        "Bills",
+        { billId: b.id, period: m, occurrence: b.occurrence },
+        true,
+      ]);
+  rows.push([
+    "week" + today,
+    "Weekly reflection",
+    "Review your week",
+    "Reflection",
+  ]);
+  if (db.alerts[2])
+    rows.push([
+      "plan" + m,
+      monthName(m) + " budget created",
+      "Your monthly budget is ready.",
+      "Budget",
+    ]);
+  const visible = rows.filter(
+    ([key, , , , , action]) =>
+      filter === 0 || (filter === 1 ? action : seen.includes(key)),
+  );
   return (
-    <Shell title="Penny" brand>
-      <Banner title="Notifications" art="face" tone={1} />
-      {pendingRollover(db, today) && (
-        <Row
-          title="Approve month-end savings?"
-          sub="Check your real balances first."
-          icon={Wallet}
-          press={() => go("Rollover")}
-        />
-      )}
-      <Row
-        title="Weekly reflection"
-        icon={CalendarDays}
-        press={() => go("Reflection")}
+    <Shell title="Notifications">
+      <Chips
+        items={["All", "Action needed", "Read"]}
+        index={filter}
+        change={select}
       />
-      {db.alerts[0] &&
-        (alerts.length ? (
-          alerts.map(({ i, ratio, spent, limit }) => (
-            <Row
-              key={i}
-              box
-              title={
-                db.names[i] +
-                (limit
-                  ? " · " + Math.round(ratio * 100) + "% used"
-                  : " · No allocation")
-              }
-              sub={money(spent) + " of " + money(limit)}
-              icon={catIcon(i)}
-              press={() => go("Category", { i })}
-            >
-              <View style={{ marginTop: 8 }}>
-                <Bar value={Math.min(1, ratio)} />
-              </View>
-            </Row>
-          ))
-        ) : (
-          <Panel>
-            <T b>
-              All categories are below your {db.threshold ?? 80}% threshold.
-            </T>
-          </Panel>
-        ))}
-      {db.alerts[1] &&
-        L.pending.map((b) => (
-          <Row
-            key={b.id}
-            box
-            icon={billIcon(b)}
-            title={b.name + " due " + short(stamp(m, b.day))}
-            sub={
-              money(b.price) +
-              " · " +
-              (b.day > L.until
-                ? b.day - L.until + " days left"
-                : b.day === L.until
-                  ? "Due today"
-                  : "Overdue")
-            }
-            press={() => go("Bills", { billId: b.id, period: m })}
-          />
-        ))}
-      {db.alerts[2] && (
-        <Row
-          box
-          icon={CalendarDays}
-          title={monthName(m) + " budget created"}
-          sub="Your monthly budget is ready."
-          press={() => go("Budget")}
-        />
+      {!visible.length && (
+        <T>
+          {filter === 1
+            ? "Nothing needs your attention."
+            : "No opened notifications yet."}
+        </T>
       )}
-      {!db.alerts.some(Boolean) && <T>In-app notifications are off.</T>}
+      {visible.map(([key, title, sub, route, params]) => (
+        <Row
+          key={key}
+          title={title}
+          sub={sub}
+          icon={seen.includes(key) ? CalendarDays : Bell}
+          box={!seen.includes(key)}
+          press={() => {
+            if (!seen.includes(key))
+              save({ openedNotices: [...seen.slice(-99), key] });
+            go(route, params);
+          }}
+        />
+      ))}
       <Row
-        icon={Bell}
         title="Manage notifications"
         sub="Phone reminders and in-app alerts"
+        icon={Bell}
         press={() => go("Preferences", { reminders: true })}
       />
     </Shell>

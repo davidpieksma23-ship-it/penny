@@ -99,7 +99,7 @@ export function monthFromCash(db, today) {
 export function subscriptions(db, today) {
   const m = today.slice(0, 7);
   return db.bills
-    .filter((b) => b.subscription)
+    .filter((b) => b.subscription && !b.paused)
     .map((b) => {
       let period = b.start > m ? b.start : m;
       while (

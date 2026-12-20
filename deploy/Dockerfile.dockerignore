@@ -12,3 +12,9 @@ deploy/*
 !providers.mjs
 !driveAccess.js
 !chatImages.mjs
+
+!whatsapp.mjs
+!wallet.js
+!data.js
+!legal.js
+!legalPage.mjs

@@ -1,3 +1,4 @@
+import {whatsapp} from "./whatsapp.mjs";
 import { legalPage } from "./legalPage.mjs";
 import { chatImages,validPhotoId } from "./chatImages.mjs";
 import {cleanReply} from "./chat.js";
@@ -108,6 +109,7 @@ export function pennyServer(file, origin, send, coach, clerk, speak = elevenVoic
   const replyCaches = new Map();
   const pendingReplies = new Map();
   const db = database(file);
+  const wa=whatsapp(db);
   let pending = 0;
   const attempts = new Map();
   const server = createServer(async (req, res) => {
@@ -142,13 +144,18 @@ export function pennyServer(file, origin, send, coach, clerk, speak = elevenVoic
     if (req.method === "GET" && req.url.split("?")[0] === "/health") {
       try {
         await db.check();
-        res.setHeader("X-Penny-Version", "3.3.31");
-        return reply(200, { ok: true, chatImages:!!images, guidance:!!coach, primaryProvider:coach?.primaryProvider, textModel:coach?.textModel, vision:!!(images && coach?.visionModel) });
+        res.setHeader("X-Penny-Version", "3.3.32");
+        return reply(200, { ok: true, whatsapp:wa.enabled, chatImages:!!images, guidance:!!coach, primaryProvider:coach?.primaryProvider, textModel:coach?.textModel, vision:!!(images && coach?.visionModel) });
       } catch {
         return fail(503, "Database unavailable or schema missing.");
       }
     }
     try {
+      if(req.method==="GET"&&req.url.split("?")[0]==="/v1/whatsapp/webhook"){
+ const challenge=wa.challenge(new URL(req.url,"https://localhost").searchParams);
+ if(!challenge)return fail(403,"Verification failed.");
+ res.writeHead(200,{"content-type":"text/plain"});return res.end(challenge);
+ }
       const post = req.method === "POST";
       let data = {};
       if (post) {
@@ -160,7 +167,9 @@ export function pennyServer(file, origin, send, coach, clerk, speak = elevenVoic
             return fail(413, "Budget exceeds 4 MB. Export it locally instead.");
           chunks.push(chunk);
         }
-        data = JSON.parse(Buffer.concat(chunks).toString());
+        const raw=Buffer.concat(chunks);
+        if(req.url==="/v1/whatsapp/webhook")return await wa.webhook(raw,req.headers["x-hub-signature-256"])?reply(200,{ok:true}):fail(403,"Invalid callback.");
+        data = JSON.parse(raw.toString());
       }
       if (
         post &&
@@ -306,6 +315,10 @@ export function pennyServer(file, origin, send, coach, clerk, speak = elevenVoic
         session = { email, subject, clerk: true, googleIds:identity.googleIds };
       }
       if (!session) return fail(401, "Session expired. Sign in again.");
+      if(post&&req.url==="/v1/whatsapp"){
+        const result=await wa.account(session.email,data)
+        return result.error?fail(400,result.error):reply(200,result)
+      }
       if (post && req.url === "/v1/drive") {
         if (!session.clerk) return fail(403,"Sign in with Google first.");
         const ids = session.googleIds || [];

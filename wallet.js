@@ -80,3 +80,16 @@ export function insufficientFunds(db, changes) {
   }
   return null;
 }
+
+// Test the same proposed ledger with only the draft payment source changed.
+export function fundedAlternatives(db, entry) {
+  if (!entry || entry.cat === -1 || entry.refund) return [];
+  const rest = db.rows.filter((r) => r.id !== entry.id);
+  return db.accounts.filter(
+    (name) =>
+      name !== entry.method &&
+      name !== entry.to &&
+      balance(db, name) !== null &&
+      !insufficientFunds(db, { rows: [{ ...entry, method: name }, ...rest] }),
+  );
+}

@@ -63,3 +63,14 @@ test("older deficits can be corrected but never deepened", () => {
     null,
   );
 });
+import { fundedAlternatives } from "./wallet.js";
+test("suggest only accounts that can fund the exact draft, excluding the transfer destination", () => {
+  const draft = { ...spend, id: "a" };
+  assert.deepEqual(fundedAlternatives(db, draft), ["Bank"]);
+  assert.deepEqual(fundedAlternatives(db, { ...draft, amount: 800.01 }), []);
+  assert.deepEqual(
+    fundedAlternatives(db, { ...draft, cat: -2, to: "Bank" }),
+    [],
+  );
+  assert.equal(draft.method, "Cash");
+});

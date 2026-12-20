@@ -1,3 +1,7 @@
+import { FundsSheet } from "./FundsSheet";
+import { capturePoint, stampNew } from "./purchaseCapture";
+import * as Network from "expo-network";
+import * as Location from "expo-location";
 import { Legal } from "./LegalScreens";
 import { AccountDeleted } from "./DeleteAccount";
 import { Help } from "./Help";
@@ -25,7 +29,6 @@ import { Debts } from "./Debts";
 import React, { useState, useEffect, useRef } from "react";
 import {
   View,
-  Alert,
   StatusBar,
   NativeModules,
   Platform,
@@ -373,24 +376,39 @@ function BudgetApp() {
   theme(dark);
   const currentBudget = useRef(db);
   currentBudget.current = db;
-  function save(changes) {
+  function save(changes, record = false, draftPayment) {
     const current = currentBudget.current;
     if (typeof changes === "function") changes = changes(current);
     if (!changes) return;
     const issue = insufficientFunds(current, changes);
     if (issue) {
-      const message =
-        issue.available === null
-          ? "Confirm the balance of " + issue.name + " in Accounts first."
-          : issue.name +
-            " has " +
-            money(issue.available, true) +
-            ". This change would leave it short by " +
-            money(issue.short, true) +
-            ". Choose another account or correct the amount.";
-      if (Platform.OS === "web") window.alert(message);
-      else Alert.alert("Insufficient funds", message);
+      Keyboard.dismiss();
+      popup({ funds: { issue, ...draftPayment } });
       return false;
+    }
+    if (record === true && changes.rows && !demo) {
+      const stamped = stampNew(current.rows, changes.rows, new Date());
+      changes = { ...changes, rows: stamped.rows };
+      if (stamped.ids.size && current.autoPins !== false) {
+        const targets = new Set(
+          stamped.rows.filter((t) => stamped.ids.has(t.id)),
+        );
+        capturePoint(Network, Location).then((pin) => {
+          if (!pin) return;
+          save((latest) => {
+            if (
+              latest.autoPins === false ||
+              !latest.rows.some((t) => targets.has(t))
+            )
+              return;
+            return {
+              rows: latest.rows.map((t) =>
+                targets.has(t) ? { ...t, purchasePin: pin } : t,
+              ),
+            };
+          });
+        });
+      }
     }
     const next = { ...current, ...changes };
     currentBudget.current = next;
@@ -546,7 +564,10 @@ function BudgetApp() {
               ))}
             </Stack.Navigator>
           </NavigationContainer>
-          {modal && !locked && (
+          {modal?.funds && !locked && (
+            <FundsSheet {...modal.funds} close={() => popup(null)} />
+          )}
+          {modal && !modal.funds && !locked && (
             <Sheet title={modal.title} close={() => popup(null)}>
               {modal.calendar ? (
                 <View style={s.panel}>

@@ -765,7 +765,12 @@ export function Entry() {
       note,
     };
     if (split === true) return nav.navigate("Split", { entry: t });
-    if (save({ rows: [t, ...db.rows.filter((r) => r.id !== t.id)] }) === false)
+    if (
+      save({ rows: [t, ...db.rows.filter((r) => r.id !== t.id)] }, !item, {
+        entry: t,
+        pay,
+      }) === false
+    )
       return;
     if (item) nav.goBack();
     else nav.replace("Details", { id: t.id });
@@ -1042,21 +1047,24 @@ export function Bills() {
   }
   function paid() {
     if (
-      save({
-        rows: [
-          {
-            name: draft.name,
-            id: uid(),
-            bill: draft.id,
-            period: draft.period || m,
-            amount: +draft.price,
-            day: stamp(m, L.until),
-            cat: 3,
-            method: db.accounts[account],
-          },
-          ...db.rows,
-        ],
-      }) === false
+      save(
+        {
+          rows: [
+            {
+              name: draft.name,
+              id: uid(),
+              bill: draft.id,
+              period: draft.period || m,
+              amount: +draft.price,
+              day: stamp(m, L.until),
+              cat: 3,
+              method: db.accounts[account],
+            },
+            ...db.rows,
+          ],
+        },
+        true,
+      ) === false
     )
       return;
     report(draft.name + " marked paid.");

@@ -41,7 +41,7 @@ function postgresQuery(sql) {
   let n = 0;
   return sql
     .replace(
-      /\b(FROM|INTO|UPDATE) (users|codes|sessions|members|homes|shared|clerk_users)\b/gi,
+      /\b(FROM|INTO|UPDATE|REFERENCES|CREATE TABLE IF NOT EXISTS) (wa_links|wa_receipts|users|codes|sessions|members|homes|shared|clerk_users)\b/gi,
       "$1 penny.$2",
     )
     .replace(
@@ -73,12 +73,16 @@ export function database(file) {
       get: (sql, ...args) => db.prepare(sql).get(...args),
       all: (sql, ...args) => db.prepare(sql).all(...args),
       run: (sql, ...args) => db.prepare(sql).run(...args),
-      async batch(queries, beforeCommit) {
+      async batch(queries, beforeCommit, requireChanges = false) {
         // Never yield during a transaction on the shared SQLite connection.
         if (beforeCommit) await beforeCommit();
         db.exec("BEGIN");
         try {
-          for (const [sql, ...args] of queries) db.prepare(sql).run(...args);
+          for (const [sql, ...args] of queries) {
+            const result = db.prepare(sql).run(...args);
+            if (requireChanges && !result.changes)
+              throw Error("Concurrent write");
+          }
           db.exec("COMMIT");
         } catch (e) {
           db.exec("ROLLBACK");
@@ -109,12 +113,15 @@ export function database(file) {
     run: async (sql, ...args) => ({
       changes: (await query(sql, args)).rowCount,
     }),
-    async batch(queries, beforeCommit) {
+    async batch(queries, beforeCommit, requireChanges = false) {
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
-        for (const [sql, ...args] of queries)
-          await client.query(postgresQuery(sql), args);
+        for (const [sql, ...args] of queries) {
+          const result = await client.query(postgresQuery(sql), args);
+          if (requireChanges && !result.rowCount)
+            throw Error("Concurrent write");
+        }
         // A rejected identity deletion must leave the account recoverable.
         if (beforeCommit) await beforeCommit();
         await client.query("COMMIT");

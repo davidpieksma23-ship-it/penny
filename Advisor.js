@@ -66,8 +66,10 @@ export function Approval({ proposal: p, set, done }) {
           press={() => {
             let change;
             if (
-              save((current) => (change = applyProposal(p, current, today))) ===
-              false
+              save(
+                (current) => (change = applyProposal(p, current, today)),
+                true,
+              ) === false
             )
               return;
             if (!change)

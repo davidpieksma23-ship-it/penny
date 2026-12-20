@@ -13,7 +13,7 @@ export const documents = {
       ],
       [
         "Spending replay and WhatsApp",
-        "Optional purchase locations, times and saved WhatsApp numbers are stored with your budget and included in sync and backups. Pinning a location or searching for a store can request foreground location permission. Store searches send your search text to the device geocoder. Checking a pin opens its coordinates in Google Maps. Loading street tiles sends the map area and IP address to OpenStreetMap. Opening a WhatsApp draft shares the selected transaction summary and phone number with WhatsApp. Shared text stays in review until you choose to use it. Remove sensitive details before sending messages to online AI. Copies in WhatsApp remain under your control there.",
+        "When you record a current purchase online and grant foreground location access, Penny can attach your device’s location at entry time. Disable automatic pins in purchase details or revoke device permission. Pins and times sync with your budget. Viewing a pin shares coordinates and your IP with Google Maps. Animated routes request street tiles from OpenStreetMap. Store searches use the device geocoder. WhatsApp drafts share the recipient number and selected summary with WhatsApp. A linked Penny Business chat receives messages and your sender number through Meta. Penny stores a keyed phone identifier, link expiry, time zone and temporary message identifiers to prevent duplicate entries. Commands can save transactions directly to your cloud budget and return financial details to that chat. Send STOP or disconnect in Penny to unlink. Copies in WhatsApp remain under your control there.",
       ],
       [
         "Your device and account",

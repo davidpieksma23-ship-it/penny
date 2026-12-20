@@ -1,3 +1,5 @@
+import { WhatsAppChat } from "./WhatsAppChat";
+import GooglePlace from "./GooglePlace";
 import { Arrive } from "./Motion";
 import React, { useState, useEffect } from "react";
 import {
@@ -59,6 +61,9 @@ export function Place({ t }) {
   );
   const [pin, mark] = useState(t.purchasePin);
   const [address, editAddress] = useState("");
+  useEffect(() => {
+    mark(t.purchasePin);
+  }, [t.purchasePin]);
   async function locate(search = false) {
     wait(true);
     warn("");
@@ -93,9 +98,27 @@ export function Place({ t }) {
     <Panel tone={2}>
       <H size={20}>Spending replay</H>
       <T>
-        Optional. Only use your current location if you’re at the purchase.
-        Saved pins travel with your budget and backups.
+        Penny records the time when you log a purchase today. With permission,
+        it pins your phone’s location while online. Check the pin if you paid
+        somewhere else. Pins sync with your budget.
       </T>
+      <Link
+        title={
+          db.autoPins === false
+            ? "Enable automatic pins"
+            : "Turn off automatic pins"
+        }
+        press={async () => {
+          if (db.autoPins !== false) return save({ autoPins: false });
+          const permission = await Location.requestForegroundPermissionsAsync();
+          if (!permission.granted)
+            return warn(
+              "Allow location in phone settings to enable automatic pins.",
+            );
+          save({ autoPins: true });
+          warn("Automatic pins enabled.");
+        }}
+      />
       <Field
         label="Purchase time · HH:mm"
         value={time}
@@ -241,12 +264,71 @@ function Marker({ x, y }) {
 function MapPanel({ rows, index, active }) {
   const { money, db, save, go } = useApp();
   const item = rows[index];
-  const online = !!db.streetTiles;
+  const online = true;
+  const [route, showRoute] = useState(false);
+  const [blocked, block] = useState(false);
+  const [message, report] = useState("");
+  const pin = item.purchasePin;
+  const coordinates = validPin(pin) ? pin.join(",") : null;
+  const google = coordinates && !route && !blocked;
+  const maps = coordinates
+    ? "https://www.google.com/maps/search/?api=1&query=" + coordinates
+    : null;
+  const openMap = () =>
+    Linking.openURL(maps).catch(() =>
+      report("Unable to open Google Maps. Check your connection."),
+    );
+
   const height = active ? 330 : 215;
   const [width, resize] = useState(0),
     [failed, fail] = useState(false);
   const pins = rows.filter((t) => validPin(t.purchasePin));
-  if (!pins.length)
+  if (google)
+    return (
+      <View style={{ gap: 9 }}>
+        <Arrive key={item.id} kind="slide">
+          <Btn
+            onPress={() => go("Details", { id: item.id })}
+            style={{
+              ...between,
+              backgroundColor: "#ffeba1",
+              padding: 12,
+              borderRadius: 18,
+            }}
+          >
+            <View style={{ flex: 1 }}>
+              <H size={18}>{item.name}</H>
+              <T>{db.names[item.cat]}</T>
+            </View>
+            <T b>{money(item.amount, true)}</T>
+          </Btn>
+        </Arrive>
+        <View
+          style={{
+            height,
+            borderRadius: 20,
+            overflow: "hidden",
+            backgroundColor: "#f4ecde",
+          }}
+        >
+          <GooglePlace
+            key={coordinates}
+            url={
+              "https://maps.google.com/maps?q=" +
+              coordinates +
+              "&z=16&output=embed"
+            }
+            failed={() => block(true)}
+          />
+        </View>
+        <View style={between}>
+          <Link title="Open Google Maps" press={openMap} />
+          <Link title="Animated route" press={() => showRoute(true)} />
+        </View>
+        {!!message && <T>{message}</T>}
+      </View>
+    );
+  if (!pins.length || (!coordinates && active))
     return (
       <Panel tone={2}>
         <Arrive key={item.id} kind="slide">
@@ -259,8 +341,7 @@ function MapPanel({ rows, index, active }) {
           />
         </Arrive>
         <T>
-          Open a purchase below to add its time and place. You can replay
-          amounts without locations.
+          No pin was recorded for this purchase. You can still replay amounts.
         </T>
       </Panel>
     );
@@ -404,24 +485,22 @@ function MapPanel({ rows, index, active }) {
         {pins.length} of {rows.length} pinned · Dots connect purchases, not your
         actual route.{failed ? " Some streets could not load." : ""}
       </T>
-      {online && (
-        <Link
-          title="Hide street maps"
-          press={() => save({ streetTiles: false })}
-        />
+      {blocked && (
+        <T>Google Maps could not load. Showing the route with OpenStreetMap.</T>
       )}
-      {!online && (
-        <>
-          <T size={14}>
-            Loading streets shares the visible area and your IP with
-            OpenStreetMap.
-          </T>
+      {coordinates && (
+        <View style={between}>
+          <Link title="Open Google Maps" press={openMap} />
           <Link
-            title="Enable street maps for Replay"
-            press={() => save({ streetTiles: true })}
+            title="Google map view"
+            press={() => {
+              block(false);
+              showRoute(false);
+            }}
           />
-        </>
+        </View>
       )}
+      {!!message && <T>{message}</T>}
     </View>
   );
 }
@@ -700,6 +779,7 @@ export function WhatsApp() {
     .filter((item) => item[1] !== "WhatsApp");
   return (
     <Shell title="WhatsApp">
+      {!p.id && !p.shared && <WhatsAppChat />}
       {p.id && !t ? (
         <T>This transaction is no longer available.</T>
       ) : p.shared ? null : (

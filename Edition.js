@@ -1,3 +1,4 @@
+import { Arrive } from "./Motion";
 import { pendingRollover } from "./rolloverLogic";
 import { Banner, Tiles } from "./Panels";
 import { Tour } from "./Tour";
@@ -90,55 +91,70 @@ function Home() {
           tourScroll={scroll}
           addRef={targets.add}
         >
-          <Btn label="Ask Penny" onPress={() => open("Companion")}>
-            <View style={s.split}>
-              <View style={s.fill}>
-                <H size={24}>Hi, {db.nickname || db.name || "Friend"}!</H>
-                <T>Ask Penny →</T>
+          <Arrive skip={tour}>
+            <Btn label="Ask Penny" onPress={() => open("Companion")}>
+              <View style={s.split}>
+                <View style={s.fill}>
+                  <H size={24}>Hi, {db.nickname || db.name || "Friend"}!</H>
+                  <T>Ask Penny →</T>
+                </View>
+                {db.showPenny !== false && (
+                  <Arrive kind="pop" skip={tour} delay={180}>
+                    <Print id="peek" max={115} />
+                  </Arrive>
+                )}
               </View>
-              {db.showPenny !== false && <Print id="peek" max={115} />}
-            </View>
-          </Btn>
-          <Btn
-            style={{
-              backgroundColor: "#ffeba1",
-              padding: 16,
-              borderRadius: 22,
-              gap: 5,
-            }}
-            targetRef={targets.safe}
-            label={
-              !db.hidden && f?.free < 0
-                ? f?.flexible
-                  ? "Cash shortfall"
-                  : "Shortfall before payday"
-                : "Safe to spend"
-            }
-            onPress={() => open("Safe")}
-          >
-            <T b size={24}>
-              {!db.hidden && f?.free < 0
-                ? f?.flexible
-                  ? "Cash shortfall"
-                  : "Shortfall before payday"
-                : "Safe to spend"}
-            </T>
-            <Figure size={44}>
-              {db.hidden ? "••••" : f ? money(Math.abs(f.free)) : "Set balance"}
-            </Figure>
-            {f && !db.hidden && (
-              <T b size={18}>
-                {money(f.perDay, true)} a day ·{" "}
-                {f.flexible
-                  ? money(round(f.perDay * 7), true) + " a week"
-                  : f.count + (f.count === 1 ? " day left" : " days left")}
+            </Btn>
+          </Arrive>
+          <Arrive skip={tour} delay={70}>
+            <Btn
+              style={{
+                backgroundColor: "#ffeba1",
+                padding: 16,
+                borderRadius: 22,
+                gap: 5,
+              }}
+              targetRef={targets.safe}
+              label={
+                !db.hidden && f?.free < 0
+                  ? f?.flexible
+                    ? "Cash shortfall"
+                    : "Shortfall before payday"
+                  : "Safe to spend"
+              }
+              onPress={() => open("Safe")}
+            >
+              <T b size={24}>
+                {!db.hidden && f?.free < 0
+                  ? f?.flexible
+                    ? "Cash shortfall"
+                    : "Shortfall before payday"
+                  : "Safe to spend"}
               </T>
-            )}
-            <T style={{ textDecorationLine: "underline" }}>
-              {f ? "See the breakdown" : "Set up your accounts"}
-            </T>
-          </Btn>
-          <View
+              <Figure size={44}>
+                {db.hidden
+                  ? "••••"
+                  : f
+                    ? money(Math.abs(f.free))
+                    : "Set balance"}
+              </Figure>
+              {f && !db.hidden && (
+                <T b size={18}>
+                  {money(f.perDay, true)} a day ·{" "}
+                  {f.flexible
+                    ? money(round(f.perDay * 7), true) + " a week"
+                    : f.count + (f.count === 1 ? " day left" : " days left")}
+                </T>
+              )}
+              <T style={{ textDecorationLine: "underline" }}>
+                {f ? "See the breakdown" : "Set up your accounts"}
+              </T>
+            </Btn>
+          </Arrive>
+          <Arrive
+            skip={tour}
+            delay={145}
+            kind="slide"
             style={{
               padding: 12,
               backgroundColor: "#e9d8ff",
@@ -146,7 +162,7 @@ function Home() {
             }}
           >
             <Pace />
-          </View>
+          </Arrive>
           {!demo && !!syncStatus && <T size={14}>{syncStatus}</T>}
           <H size={21}>Quick actions</H>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
@@ -176,7 +192,14 @@ function Home() {
                     ][i],
                   }}
                 >
-                  <Icon size={24} />
+                  <Arrive
+                    skip={tour}
+                    delay={215 + i * 48}
+                    kind="pop"
+                    style={{ alignSelf: "flex-start" }}
+                  >
+                    <Icon size={24} />
+                  </Arrive>
                   <T b size={17}>
                     {title}
                   </T>

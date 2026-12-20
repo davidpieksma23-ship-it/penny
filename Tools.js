@@ -1,3 +1,4 @@
+import { Arrive } from "./Motion";
 import { rolloverReview } from "./rolloverLogic";
 import { Banner, Tiles, Panel as Tint } from "./Panels";
 import { BillAlerts } from "./BillAlerts";
@@ -994,9 +995,40 @@ export function Companion() {
     >
       {!messages.length && (
         <View style={[s.fill, s.center, { gap: 12 }]}>
-          <Print id="face" max={84} />
-          <H size={21}>What’s on your mind?</H>
-          <T c={gray}>Ask about bills, savings or a purchase.</T>
+          <Arrive kind="pop" delay={85}>
+            <Print id="face" max={84} />
+          </Arrive>
+          <Arrive delay={130}>
+            <H size={21}>What’s on your mind?</H>
+          </Arrive>
+          <Arrive delay={180}>
+            <T c={gray}>Ask about bills, savings or a purchase.</T>
+          </Arrive>
+          <View style={s.row}>
+            {["What can I spend today?", "Which bills are due?"].map(
+              (prompt, i) => (
+                <Arrive
+                  key={prompt}
+                  style={s.fill}
+                  kind="slide"
+                  delay={220 + i * 75}
+                >
+                  <Btn
+                    onPress={() => type(prompt)}
+                    style={{
+                      backgroundColor: i ? "#ffd4e1" : "#d6f3df",
+                      padding: 13,
+                      borderRadius: 18,
+                      minHeight: 85,
+                      justifyContent: "center",
+                    }}
+                  >
+                    <T b>{prompt}</T>
+                  </Btn>
+                </Arrive>
+              ),
+            )}
+          </View>
         </View>
       )}
       {messages.map((v, i) => (

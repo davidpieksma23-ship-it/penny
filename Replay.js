@@ -1,3 +1,4 @@
+import { Arrive } from "./Motion";
 import React, { useState, useEffect } from "react";
 import {
   View,
@@ -50,21 +51,35 @@ export function Place({ t }) {
       rows: db.rows.map((r) => (r.id === t.id ? { ...r, ...patch } : r)),
     });
   }
+  const previous = db.rows.find(
+    (r) =>
+      r.id !== t.id &&
+      r.name?.trim().toLowerCase() === t.name?.trim().toLowerCase() &&
+      validPin(r.purchasePin),
+  );
   const [pin, mark] = useState(t.purchasePin);
-  async function locate() {
+  const [address, editAddress] = useState("");
+  async function locate(search = false) {
     wait(true);
     warn("");
     try {
       if (!(await Location.requestForegroundPermissionsAsync()).granted)
         throw Error();
-      const { coords } = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.High,
-      });
+      const coords = search
+        ? (await Location.geocodeAsync(address.trim()))[0]
+        : (
+            await Location.getCurrentPositionAsync({
+              accuracy: Location.Accuracy.High,
+            })
+          ).coords;
+      if (!coords) return warn("No match. Try the street and city.");
       const point = [coords.latitude, coords.longitude].map(
         (x) => +x.toFixed(4),
       );
       if (!validPin(point)) throw Error();
+      write("");
       mark(point);
+      warn("Check the pin before saving.");
     } catch {
       warn(
         "Location unavailable. Check permissions or enter coordinates manually.",
@@ -90,8 +105,45 @@ export function Place({ t }) {
       <T b>{validPin(pin) ? pin.join(", ") : "No place pinned"}</T>
       <Link
         title={busy ? "Finding location…" : "Use my current location"}
-        press={busy ? undefined : locate}
+        press={busy ? undefined : () => locate(false)}
       />
+      {Platform.OS === "android" && (
+        <>
+          <Field
+            label="Store branch, street and city"
+            value={address}
+            set={editAddress}
+            placeholder="Search for a past purchase"
+          />
+          <T size={13}>
+            Search sends the address to your phone’s map provider. Check the
+            result before saving.
+          </T>
+          {address.trim() && !busy ? (
+            <Link title="Find store" press={() => locate(true)} />
+          ) : null}
+        </>
+      )}
+      {validPin(pin) && (
+        <Link
+          title="Check pin in Maps"
+          press={() =>
+            Linking.openURL(
+              "https://www.google.com/maps/search/?api=1&query=" +
+                pin.join(","),
+            ).catch(() => warn("Could not open Maps."))
+          }
+        />
+      )}
+      {previous && (
+        <Link
+          title={"Same branch as " + short(previous.day) + "? Reuse pin"}
+          press={() => {
+            mark(previous.purchasePin);
+            write("");
+          }}
+        />
+      )}
       <Field
         label="Or paste latitude, longitude"
         value={coords}
@@ -131,13 +183,38 @@ export function Place({ t }) {
     </Panel>
   );
 }
+function Camera({ x, y, children }) {
+  const reduced = useMotionOff();
+  const offset = React.useRef(new Animated.ValueXY({ x, y })).current;
+  useEffect(() => {
+    const motion = Animated.timing(offset, {
+      toValue: { x, y },
+      duration: reduced ? 0 : 1050,
+      useNativeDriver: Platform.OS !== "web",
+    });
+    motion.start();
+    return () => motion.stop();
+  }, [offset, x, y, reduced]);
+  return (
+    <Animated.View
+      style={{
+        position: "absolute",
+        left: 0,
+        top: 0,
+        transform: offset.getTranslateTransform(),
+      }}
+    >
+      {children}
+    </Animated.View>
+  );
+}
 function Marker({ x, y }) {
   const position = React.useRef(new Animated.ValueXY({ x, y })).current;
   const reduced = useMotionOff();
   useEffect(() => {
     const motion = Animated.timing(position, {
       toValue: { x, y },
-      duration: reduced ? 0 : 650,
+      duration: reduced ? 0 : 1050,
       useNativeDriver: Platform.OS !== "web",
     });
     motion.start();
@@ -161,14 +238,26 @@ function Marker({ x, y }) {
     />
   );
 }
-function MapPanel({ rows, index }) {
+function MapPanel({ rows, index, active }) {
+  const { money, db, save, go } = useApp();
+  const item = rows[index];
+  const online = !!db.streetTiles;
+  const height = active ? 330 : 215;
   const [width, resize] = useState(0),
-    [online, enable] = useState(false),
     [failed, fail] = useState(false);
   const pins = rows.filter((t) => validPin(t.purchasePin));
   if (!pins.length)
     return (
       <Panel tone={2}>
+        <Arrive key={item.id} kind="slide">
+          <H size={20}>
+            {item.name} · {money(item.amount, true)}
+          </H>
+          <Link
+            title="Add store location"
+            press={() => go("Details", { id: item.id })}
+          />
+        </Arrive>
         <T>
           Open a purchase below to add its time and place. You can replay
           amounts without locations.
@@ -179,71 +268,125 @@ function MapPanel({ rows, index }) {
     width > 80
       ? project(
           pins.map((t) => t.purchasePin),
-          width,
-          238,
+          active ? width * 1.65 : width,
+          active ? height * 1.65 : height,
         )
       : { points: [], tiles: [] };
   const count = rows
     .slice(0, index + 1)
     .filter((t) => validPin(t.purchasePin)).length;
+  const [px, py] = points[count - 1] || points[0] || [0, 0];
+  const x = active ? Math.max(-width * 0.65, Math.min(0, width / 2 - px)) : 0;
+  const y = active
+    ? Math.max(-height * 0.65, Math.min(0, height * 0.55 - py))
+    : 0;
   return (
     <View style={{ gap: 7 }}>
       <View
         onLayout={(e) => resize(e.nativeEvent.layout.width)}
         style={{
-          height: 238,
+          height,
           backgroundColor: "#d9efe5",
           borderRadius: 22,
           overflow: "hidden",
         }}
       >
-        {online &&
-          tiles.map(({ uri, left, top }) => (
-            <Image
-              key={uri}
-              source={{
-                uri,
-                headers: {
-                  "User-Agent": "PennyBudget/3.3 (com.paytin.budget)",
-                },
-              }}
-              onError={() => fail(true)}
+        <Camera key={active ? "play" : "overview"} x={x} y={y}>
+          <View
+            style={{
+              width: active ? width * 1.65 : width,
+              height: active ? height * 1.65 : height,
+            }}
+          >
+            {online &&
+              tiles.map(({ uri, left, top }) => (
+                <Image
+                  key={uri}
+                  source={{
+                    uri,
+                    headers: {
+                      "User-Agent": "PennyBudget/3.3 (com.paytin.budget)",
+                    },
+                  }}
+                  onError={() => fail(true)}
+                  style={{
+                    position: "absolute",
+                    left,
+                    top,
+                    width: 256,
+                    height: 256,
+                  }}
+                />
+              ))}
+            <Svg
+              style={{ position: "absolute", left: 0, top: 0 }}
+              width={active ? width * 1.65 : width}
+              height={active ? height * 1.65 : height}
+            >
+              {count > 1 && points.length > 1 && (
+                <Polyline
+                  points={points
+                    .slice(0, count)
+                    .map((p) => p.join(","))
+                    .join(" ")}
+                  fill="none"
+                  stroke="#344dc4"
+                  strokeWidth={4}
+                  strokeDasharray="7 4"
+                />
+              )}
+              {points.map(([cx, cy], i) => (
+                <Circle
+                  key={i}
+                  cx={cx}
+                  cy={cy}
+                  r={6}
+                  stroke="#211710"
+                  strokeWidth={2}
+                  fill={i < count ? "#ff7927" : "white"}
+                />
+              ))}
+            </Svg>
+            {points[count - 1] && validPin(rows[index]?.purchasePin) && (
+              <Marker x={points[count - 1][0]} y={points[count - 1][1]} />
+            )}
+          </View>
+        </Camera>
+        {active && item && (
+          <Arrive
+            key={item.id}
+            delay={index ? 640 : 40}
+            style={{
+              position: "absolute",
+              left: 12,
+              right: 12,
+              ...(py + y < 115 ? { bottom: 32 } : { top: 12 }),
+            }}
+          >
+            <Btn
+              label={"Open " + item.name}
+              onPress={() => go("Details", { id: item.id })}
               style={{
-                position: "absolute",
-                left,
-                top,
-                width: 256,
-                height: 256,
+                borderRadius: 18,
+                padding: 12,
+                backgroundColor: "#fff8ed",
+                borderWidth: 1.5,
+                borderColor: "#211911",
+                ...between,
               }}
-            />
-          ))}
-        <Svg width="100%" height={238}>
-          {count > 1 && points.length > 1 && (
-            <Polyline
-              points={points
-                .slice(0, count)
-                .map((p) => p.join(","))
-                .join(" ")}
-              fill="none"
-              stroke="#344dc4"
-              strokeWidth={4}
-              strokeDasharray="7 4"
-            />
-          )}
-          {points.map(([cx, cy], i) => (
-            <Circle
-              key={i}
-              cx={cx}
-              cy={cy}
-              r={6}
-              stroke="#211710"
-              strokeWidth={2}
-              fill={i < count ? "#ff7927" : "white"}
-            />
-          ))}
-        </Svg>
-        {points[count - 1] && validPin(rows[index]?.purchasePin) && (
-          <Marker x={points[count - 1][0]} y={points[count - 1][1]} />
+            >
+              <View style={{ flex: 1 }}>
+                <T b numberOfLines={2}>
+                  {item.name}
+                </T>
+                <T size={13}>
+                  {db.names[item.cat]}
+                  {validPin(item.purchasePin) ? "" : " · Add location"}
+                </T>
+              </View>
+              <T b>{money(item.amount, true)}</T>
+            </Btn>
+          </Arrive>
         )}
         {online && (
           <Btn
@@ -261,13 +404,22 @@ function MapPanel({ rows, index }) {
         {pins.length} of {rows.length} pinned · Dots connect purchases, not your
         actual route.{failed ? " Some streets could not load." : ""}
       </T>
+      {online && (
+        <Link
+          title="Hide street maps"
+          press={() => save({ streetTiles: false })}
+        />
+      )}
       {!online && (
         <>
           <T size={14}>
             Loading streets shares the visible area and your IP with
             OpenStreetMap.
           </T>
-          <Link title="Show streets" press={() => enable(true)} />
+          <Link
+            title="Enable street maps for Replay"
+            press={() => save({ streetTiles: true })}
+          />
         </>
       )}
     </View>
@@ -278,7 +430,9 @@ export function Replay() {
   return <Day key={m} {...{ m, L, db, monthPicker, money, today }} />;
 }
 function Day({ m, L, db, monthPicker, money, today }) {
-  const { go } = useApp();
+  const { go, nav } = useApp();
+  useEffect(() => nav.addListener("blur", () => play(false)), [nav]);
+  const scroll = React.useRef(null);
   const [day, select] = useState(
       L.spentRows[0]?.day || (today.startsWith(m) ? today : stamp(m, 1)),
     ),
@@ -294,13 +448,13 @@ function Day({ m, L, db, monthPicker, money, today }) {
       play(false);
       return;
     }
-    const timer = setTimeout(() => seek(index + 1), 2300);
+    const timer = setTimeout(() => seek(index + 1), 3200);
     return () => clearTimeout(timer);
   }, [playing, index, last]);
   const [track, setTrack] = useState(0);
   const offset = asDate(m).getDay();
   return (
-    <Shell title="Spending replay">
+    <Shell title="Spending replay" tourScroll={scroll}>
       {step === null && (
         <>
           <View style={between}>
@@ -362,19 +516,15 @@ function Day({ m, L, db, monthPicker, money, today }) {
           </H>
           <H size={24}>{money(current?.total || 0, true)}</H>
         </View>
-        {step !== null && current && (
-          <T b>
-            {current.name} · {money(current.amount, true)}
-          </T>
-        )}
       </Panel>
       {current ? (
         <>
-          <MapPanel rows={rows} index={index} />
+          <MapPanel rows={rows} index={index} active={step !== null} />
           {step === null ? (
             <Action
               title="Replay this day"
               press={() => {
+                scroll.current?.scrollTo({ y: 0, animated: false });
                 seek(0);
                 play(last > 0);
               }}

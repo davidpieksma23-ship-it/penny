@@ -535,7 +535,9 @@ function BudgetApp() {
                       "Settings",
                     ].includes(name)
                       ? { animation: "none" }
-                      : {}
+                      : name === "Companion" && !reduced && !db.still
+                        ? { animation: "slide_from_right" }
+                        : {}
                   }
                   key={name}
                   name={name}

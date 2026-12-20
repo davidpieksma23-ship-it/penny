@@ -13,7 +13,7 @@ export const documents = {
       ],
       [
         "Spending replay and WhatsApp",
-        "Optional purchase locations, times and saved WhatsApp numbers are stored with your budget and included in sync and backups. Penny requests foreground location only when you choose to pin your position. Loading street tiles sends the map area and IP address to OpenStreetMap. Opening a WhatsApp draft shares the selected transaction summary and phone number with WhatsApp. Shared text stays in review until you choose to use it. Remove sensitive details before sending messages to online AI. Copies in WhatsApp remain under your control there.",
+        "Optional purchase locations, times and saved WhatsApp numbers are stored with your budget and included in sync and backups. Pinning a location or searching for a store can request foreground location permission. Store searches send your search text to the device geocoder. Checking a pin opens its coordinates in Google Maps. Loading street tiles sends the map area and IP address to OpenStreetMap. Opening a WhatsApp draft shares the selected transaction summary and phone number with WhatsApp. Shared text stays in review until you choose to use it. Remove sensitive details before sending messages to online AI. Copies in WhatsApp remain under your control there.",
       ],
       [
         "Your device and account",

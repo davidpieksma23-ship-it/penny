@@ -836,6 +836,7 @@ export function Settings() {
       "Account & privacy",
       [
         ["Email", Mail, () => open("Email")],
+        ["WhatsApp", Mail, () => go("WhatsApp")],
         !demo && ["Profile photo", User, () => go("Portrait")],
         !demo && [
           "Google Drive backup",

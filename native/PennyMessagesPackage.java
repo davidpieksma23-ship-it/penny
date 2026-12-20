@@ -16,7 +16,35 @@ public class PennyMessagesPackage implements ReactPackage {
  public static class Messages extends ReactContextBaseJavaModule {
  final ReactApplicationContext ctx;
  final SharedPreferences prefs;
- Messages(ReactApplicationContext c){super(c);ctx=c;active=new java.lang.ref.WeakReference<>(c);prefs=PennyListener.prefs(c);}
+ Messages(ReactApplicationContext c){super(c);ctx=c;active=new java.lang.ref.WeakReference<>(c);prefs=PennyListener.prefs(c);
+ c.addActivityEventListener(new BaseActivityEventListener(){
+ @Override public void onNewIntent(Intent intent){
+ String text=consume(intent);
+ if(text!=null&&ctx.hasActiveReactInstance())ctx.emitDeviceEvent("PennySharedText",text);
+ }
+ });
+ }
+ private String consume(Intent intent){
+ if(intent==null||!Intent.ACTION_SEND.equals(intent.getAction())||!"text/plain".equals(intent.getType()))return null;
+ try{
+ String text=intent.getStringExtra(Intent.EXTRA_TEXT);
+ intent.removeExtra(Intent.EXTRA_TEXT);
+ return text==null?null:text.substring(0,Math.min(text.length(),1500)).trim();
+ }catch(RuntimeException invalid){return null;}
+ }
+ @ReactMethod public void whatsappDraft(String url,Promise promise){
+ try{
+ if(!url.startsWith("https://wa.me/"))throw new IllegalArgumentException();
+ Intent draft=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url))
+ .setPackage("com.whatsapp").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+ ctx.startActivity(draft);
+ promise.resolve(true);
+ }catch(RuntimeException unavailable){promise.reject("UNAVAILABLE","Open personal WhatsApp first.");}
+ }
+ @ReactMethod public void sharedText(Promise promise){
+ android.app.Activity activity=ctx.getCurrentActivity();
+ promise.resolve(activity==null?null:consume(activity.getIntent()));
+ }
  public String getName(){return "PennyMessages";}
  @ReactMethod public void configure(boolean on,Promise promise){
  try{

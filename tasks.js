@@ -58,6 +58,8 @@ export const groups = [
       ["Record an expense", "Entry", "spend purchase"],
       ["Record income", "Entry", "salary donation received", { income: true }],
       ["Transfer between accounts", "Entry", "move funds", { transfer: true }],
+      ["Spending replay", "Replay", "map calendar purchases"],
+      ["WhatsApp", "WhatsApp", "share message"],
       ["Review transactions", "Activity", "history search spending"],
       [
         "Check transaction alerts",

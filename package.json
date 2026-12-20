@@ -1,6 +1,6 @@
 {
   "name": "paytin",
-  "version": "3.3.29",
+  "version": "3.3.30",
   "private": true,
   "main": "expo/AppEntry.js",
   "scripts": {
@@ -43,6 +43,7 @@
     "expo-intent-launcher": "~13.0.8",
     "expo-linear-gradient": "~15.0.8",
     "expo-local-authentication": "~17.0.9",
+    "expo-location": "~19.0.8",
     "expo-notifications": "~0.32.17",
     "expo-secure-store": "~15.0.8",
     "expo-sharing": "~14.0.8",

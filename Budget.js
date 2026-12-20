@@ -1,3 +1,4 @@
+import { Place } from "./Replay";
 import { balance, major } from "./wallet";
 import { Banner, Tiles, Panel as Tint } from "./Panels";
 import { BillAlerts } from "./BillAlerts";
@@ -646,6 +647,7 @@ export function Activity() {
       <Month />
       <Chart key={m} rows={L.spentRows} />
       <View style={s.wrap}>
+        <Link title="Spending replay" press={() => go("Replay")} />
         <Link title="Spending breakdown" press={() => go("Insights")} />
         <Link title="Import CSV" press={() => go("ImportCSV")} />
       </View>
@@ -974,6 +976,11 @@ export function Details() {
         ))}
       </View>
       <Link
+        title="Share to WhatsApp"
+        press={() => go("WhatsApp", { id: t.id })}
+      />
+      {t.cat >= 0 && <Place key={t.id} t={t} />}
+      <Link
         title="Keep a money memory"
         press={() => go("Memories", { entry: t.id })}
       />
@@ -1064,8 +1071,8 @@ export function Bills() {
         </T>
         <T>
           Adding a bill schedules a monthly payment. Penny holds it back from
-          Safe to spend when it falls within your planning period. Your budget limits stay the
-          same.
+          Safe to spend when it falls within your planning period. Your budget
+          limits stay the same.
         </T>
         <T>
           Mark it paid once to record the expense in Bills and deduct it from

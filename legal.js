@@ -1,6 +1,6 @@
 export const effective = "20 December 2026";
 const contact =
-  "For privacy requests or questions about these terms, contact the Penny developer through the channel where you received the app. Use a private message. Never send passwords, verification codes, statements or your budget file.";
+  "For privacy requests or questions about these terms, email Penny at keeystanley@gmail.com. Use a private message. Never send passwords, verification codes, statements or your budget file.";
 export const documents = {
   privacy: {
     title: "Privacy Policy",
@@ -10,6 +10,10 @@ export const documents = {
       [
         "What Penny stores",
         "Penny uses the details you enter to build your plan, calculate daily spending and show reminders. These may include your name, email, photo, currency, accounts, balances, transactions, goals, debts, bills, notes, reflections, chat history and preferences.",
+      ],
+      [
+        "Spending replay and WhatsApp",
+        "Optional purchase locations, times and saved WhatsApp numbers are stored with your budget and included in sync and backups. Penny requests foreground location only when you choose to pin your position. Loading street tiles sends the map area and IP address to OpenStreetMap. Opening a WhatsApp draft shares the selected transaction summary and phone number with WhatsApp. Shared text stays in review until you choose to use it. Remove sensitive details before sending messages to online AI. Copies in WhatsApp remain under your control there.",
       ],
       [
         "Your device and account",

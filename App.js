@@ -27,6 +27,7 @@ import {
   View,
   Alert,
   StatusBar,
+  NativeModules,
   Platform,
   Keyboard,
   DeviceEventEmitter,
@@ -35,7 +36,7 @@ import {
   useColorScheme,
 } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { NavigationContainer } from "@react-navigation/native";
+import { NavigationContainer, StackActions } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useReducedMotion } from "react-native-reanimated";
 import { useFonts } from "expo-font";
@@ -80,7 +81,10 @@ import {
   Settings,
 } from "./More";
 import { depthPages } from "./Depth";
+import { Replay, WhatsApp } from "./Replay";
 const pages = {
+  Replay,
+  WhatsApp,
   Portrait,
   ...depthPages,
   Directory: edition.Directory,
@@ -193,6 +197,32 @@ function BudgetApp() {
   const navigationRef = useRef(null);
   const [reviewRequested, requestReview] = useState(false);
   const [ready, setReady] = useState(false);
+  const [shared, receive] = useState("");
+  useEffect(() => {
+    if (Platform.OS !== "android" || !NativeModules.PennyMessages?.sharedText)
+      return;
+    const sub = DeviceEventEmitter.addListener("PennySharedText", receive);
+    NativeModules.PennyMessages.sharedText()
+      .then((v) => {
+        if (v) receive(v);
+      })
+      .catch(() => {});
+    return () => sub.remove();
+  }, []);
+  useEffect(() => {
+    if (
+      !ready ||
+      !shared ||
+      locked ||
+      !user ||
+      inAuth ||
+      demo ||
+      !navigationRef.current?.isReady()
+    )
+      return;
+    navigationRef.current.dispatch(StackActions.push("WhatsApp", { shared }));
+    receive("");
+  }, [ready, shared, locked, user, inAuth, demo]);
   useEffect(() => {
     if (Platform.OS !== "android") return;
     const open = (url) => {

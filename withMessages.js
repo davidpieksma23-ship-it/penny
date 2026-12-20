@@ -19,6 +19,24 @@ module.exports = (config) => {
   });
   withAndroidManifest(config, (c) => {
     const app = c.modResults.manifest.application[0];
+    const main = app.activity.find(
+      (a) => a.$["android:name"] === ".MainActivity",
+    );
+    const filters = (main["intent-filter"] ||= []);
+    if (
+      !filters.some((f) =>
+        f.action?.some(
+          (a) => a.$["android:name"] === "android.intent.action.SEND",
+        ),
+      )
+    )
+      filters.push({
+        action: [{ $: { "android:name": "android.intent.action.SEND" } }],
+        category: [
+          { $: { "android:name": "android.intent.category.DEFAULT" } },
+        ],
+        data: [{ $: { "android:mimeType": "text/plain" } }],
+      });
     app.service = (app.service || []).filter(
       (s) => s.$["android:name"] !== ".PennyListener",
     );

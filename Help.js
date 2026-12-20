@@ -49,7 +49,7 @@ const faqs = [
   ],
   [
     "Why is my safe-to-spend amount lower than my balance?",
-    "Start with spendable accounts. Subtract unpaid bills due before payday, protected savings, pending payments and your safety buffer. Divide what’s left by the days before payday, including today.",
+    "Start with spendable accounts. Subtract unpaid bills in the period, protected savings, pending payments and your buffer. Divide what’s left by the days until payday. For freelance work, choose No fixed income in Budget. Penny uses your chosen number of weeks instead.",
     "See the breakdown",
     "Safe",
   ],

@@ -144,9 +144,9 @@ function Safe() {
             press={() => go("Projection")}
           />
           <T c={gray}>
-            Based on recorded balances and unpaid bills before payday. Count
-            each payment once and clear pending amounts in Accounts when they
-            post. Expected pay is excluded.
+            Based on recorded balances and unpaid bills in your plan. Count each
+            payment once and clear pending amounts in Accounts when they post.
+            Expected pay is excluded.
           </T>
           {f.bills.map((b) => (
             <Row
@@ -197,7 +197,7 @@ function Projection() {
             <T>Projected · {short(series.at(-1).date)}</T>
           </View>
           <Row
-            title="Payday"
+            title={f.flexible ? "Plan boundary" : "Payday"}
             value={short(f.next.day)}
             icon={CalendarDays}
             press={() => go("Income", { edit: true })}
@@ -353,7 +353,7 @@ function Stress() {
               title={scenario.free < 0 ? "Shortfall" : "Remaining"}
               value={money(Math.abs(scenario.free))}
             />
-            <T>You’d have {money(scenario.perDay)} a day before payday.</T>
+            <T>You’d have {money(scenario.perDay)} a day during this plan.</T>
             <Print id="peek" label="Penny" />
             <Action title="Review plan" press={() => go("Budget")} />
           </>

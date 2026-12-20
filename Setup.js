@@ -1,3 +1,4 @@
+import { monthFromCash } from "./depthLogic";
 import { LegalLinks } from "./LegalScreens";
 import { resizePlan } from "./categories";
 import * as Symbols from "lucide-react-native";
@@ -24,7 +25,7 @@ import {
   SlidersHorizontal,
   HandCoins,
 } from "lucide-react-native";
-import { forecast } from "./data";
+import { forecast, flexibleIncome, coverageWeeks } from "./data";
 import { Arch, mango, Panel, Big, Art, teal } from "./Scenes";
 
 import { Penny } from "./Penny";
@@ -93,6 +94,7 @@ export const frequencies = [
   "Every two weeks",
   "Weekly",
   "Irregular",
+  flexibleIncome,
 ];
 export const personalities = ["Warm", "Playful", "Direct"];
 export const focuses = [
@@ -309,6 +311,9 @@ export function Income() {
   const { p, db, go, L, m, now, resume, today, user } = useApp();
   const [amount, set] = useState(user || p.edit ? String(L.planned) : ""),
     [freq, frequency] = useState(db.frequency),
+    [weeks, setWeeks] = useState(
+      coverageWeeks.includes(db.coverageWeeks) ? db.coverageWeeks : 4,
+    ),
     [day, payday] = useState(db.payday),
     [second, secondDay] = useState(db.secondDay || 15),
     [currency, code] = useState(db.currency),
@@ -316,10 +321,11 @@ export function Income() {
     [irregular, date] = useState(db.frequency === "Irregular" ? db.anchor : ""),
     [error, warn] = useState("");
   const choices = Array.from({ length: 31 }, (_, i) => ordinal(i + 1));
+  const flexible = freq === flexibleIncome;
   const anchorMonth = now;
   const weekly = ["Weekly", "Every two weeks"].includes(freq);
   function next() {
-    if (!valid(amount))
+    if (!flexible && !valid(amount))
       return warn("Enter monthly take-home pay greater than zero.");
     if (freq === "Twice a month" && (second <= day || day > 27))
       return warn("Choose a first day before the 28th and a later second day.");
@@ -335,14 +341,16 @@ export function Income() {
       );
     const params = {
       ...p,
-      amount: +amount,
-      source: source.trim() || "Salary",
+      amount: flexible ? sum(db.plans[m] || db.base) : +amount,
+      coverageWeeks: weeks,
+      source: flexible ? "Variable income" : source.trim() || "Salary",
       frequency: freq,
       payday: day,
       secondDay: second,
       currency,
-      anchor:
-        freq === "Irregular"
+      anchor: flexible
+        ? null
+        : freq === "Irregular"
           ? irregular
           : weekly && freq === db.frequency && day === db.payday && db.anchor
             ? db.anchor
@@ -358,32 +366,71 @@ export function Income() {
       footerError={error}
       footer={<MainButton title="Continue" press={next} />}
     >
-      <Print id="income" label="Your payday" max={290} />
-      <Field
-        label="Income source"
-        icon={BriefcaseBusiness}
-        value={source}
-        set={setSource}
-      />
-      <Field
-        label="Monthly income"
-        currency={currency}
-        number
-        icon={Wallet}
-        value={amount}
-        placeholder="0.00"
-        set={set}
-        selectTextOnFocus
-      />
-      <Select label="Currency" items={currencies} value={currency} set={code} />
+      {flexible ? (
+        <H>Plan from my balance</H>
+      ) : (
+        <Print id="income" label="Your payday" max={290} />
+      )}
       <Select
         label="Pay frequency"
         items={frequencies}
         value={freq}
-        set={frequency}
+        set={(v) => {
+          frequency(v);
+          warn("");
+        }}
         icon={Repeat}
       />
-      {freq === "Irregular" ? (
+      {flexible ? (
+        <>
+          <Panel color="#ccecff">
+            <T b c="#161419">
+              No income estimate or payday needed
+            </T>
+            <T c="#161419">
+              Penny uses money you already have, after bills and reserves.
+              Record freelance payments as income when they arrive.
+            </T>
+          </Panel>
+          <Select
+            label="How long should your money last?"
+            items={coverageWeeks.map((n) =>
+              n === 1 ? "1 week" : n + " weeks",
+            )}
+            value={weeks === 1 ? "1 week" : weeks + " weeks"}
+            set={(v) => setWeeks(parseInt(v, 10))}
+            icon={CalendarDays}
+          />
+        </>
+      ) : (
+        <>
+          <Link
+            title="I have no fixed income"
+            press={() => {
+              frequency(flexibleIncome);
+              warn("");
+            }}
+          />
+          <Field
+            label="Income source"
+            icon={BriefcaseBusiness}
+            value={source}
+            set={setSource}
+          />
+          <Field
+            label="Monthly income"
+            currency={currency}
+            number
+            icon={Wallet}
+            value={amount}
+            placeholder="0.00"
+            set={set}
+            selectTextOnFocus
+          />
+        </>
+      )}
+      <Select label="Currency" items={currencies} value={currency} set={code} />
+      {flexible ? null : freq === "Irregular" ? (
         <Field
           label="Next payday"
           placeholder="YYYY-MM-DD"
@@ -445,6 +492,10 @@ export function Opening() {
       return warn("Enter both the goal and its target.");
     const params = {
       ...p,
+      amount:
+        p.frequency === flexibleIncome
+          ? Math.max(0, round(+cash - +reserve - (includeBills ? +pending : 0)))
+          : p.amount,
       primary: name.trim(),
       cash: +cash,
       protectedMinor: cents(+reserve),
@@ -481,7 +532,13 @@ export function Opening() {
           {[
             name,
             "Protected savings",
-            ...(includeBills ? ["Bills before payday"] : []),
+            ...(includeBills
+              ? [
+                  p.frequency === flexibleIncome
+                    ? "Pending payments"
+                    : "Bills before payday",
+                ]
+              : []),
           ].map((t, i) => (
             <Strip
               key={i}
@@ -632,13 +689,16 @@ export function Opening() {
 }
 export function Plan() {
   const { db, p, L, m, save, reset, resume, now, today, nav } = useApp();
+  const flexible = p.frequency === flexibleIncome;
   const [editing, focus] = useState(-1);
   const [values, set] = useState(() =>
-      (p.edit && p.amount === L.planned
-        ? L.limits
-        : db.names.length === 6
-          ? allocate(p.amount, p.focus)
-          : resizePlan(db.plans[m] || db.base, p.amount)
+      (flexible && p.edit && db.confirmed
+        ? db.plans[m] || db.base
+        : p.edit && p.amount === L.planned
+          ? L.limits
+          : db.names.length === 6
+            ? allocate(p.amount, p.focus)
+            : resizePlan(db.plans[m] || db.base, p.amount)
       ).map(String),
     ),
     [error, warn] = useState("");
@@ -647,7 +707,7 @@ export function Plan() {
   function finish() {
     if (!values.every((x) => valid(x, true)))
       return warn("Use zero or a positive amount with up to two decimals.");
-    if (delta !== 0)
+    if (!flexible && delta !== 0)
       return warn(
         delta > 0
           ? "Assign the remaining income first."
@@ -662,7 +722,7 @@ export function Plan() {
       reset("Home");
       return;
     }
-    reset("Ready");
+    reset(flexible ? "Home" : "Ready");
   }
   const [ids] = useState(() => [uid(), uid()]);
   function buildPlan(limits) {
@@ -675,6 +735,7 @@ export function Plan() {
           "country",
 
           "source",
+          "coverageWeeks",
           "secondDay",
           "anchor",
         ]
@@ -758,6 +819,13 @@ export function Plan() {
           }}
         >
           <Print id="plan" label="Your plan" />
+          {flexible && (
+            <Strip
+              color={2}
+              title="Weekly guide"
+              value={money(round(preview.perDay * 7), true)}
+            />
+          )}
           <MathRows f={preview} money={money} />
         </View>
       </Shell>
@@ -851,7 +919,16 @@ export function Plan() {
                 Draft
               </T>
             </View>
-            <Big color="#161419">{money(p.amount)}</Big>
+            <Big color="#161419">
+              {money(flexible ? round(p.amount - delta) : p.amount)}
+            </Big>
+            {flexible && (
+              <T c="#161419">
+                These monthly category targets are separate from your cash-based
+                weekly guide. Change them as needed. No future income is
+                assumed.
+              </T>
+            )}
             <View
               style={{
                 flexDirection: "row",
@@ -879,6 +956,30 @@ export function Plan() {
               ))}
             </View>
           </Panel>
+          {flexible && db.confirmed && m === now && (
+            <>
+              <Action
+                light
+                title="Recalculate from available cash"
+                press={() => {
+                  const proposal = monthFromCash(
+                    {
+                      ...db,
+                      frequency: flexibleIncome,
+                      coverageWeeks: p.coverageWeeks,
+                    },
+                    today,
+                  );
+                  if (proposal) set(proposal.map(String));
+                }}
+              />
+              <T>
+                Keep spending already recorded and cover this month’s unpaid
+                bills. Divide the daily guide for the remaining days across
+                other categories. Review before approving.
+              </T>
+            </>
+          )}
           <View style={s.split}>
             <T b size={16} style={s.fill}>
               Assign to categories
@@ -893,7 +994,10 @@ export function Plan() {
                 maxWidth: "55%",
               }}
             >
-              {money(Math.abs(delta))} {delta < 0 ? "over" : "left to assign"}
+              {flexible
+                ? "Monthly targets"
+                : money(Math.abs(delta)) +
+                  (delta < 0 ? " over" : " left to assign")}
             </T>
           </View>
           <View style={{ gap: 5 }}>

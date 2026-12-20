@@ -297,7 +297,10 @@ export function allocate(income, focus) {
 
 // Use calendar days, so a daylight saving change cannot shift a weekly paycheck.
 const dayIndex = (date) => Date.parse(date + "T00:00:00Z") / 86400000;
+export const flexibleIncome = "No fixed income";
+export const coverageWeeks = [1, 2, 4, 8];
 export function paychecks(db, m) {
+  if (db.frequency === flexibleIncome) return [];
   if (!db.planned || m < db.started) return [];
   if (db.frequency === "Irregular")
     return db.anchor?.startsWith(m) ? [{ day: db.anchor, amount: 0 }] : [];
@@ -338,7 +341,14 @@ export function forecast(db, today, purchase = 0, cash = null) {
   const checks = [...paychecks(db, m), ...paychecks(db, nextMonth)];
   if (db.frequency === "Irregular" && db.anchor?.slice(0, 7) > nextMonth)
     checks.push(...paychecks(db, db.anchor.slice(0, 7)));
-  const next = checks.find((t) => t.day > today);
+  const flexible = db.frequency === flexibleIncome;
+  const weeks = coverageWeeks.includes(db.coverageWeeks) ? db.coverageWeeks : 4;
+  // Exclusive end of a rolling cash plan. No deposit is scheduled on this date.
+  const boundary = asDate(today);
+  boundary.setDate(boundary.getDate() + 7 * weeks);
+  const next = flexible
+    ? { day: iso(boundary) }
+    : checks.find((t) => t.day > today);
   if (!next) return null;
   const count = dayIndex(next.day) - dayIndex(today);
   const horizon =
@@ -360,6 +370,7 @@ export function forecast(db, today, purchase = 0, cash = null) {
   const perDay = major(Math.floor(Math.max(0, freeMinor) / count));
   return {
     next,
+    flexible,
     count,
     bills,
     due,
@@ -425,7 +436,7 @@ export function guidance(db, today, f = forecast(db, today)) {
     };
   return {
     mood: "encouraging",
-    text: `Aim for ${money(f.perDay)} a day to stretch your plan through payday. Savings are already set aside.`,
+    text: `Aim for ${money(f.perDay)} a day to stretch your money across the plan. Savings are already set aside.`,
     action: "Forecast",
   };
 }

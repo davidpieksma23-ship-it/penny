@@ -1064,7 +1064,7 @@ export function Bills() {
         </T>
         <T>
           Adding a bill schedules a monthly payment. Penny holds it back from
-          Safe to spend when it’s due before payday. Your budget limits stay the
+          Safe to spend when it falls within your planning period. Your budget limits stay the
           same.
         </T>
         <T>

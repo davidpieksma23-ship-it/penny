@@ -25,6 +25,9 @@ import {
   Chips,
 } from "./ui";
 import { forecast, monthName, days, saved, stamp, sum, round } from "./data";
+import { cashWeek, weeklyFunding } from "./depthLogic";
+import { major } from "./wallet";
+import { short } from "./data";
 import { later } from "./projections";
 function Progress({ ratio }) {
   return (
@@ -105,14 +108,18 @@ function Home() {
             targetRef={targets.safe}
             label={
               !db.hidden && f?.free < 0
-                ? "Shortfall before payday"
+                ? f?.flexible
+                  ? "Cash shortfall"
+                  : "Shortfall before payday"
                 : "Safe to spend"
             }
             onPress={() => open("Safe")}
           >
             <T b size={24}>
               {!db.hidden && f?.free < 0
-                ? "Shortfall before payday"
+                ? f?.flexible
+                  ? "Cash shortfall"
+                  : "Shortfall before payday"
                 : "Safe to spend"}
             </T>
             <Figure size={44}>
@@ -120,8 +127,10 @@ function Home() {
             </Figure>
             {f && !db.hidden && (
               <T b size={18}>
-                {money(f.perDay, true)} a day · {f.count}{" "}
-                {f.count === 1 ? "day" : "days"} left
+                {money(f.perDay, true)} a day ·{" "}
+                {f.flexible
+                  ? money(round(f.perDay * 7), true) + " a week"
+                  : f.count + (f.count === 1 ? " day left" : " days left")}
               </T>
             )}
             <T style={{ textDecorationLine: "underline" }}>
@@ -201,7 +210,9 @@ function Safe() {
         id="safe"
         label={
           !db.hidden && f?.free < 0
-            ? "Shortfall before payday"
+            ? f?.flexible
+              ? "Cash shortfall"
+              : "Shortfall before payday"
             : "Safe to spend"
         }
       />
@@ -223,13 +234,18 @@ function Safe() {
         <Action title="Set payday" press={() => go("Income", { edit: true })} />
       )}
       {f && <Action title="Simulate purchase" press={() => go("Simulation")} />}
-      <Link title="Payday forecast" press={() => go("Forecast")} />
+      <Link
+        title={f?.flexible ? "Cash forecast" : "Payday forecast"}
+        press={() => go("Forecast")}
+      />
     </Shell>
   );
 }
 function Budget() {
   const { db, L, m, now, today, go, money, monthPicker } = useApp(),
-    [mode, set] = useState(1),
+    cash = m === now ? cashWeek(db, today) : null,
+    funding = cash ? weeklyFunding(cash, cash.amounts) : null,
+    [mode, set] = useState(cash ? 0 : 1),
     end = m === now ? today : stamp(m, 31),
     start = later(end, -6);
   return (
@@ -253,8 +269,12 @@ function Budget() {
       />
       <Row title="Budget check-in" press={() => go("Advisor")} />
       <Row
-        title="Edit monthly plan"
-        sub="Income and category limits"
+        title={cash ? "Edit cash plan" : "Edit monthly plan"}
+        sub={
+          cash
+            ? "Coverage period and monthly targets"
+            : "Income and category limits"
+        }
         icon={I.SlidersHorizontal}
         press={() => go("Income", { edit: true })}
       />
@@ -265,33 +285,83 @@ function Budget() {
       />
 
       <Chips items={["Weekly", "Monthly"]} index={mode} change={set} />
+      {!!cash && !mode && (
+        <>
+          <View
+            style={{
+              backgroundColor: "#ccecff",
+              padding: 16,
+              borderRadius: 20,
+              gap: 8,
+            }}
+          >
+            <T b size={21}>
+              Weekly guide · {money(major(cash.guide), true)}
+            </T>
+            <T>
+              Spendable money after bills and reserves, spread over{" "}
+              {db.coverageWeeks || 4} weeks. Record payments when they arrive to
+              update this guide.
+            </T>
+            <T b>
+              {cash.active ? "Saved targets" : "Suggested targets"} ·{" "}
+              {short(cash.start)} – {short(later(cash.start, 6))}
+            </T>
+            <T>
+              {cash.active
+                ? "Saved targets stay fixed until you edit them."
+                : "Targets include today’s spending plus an equal share of the guide. Save a plan to keep them fixed."}
+            </T>
+            {cash.active && (
+              <T b>
+                {money(major(funding.unused), true)} left in saved targets ·{" "}
+                {money(major(Math.abs(funding.unassigned)), true)}{" "}
+                {funding.unassigned < 0 ? "over available cash" : "unassigned"}
+              </T>
+            )}
+          </View>
+          <Action
+            title={cash.active ? "Edit weekly targets" : "Set weekly targets"}
+            press={() => go("WeeklyPlan")}
+          />
+        </>
+      )}
       {L.used.map((v, i) => {
         if (i === db.names.length - 1) return null;
         const Icon = catIcon(i, db.names.length);
-        const amount = mode
-          ? v
-          : sum(
-              db.rows
-                .filter(
-                  (t) => !t.to && t.cat === i && t.day >= start && t.day <= end,
-                )
-                .map((t) => (t.refund ? -t.amount : t.amount)),
-            );
-        const cap = mode
-          ? L.limits[i]
-          : round(
-              sum(
-                Array.from({ length: 7 }, (_, j) => {
-                  const k = later(start, j).slice(0, 7);
-                  return (db.plans[k] || db.base)[i] / days(k);
-                }),
-              ),
-            );
+        const amount =
+          cash && !mode
+            ? major(cash.spent.categories[i])
+            : mode
+              ? v
+              : sum(
+                  db.rows
+                    .filter(
+                      (t) =>
+                        !t.to && t.cat === i && t.day >= start && t.day <= end,
+                    )
+                    .map((t) => (t.refund ? -t.amount : t.amount)),
+                );
+        const cap =
+          cash && !mode
+            ? major(cash.amounts[i] || 0)
+            : mode
+              ? L.limits[i]
+              : round(
+                  sum(
+                    Array.from({ length: 7 }, (_, j) => {
+                      const k = later(start, j).slice(0, 7);
+                      return (db.plans[k] || db.base)[i] / days(k);
+                    }),
+                  ),
+                );
         return (
           <Btn
             key={i}
             label={db.names[i]}
-            onPress={() => go("Category", { i })}
+            onPress={() =>
+              cash && !mode ? go("WeeklyPlan") : go("Category", { i })
+            }
             style={[
               s.row,
               {
@@ -331,7 +401,9 @@ function Budget() {
           </Btn>
         );
       })}
-      <Action title="Move money" press={() => go("Move")} />
+      {(!cash || mode === 1) && (
+        <Action title="Move money" press={() => go("Move")} />
+      )}
     </Shell>
   );
 }

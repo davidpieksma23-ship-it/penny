@@ -88,7 +88,7 @@ export function Coach() {
         {change
           ? "Leaves " +
             money(round(f.free - Number(v))) +
-            " until payday. This reserves cash in your budget without moving it at your bank."
+            " for this plan. This reserves cash in your budget without moving it at your bank."
           : "Reserve up to " +
             money(Math.max(0, f.free)) +
             ". Adjust the reserve in Accounts."}
@@ -128,7 +128,7 @@ export function Coach() {
       </T>
       <Field
         icon={Coins}
-        label="Essentials still to buy before payday"
+        label="Essentials still to buy during this plan"
         number
         value={essential}
         set={plan}

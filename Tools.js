@@ -544,14 +544,19 @@ export function Forecast() {
   const f = forecast(db, today, valid(amount) ? +amount : 0);
   return (
     <Shell brand setup>
-      <Print id="forecast" label="Payday forecast" />
+      {f?.flexible ? (
+        <H>Cash forecast</H>
+      ) : (
+        <Print id="forecast" label="Payday forecast" />
+      )}
       {f ? (
         <>
           <Tint tone={1}>
             <Figure>{money(f.free)}</Figure>
             <H>{f.free < 0 ? "Shortfall" : "available"}</H>
             <T b size={21}>
-              {f.count} days until payday.
+              {f.count}{" "}
+              {f.flexible ? "days of planned spending." : "days until payday."}
             </T>
           </Tint>
           <View style={{ borderRadius: 14, backgroundColor: "#cce8ff" }}>
@@ -632,7 +637,9 @@ export function Forecast() {
                 />
               ))}
               <T c={gray}>
-                Expected income and bills due on payday are excluded.
+                {f.flexible
+                  ? "Includes bills in this period. No future income is assumed."
+                  : "Expected income and bills due on payday are excluded."}
               </T>
               <Action
                 title="Edit pay schedule"

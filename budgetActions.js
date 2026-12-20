@@ -26,7 +26,7 @@ export function review(db, today) {
   const fast = !tight && l.spent > l.budget * (l.until / days(m) + 0.15);
   const title =
     f?.free < 0
-      ? "Cash shortfall before payday"
+      ? f.flexible ? "Cash shortfall" : "Cash shortfall before payday"
       : tight
         ? "Review your limits"
         : fast

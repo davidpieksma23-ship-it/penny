@@ -259,11 +259,16 @@ export function Summary({ f, money }) {
         }}
       >
         <T b size={18}>
-          {shortfall ? "Short by" : "Left to spend before payday"}
+          {shortfall
+            ? "Short by"
+            : f.flexible
+              ? "Left for your cash plan"
+              : "Left to spend before payday"}
         </T>
         <Figure size={38}>{money(Math.abs(f.free))}</Figure>
         <T>
-          {days} including today · Payday {short(f.next.day)}
+          {days} including today ·{" "}
+          {f.flexible ? "Plan resets daily" : "Payday " + short(f.next.day)}
         </T>
         <T b size={21}>
           {money(f.perDay, true)} a day
@@ -284,9 +289,13 @@ export function Summary({ f, money }) {
           "Money available now in accounts you marked for spending. Future pay is excluded.",
         ],
         [
-          "Unpaid bills before payday",
+          f.flexible ? "Bills during your plan" : "Unpaid bills before payday",
           f.due,
-          "Includes overdue bills and subscriptions. Payments due on payday count toward the next cycle.",
+          f.flexible
+            ? "Includes overdue bills and subscriptions due in the next " +
+              days +
+              "."
+            : "Includes overdue bills and subscriptions. Payments due on payday count toward the next cycle.",
         ],
         [
           "Protected savings",
@@ -377,7 +386,11 @@ export function Summary({ f, money }) {
         <T>
           {shortfall
             ? "Your balance won’t cover everything set aside. Check your bills and reserves before spending."
-            : "This spreads what’s left across the days before payday, rounded down to the nearest cent."}
+            : f.flexible
+              ? "Each day Penny divides your remaining cash across a fresh " +
+                f.count +
+                " days. New income counts only when recorded."
+              : "This spreads what’s left across the days before payday, rounded down to the nearest cent."}
         </T>
       </View>
       <T size={15}>

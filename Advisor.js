@@ -239,14 +239,14 @@ function CheckIn({ requested }) {
                 : f.free < 0
                   ? "You’re short " +
                     money(-f.free) +
-                    " before payday. Stop optional purchases and cover bills first."
+                    " for this plan. Stop optional purchases and cover bills first."
                   : tight || fast
                     ? "Pause optional purchases. Keep daily spending under " +
                       money(f.perDay) +
-                      " until payday."
+                      " during this plan."
                     : "Keep it up. Your daily guide is " +
                       money(f.perDay) +
-                      " until payday."}
+                      " during this plan."}
             </T>
           </Panel>
           <Tiles

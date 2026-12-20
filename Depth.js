@@ -37,6 +37,9 @@ import {
 import { colors as c, Figure, Strip, Print } from "./Paper";
 import {
   week,
+  cashWeek,
+  weeklyFunding,
+  splitCash,
   subscriptions,
   divide,
   nextWeekday,
@@ -216,13 +219,14 @@ function Slider({ value, set, max, label }) {
     </View>
   );
 }
-function Lines({ values, set }) {
+function Lines({ values, set, spent }) {
   const { compact } = useLayoutScale();
-  const { db } = useApp();
+  const { db, money } = useApp();
   return values.map((v, i) => (
     <Strip
       key={i}
       title={db.names[i]}
+      sub={spent ? money(major(spent[i] || 0), true) + " spent" : undefined}
       Icon={catIcon(i, db.names.length)}
       color={[0, 1, 2, 3, 4][i % 5]}
     >
@@ -362,7 +366,80 @@ function Week() {
     </Shell>
   );
 }
+function FlexibleWeek({ cash }) {
+  const { money, save, nav, db } = useApp();
+  const [values, set] = useState(() =>
+    db.names.slice(0, -1).map((_, i) => String(major(cash.amounts[i] || 0))),
+  );
+  const amounts = values.map((v) => (valid(v, true) ? cents(+v) : 0));
+  const { unused, unassigned } = weeklyFunding(cash, amounts);
+  const invalid = values.some((v) => v !== "" && !valid(v, true));
+  const distribute = (n) =>
+    set(splitCash(cash, n).map((v) => String(major(v))));
+  return (
+    <Shell
+      title="Plan my week"
+      footerError={
+        invalid
+          ? "Enter positive amounts or zero."
+          : unassigned < 0
+            ? "Reduce your limits by " +
+              money(major(-unassigned), true) +
+              " to fit your cash."
+            : ""
+      }
+      footer={
+        <Action
+          title="Save weekly plan"
+          disabled={invalid || unassigned < 0}
+          press={() => {
+            save({ weekPlan: { start: cash.start, amounts } });
+            nav.goBack();
+          }}
+        />
+      }
+    >
+      <Panel tone={2}>
+        <T b>
+          {short(cash.start)} – {short(later(cash.start, 6))} · {cash.daysLeft}{" "}
+          {cash.daysLeft === 1 ? "day" : "days"} left
+        </T>
+        <Figure size={34}>{money(major(cash.available), true)}</Figure>
+        <T>Available after bills and reserves. Keep some for later weeks.</T>
+      </Panel>
+      <T b size={20}>
+        Suggested for the remaining days · {money(major(cash.suggested), true)}
+      </T>
+      <T>
+        Set a limit for each category, including what you already spent. Only
+        the unused part needs cash. Blank means zero.
+      </T>
+      <Action
+        light
+        title="Split the suggestion equally"
+        press={() => distribute(cash.suggested)}
+      />
+      <Lines values={values} set={set} spent={cash.spent.categories} />
+      <Link title="Clear unspent amounts" press={() => distribute(0)} />
+      <Strip
+        color={2}
+        title="Left to spend in this plan"
+        value={money(major(unused), true)}
+      />
+      <Strip
+        color={unassigned < 0 ? 0 : 4}
+        title={unassigned < 0 ? "Over available cash" : "Unassigned cash"}
+        value={money(major(Math.abs(unassigned)), true)}
+      />
+    </Shell>
+  );
+}
 function WeeklyPlan() {
+  const { db, today } = useApp();
+  const cash = cashWeek(db, today);
+  return cash ? <FlexibleWeek cash={cash} /> : <ScheduledWeek />;
+}
+function ScheduledWeek() {
   const { today, db, money, save, nav } = useApp(),
     f = forecast(db, today),
     p = db.weekPlan,
@@ -646,7 +723,7 @@ function Upcoming() {
         <>
           <Figure size={42}>{money(f.due)} due</Figure>
           <T b size={22}>
-            before payday.
+            {f.flexible ? "during this cash plan." : "before payday."}
           </T>
           {f.bills.map((b, i) => (
             <Strip

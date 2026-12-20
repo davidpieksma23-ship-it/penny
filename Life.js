@@ -571,7 +571,9 @@ export function Briefing() {
         <View style={s.panel}>
           <T b>
             {f.free < 0
-              ? "Shortfall before payday"
+              ? f.flexible
+                ? "Cash shortfall"
+                : "Shortfall before payday"
               : f.perDay < week.spent / 7
                 ? "Watch your pace"
                 : "Within your recent pace"}

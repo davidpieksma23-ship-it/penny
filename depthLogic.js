@@ -1,6 +1,6 @@
-import { ledger, stamp, shift, asDate, saved } from "./data.js";
+import { days, forecast, ledger, stamp, shift, asDate, saved } from "./data.js";
 import { later } from "./projections.js";
-import { cents } from "./wallet.js";
+import { cents, major } from "./wallet.js";
 export function week(db, start) {
   const daily = Array(7).fill(0),
     categories = db.names.slice(0, -1).map(() => 0);
@@ -19,6 +19,82 @@ export function divide(n, count) {
     { length: count },
     (_, i) => Math.floor(n / count) + (i < n % count ? 1 : 0),
   );
+}
+export function cashWeek(db, today) {
+  const f = forecast(db, today);
+  if (!f?.flexible) return null;
+  const p = db.weekPlan;
+  const active = !!p && p.start <= today && later(p.start, 6) >= today;
+  const start = active ? p.start : today;
+  const spent = week(db, start);
+  const guide = cents(f.perDay) * 7;
+  // The balance already reflects today's expenses. Add them back only to
+  // express a total target that includes what was spent earlier today.
+  const amounts = active
+    ? p.amounts
+    : divide(guide, spent.categories.length).map(
+        (v, i) => v + Math.max(0, spent.categories[i]),
+      );
+  const daysLeft = 7 - spent.dates.indexOf(today);
+  const available = Math.max(0, cents(f.free));
+  const suggested = cents(f.perDay) * daysLeft;
+  return {
+    active,
+    start,
+    guide,
+    amounts,
+    spent,
+    available,
+    suggested,
+    daysLeft,
+  };
+}
+// Money already spent has left the accounts. Only unused category limits
+// need funding. Overspending one category cannot fund another.
+export function weeklyFunding(cash, amounts) {
+  const unused = amounts.reduce(
+    (n, cap, i) =>
+      n + Math.max(0, cap - Math.max(0, cash.spent.categories[i] || 0)),
+    0,
+  );
+  return { unused, unassigned: cash.available - unused };
+}
+export function splitCash(cash, total) {
+  return divide(total, cash.spent.categories.length).map(
+    (part, i) => part + Math.max(0, cash.spent.categories[i]),
+  );
+}
+export function monthFromCash(db, today) {
+  const m = today.slice(0, 7),
+    l = ledger(db, m, today);
+  const f = forecast(db, today);
+  if (!f?.flexible) return null;
+  // Protect the entire month's unpaid bills even with a one-week horizon.
+  const included = new Set(
+    f.bills.filter((b) => b.date.startsWith(m)).map((b) => b.id),
+  );
+  const outstanding = l.pending
+    .filter((b) => !included.has(b.id))
+    .reduce((n, b) => n + cents(b.price), 0);
+  const discretionary = Math.max(
+    0,
+    Math.min(
+      cents(f.free) - outstanding,
+      cents(f.perDay) * (days(m) - l.until + 1),
+    ),
+  );
+  const parts = divide(discretionary, db.names.length - 2);
+  const limits = l.used.map((used, i) =>
+    major(
+      Math.max(
+        0,
+        cents(used) +
+          (i === 3 ? cents(l.due) : parts.shift()) -
+          cents(l.carry[i]),
+      ),
+    ),
+  );
+  return [...limits, Math.max(0, major(cents(l.reserve) - cents(l.available)))];
 }
 export function subscriptions(db, today) {
   const m = today.slice(0, 7);

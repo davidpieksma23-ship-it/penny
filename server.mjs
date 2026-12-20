@@ -3,6 +3,13 @@ const storeAssets = new Map([
   ["/","index.html","text/html; charset=utf-8"],
   ["/store/orion.png","orion.png","image/png"],
   ["/store/home.png","home.png","image/png"],
+  ["/store/site.css","site.css","text/css"],
+  ["/store/motion.js","motion.js","text/javascript"],
+  ["/store/budget.png","budget.png","image/png"],
+  ["/store/goals.png","goals.png","image/png"],
+  ["/store/outfit.ttf","outfit.ttf","font/ttf"],
+  ["/store/poster.jpg","poster.jpg","image/jpeg"],
+  ["/store/tour.mp4","tour.mp4","video/mp4"],
   ["/store/fredoka.ttf","fredoka.ttf","font/ttf"],
 ].map(([path,file,type])=>[path,{type,body:readFileSync(new URL("./store/"+file,import.meta.url))}]));
 import {whatsapp} from "./whatsapp.mjs";
@@ -144,9 +151,26 @@ export function pennyServer(file, origin, send, coach, clerk, speak = elevenVoic
       }
       const asset = storeAssets.get(path);
       if (asset) {
+        if (asset.type === "video/mp4") {
+          const size=asset.body.length;
+          res.setHeader("Accept-Ranges","bytes");
+          const range=req.headers.range?.match(/^bytes=(\d*)-(\d*)$/);
+          let start=0,end=size-1;
+          if(range){
+            start=range[1]?Number(range[1]):Math.max(0,size-Number(range[2]));
+            if(range[1]&&range[2])end=Math.min(end,Number(range[2]));
+            if(start>end){
+              res.writeHead(416,{"Content-Range":"bytes */"+size});
+              return res.end();
+            }
+            res.setHeader("Content-Range","bytes "+start+"-"+end+"/"+size);
+          }
+          res.writeHead(range?206:200,{"Content-Type":asset.type,"Content-Length":end-start+1});
+          return res.end(req.method==="HEAD"?undefined:asset.body.subarray(start,end+1));
+        }
         res.writeHead(200, {
           "content-type":asset.type,
-          "content-security-policy":"default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; frame-ancestors 'none'",
+          "content-security-policy":"default-src 'none'; style-src 'self'; script-src 'self'; media-src 'self'; img-src 'self'; font-src 'self'; frame-ancestors 'none'",
           "x-content-type-options":"nosniff",
         });
         return res.end(req.method==="HEAD"?undefined:asset.body);

@@ -39,3 +39,19 @@ test("public Penny downloads always lead to Orion", async t => {
     assert.equal(response.headers.get("location"),"https://rookieenough.github.io/Orion-Data/app/?id=penny");
   }
 });
+
+test("Penny tour supports playback and chapter seeking",async t=>{
+  const server=pennyServer(":memory:");
+  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+  t.after(()=>server.close());
+  const base="http://127.0.0.1:"+server.address().port+"/store/";
+  for(const file of ["site.css","motion.js","budget.png","goals.png","outfit.ttf","poster.jpg"])
+    assert.equal((await fetch(base+file)).status,200);
+  const url=base+"tour.mp4";
+  const clip=await fetch(url,{headers:{Range:"bytes=0-15"}});
+  assert.equal(clip.status,206);
+  assert.equal(clip.headers.get("content-type"),"video/mp4");
+  assert.match(clip.headers.get("content-range"),/^bytes 0-15\//);
+  assert.equal((await clip.arrayBuffer()).byteLength,16);
+  assert.equal((await fetch(url,{headers:{Range:"bytes=999999999-"}})).status,416);
+});

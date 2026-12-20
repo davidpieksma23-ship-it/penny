@@ -25,6 +25,7 @@ import { Debts } from "./Debts";
 import React, { useState, useEffect, useRef } from "react";
 import {
   View,
+  Alert,
   StatusBar,
   Platform,
   Keyboard,
@@ -43,7 +44,7 @@ import { Outfit_600SemiBold } from "@expo-google-fonts/outfit/600SemiBold";
 
 import * as Haptics from "expo-haptics";
 import { loadBudget, get, put } from "./storage";
-import { encode } from "./wallet";
+import { encode, insufficientFunds } from "./wallet";
 import { Auth, Lock, Security } from "./Account";
 import { Wallets, Forecast, Companion, Preferences, ImportCSV } from "./Tools";
 import { Check } from "lucide-react-native";
@@ -345,6 +346,21 @@ function BudgetApp() {
     const current = currentBudget.current;
     if (typeof changes === "function") changes = changes(current);
     if (!changes) return;
+    const issue = insufficientFunds(current, changes);
+    if (issue) {
+      const message =
+        issue.available === null
+          ? "Confirm the balance of " + issue.name + " in Accounts first."
+          : issue.name +
+            " has " +
+            money(issue.available, true) +
+            ". This change would leave it short by " +
+            money(issue.short, true) +
+            ". Choose another account or correct the amount.";
+      if (Platform.OS === "web") window.alert(message);
+      else Alert.alert("Insufficient funds", message);
+      return false;
+    }
     const next = { ...current, ...changes };
     currentBudget.current = next;
     if (demo) setSample(next);
@@ -387,8 +403,11 @@ function BudgetApp() {
   }
   function restore() {
     if (undo) {
-      if (!db.rows.some((t) => t.id === undo.id))
-        save({ rows: [undo, ...db.rows] });
+      if (
+        !db.rows.some((t) => t.id === undo.id) &&
+        save({ rows: [undo, ...db.rows] }) === false
+      )
+        return;
       deleted(null);
     }
   }

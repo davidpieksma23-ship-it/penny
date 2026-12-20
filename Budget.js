@@ -1,3 +1,4 @@
+import { balance, major } from "./wallet";
 import { Banner, Tiles, Panel as Tint } from "./Panels";
 import { BillAlerts } from "./BillAlerts";
 import {
@@ -32,7 +33,6 @@ import {
   Pencil,
   Search,
   SlidersHorizontal,
-  Store,
   Tag,
   Banknote,
   MessageSquareText,
@@ -716,7 +716,7 @@ export function Activity() {
   );
 }
 export function Entry() {
-  const { db, p, m, L, save, nav, choose, when, reset } = useApp(),
+  const { db, p, m, L, save, nav, choose, when, reset, money } = useApp(),
     item = db.rows.find((t) => t.id === p.id);
   const [kind, toggle] = useState(
       item?.to || p.transfer
@@ -727,8 +727,6 @@ export function Entry() {
             ? 1
             : 0,
     ),
-    [part, splitAmount] = useState(""),
-    [second, splitCategory] = useState(4),
     [to, destination] = useState(item?.to || db.accounts[1]),
     income = kind === 1,
     transfer = kind === 2,
@@ -742,6 +740,11 @@ export function Entry() {
     ),
     [note, write] = useState(item?.note || p.note || ""),
     [error, warn] = useState("");
+  const funds = balance(db, method);
+  const available =
+    funds === null
+      ? "Confirm balance in Accounts"
+      : "Balance · " + money(major(funds), true);
   function submit(split = false) {
     if (transfer && (!to || to === method))
       return warn("Choose two different accounts. Add accounts from Home.");
@@ -760,266 +763,158 @@ export function Entry() {
       note,
     };
     if (split === true) return nav.navigate("Split", { entry: t });
-    if (!item && kind === 0 && part) {
-      if (!valid(part) || +part >= +amount || second === cat)
-        return warn(
-          "Choose a different category and an amount below the total.",
-        );
-      const extra = {
-        ...t,
-        id: uid(),
-        cat: second,
-        amount: +part,
-        splitId: t.id,
-      };
-      save({
-        rows: [
-          { ...t, amount: round(t.amount - extra.amount), splitId: t.id },
-          extra,
-          ...db.rows,
-        ],
-      });
-      return nav.replace("Details", { id: t.id });
-    }
-    save({ rows: [t, ...db.rows.filter((r) => r.id !== t.id)] });
+    if (save({ rows: [t, ...db.rows.filter((r) => r.id !== t.id)] }) === false)
+      return;
     if (item) nav.goBack();
     else nav.replace("Details", { id: t.id });
   }
   const [advanced, more] = useState(false);
+  const optionsScroll = React.useRef(null);
   const what = ["expense", "income", "transfer", "refund"][kind];
-  if (!item && !advanced && kind < 2)
-    return (
-      <Shell
-        setup
-        brand
-        footerError={error}
-        footer={<Action title={"Save " + what} press={submit} />}
-      >
-        {!income ? (
-          <Print id="expense" label="Add expense" />
-        ) : (
-          <H>Add income</H>
-        )}
+  const expanded = !!item || advanced;
+  return (
+    <Shell
+      setup
+      brand
+      scrollRef={advanced ? optionsScroll : undefined}
+      footerError={error}
+      footer={<Action title={"Save " + what} press={submit} />}
+    >
+      {!item && kind === 0 ? (
+        <Print id="expense" label="Add expense" />
+      ) : (
+        <H>{(item ? "Edit " : "Add ") + what}</H>
+      )}
+      {!item?.bill && (
         <Chips
-          items={["Spend", "Income", "Move"]}
+          items={["Spend", "Income", "Move", "Refund"]}
           index={kind}
-          change={toggle}
+          change={(index) => {
+            toggle(index);
+            warn("");
+          }}
         />
+      )}
+      {item ? (
+        <View style={[s.row, s.center, { gap: 3 }]}>
+          <H size={34}>{db.currency === "USD" ? "$" : db.currency}</H>
+          <TextInput
+            accessibilityLabel="Amount"
+            placeholder="0.00"
+            placeholderTextColor={gray}
+            keyboardType="decimal-pad"
+            style={[
+              s.input,
+              {
+                fontSize: Math.max(
+                  16,
+                  Math.min(29, 240 / Math.max(1, amount.length)),
+                ),
+                flex: 0,
+                flexBasis: "auto",
+                flexShrink: 1,
+                minWidth: Math.min(190, Math.max(102, amount.length * 21)),
+                maxWidth: "75%",
+                textAlign: "center",
+                width: Math.max(102, amount.length * 24),
+              },
+            ]}
+            value={amount}
+            onChangeText={set}
+            maxLength={12}
+          />
+        </View>
+      ) : (
         <Figure size={44}>
           {amount || "0.00"} {db.currency}
         </Figure>
-        {!income && (
-          <Strip
-            title={db.names[cat]}
-            Icon={catIcon(cat)}
-            color={0}
-            on={() => choose("Category", db.names.slice(0, -1), cat, select)}
-          />
-        )}
+      )}
+      {!income && !transfer && (
+        <Strip
+          title={db.names[cat]}
+          Icon={catIcon(cat)}
+          color={0}
+          on={() => choose("Category", db.names.slice(0, -1), cat, select)}
+        />
+      )}
+      {!transfer && (
         <TextInput
-          accessibilityLabel="Name"
+          accessibilityLabel={income ? "Income source" : "Merchant"}
           style={[s.input, { flex: 0, minHeight: 44, borderBottomWidth: 1 }]}
           placeholder={income ? "Income source" : "Merchant"}
           value={name}
           onChangeText={merchant}
         />
-        <Strip
-          title={method}
-          color={2}
-          on={() =>
-            choose("Account", db.accounts, db.accounts.indexOf(method), (i) =>
-              pay(db.accounts[i]),
-            )
-          }
-        />
-        <Pad value={amount} set={set} />
-        <View style={s.split}>
-          {!income && <Link title="Split expense" press={() => submit(true)} />}
-          <Link title="More options" press={() => more(true)} />
-        </View>
-      </Shell>
-    );
-  return (
-    <Shell
-      title={(item ? "Edit " : "Add ") + what}
-      setup
-      footerError={error}
-      footer={<Action title={"Save " + what} press={submit} />}
-    >
-      {!item?.bill && (
-        <Chips
-          dark
-          items={["Spend", "Income", "Move", "Refund"]}
-          index={kind}
-          change={toggle}
-        />
       )}
-      <View style={[s.row, s.center, { gap: 3 }]}>
-        <H size={34}>{db.currency === "USD" ? "$" : db.currency}</H>
-        <TextInput
-          accessibilityLabel="Amount"
-          placeholder="0.00"
-          placeholderTextColor={gray}
-          keyboardType="decimal-pad"
-          style={[
-            s.input,
-            {
-              fontSize: Math.max(
-                16,
-                Math.min(29, 240 / Math.max(1, amount.length)),
-              ),
-              flex: 0,
-              flexBasis: "auto",
-              flexShrink: 1,
-              minWidth: Math.min(190, Math.max(102, amount.length * 21)),
-              maxWidth: "75%",
-              textAlign: "center",
-              width: Math.max(102, amount.length * 24),
-            },
-          ]}
-          value={amount}
-          onChangeText={set}
-          maxLength={12}
-        />
-      </View>
-      {!item && (
-        <View style={{ gap: 4 }}>
-          {["123", "456", "789", ".0⌫"].map((line) => (
-            <View key={line} style={s.row}>
-              {[...line].map((k) => (
-                <Btn
-                  key={k}
-                  label={k === "⌫" ? "Backspace" : k}
-                  outer={s.fill}
-                  style={[
-                    s.center,
-                    {
-                      height: 44,
-                      borderRadius: 18,
-                      backgroundColor: "#997FC61A",
-                    },
-                  ]}
-                  onPress={() =>
-                    set((v) => {
-                      if (k === "⌫") return v.slice(0, -1);
-                      const next = !v && k === "." ? "0." : v + k;
-                      return next.length <= 12 && /^\d+(\.\d{0,2})?$/.test(next)
-                        ? next
-                        : v;
-                    })
-                  }
-                >
-                  <H size={22}>{k}</H>
-                </Btn>
-              ))}
-            </View>
-          ))}
-        </View>
-      )}
-      <View style={{ gap: 7 }}>
-        {transfer && (
-          <T>
-            Move the money with your bank or wallet first. Record it here once.
-            Transfers between spendable accounts leave Safe to spend unchanged.
-            Moving money into or out of an excluded account changes it.
-            Protected savings stay the same.
-          </T>
-        )}
-        {transfer ? (
-          <Field
-            label="To account"
-            icon={Wallet}
-            value={to || "Add another account"}
-            press={() =>
+      <Strip
+        title={transfer ? "From · " + method : method}
+        sub={available}
+        color={2}
+        on={() =>
+          choose("Account", db.accounts, db.accounts.indexOf(method), (i) =>
+            pay(db.accounts[i]),
+          )
+        }
+      />
+      {transfer && (
+        <>
+          <Strip
+            title={"To · " + (to || "Add another account")}
+            color={0}
+            on={() =>
               choose("To account", db.accounts, db.accounts.indexOf(to), (i) =>
                 destination(db.accounts[i]),
               )
             }
           />
-        ) : (
-          <Field
-            label={income ? "Source" : "Merchant"}
-            icon={Store}
-            value={name}
-            set={merchant}
-            placeholder={income ? "Client payment" : "Fresh Market"}
-          />
-        )}
-        {!income && !transfer && (
-          <Field
-            label="Category"
-            icon={Tag}
-            value={db.names[cat]}
-            press={() => choose("Category", db.names.slice(0, -1), cat, select)}
-          />
-        )}
-        {!item && kind === 0 && (
-          <>
-            <Field
-              icon={Coins}
-              number
-              label="Split amount (optional)"
-              value={part}
-              set={splitAmount}
-            />
-            {!!part && (
-              <>
-                <Field
-                  icon={Tag}
-                  label="Second category"
-                  value={db.names[second]}
-                  press={() =>
-                    choose(
-                      "Second category",
-                      db.names.slice(0, -1),
-                      second,
-                      splitCategory,
-                    )
-                  }
-                />
-                <T>
-                  Two entries will be saved. Edit or delete each separately.
-                </T>
-              </>
-            )}
-          </>
-        )}
-        <Field
-          label="Date"
-          icon={CalendarDays}
-          value={short(stamp(m, day))}
-          press={() => when(monthName(m, true), day, date, L.until)}
-        />
-        <Field
-          label={transfer ? "From account" : "Account"}
-          icon={Banknote}
-          value={method}
-          press={() =>
-            choose(
-              "Payment method",
-              db.accounts,
-              db.accounts.indexOf(method),
-              (i) => pay(db.accounts[i]),
-            )
-          }
-        />
-        <Field
-          label="Note"
-          icon={MessageSquareText}
-          placeholder="Add a note (optional)"
-          value={note}
-          set={write}
-        />
-      </View>
+          <T>
+            Move the money with your bank or wallet first. Transfers between
+            spendable accounts leave Safe to spend unchanged. Moving money into
+            or out of an excluded account changes it. Protected savings stay the
+            same.
+          </T>
+        </>
+      )}
       {!item && (
-        <Capture
-          apply={(d) => {
-            toggle(d.income ? 1 : 0);
-            merchant(d.name);
-            set(d.amount);
-            splitAmount("");
-          }}
-        />
+        <>
+          <Pad value={amount} set={set} />
+          <View style={s.split}>
+            {kind === 0 && (
+              <Link title="Split expense" press={() => submit(true)} />
+            )}
+            <Link
+              title={advanced ? "Fewer options" : "More options"}
+              press={() => more(!advanced)}
+            />
+          </View>
+        </>
+      )}
+      {expanded && (
+        <>
+          <Field
+            label="Date"
+            icon={CalendarDays}
+            value={short(stamp(m, day))}
+            press={() => when(monthName(m, true), day, date, L.until)}
+          />
+
+          <Field
+            label="Note"
+            icon={MessageSquareText}
+            placeholder="Add a note (optional)"
+            value={note}
+            set={write}
+          />
+          {!item && (
+            <Capture
+              apply={(d) => {
+                toggle(d.income ? 1 : 0);
+                merchant(d.name);
+                set(d.amount);
+              }}
+            />
+          )}
+        </>
       )}
     </Shell>
   );
@@ -1093,8 +988,9 @@ export function Details() {
           light
           icon={Trash2}
           press={() => {
+            if (save({ rows: db.rows.filter((r) => r.id !== t.id) }) === false)
+              return;
             deleted(t);
-            save({ rows: db.rows.filter((r) => r.id !== t.id) });
             nav.goBack();
           }}
         />
@@ -1138,21 +1034,24 @@ export function Bills() {
     close();
   }
   function paid() {
-    save({
-      rows: [
-        {
-          name: draft.name,
-          id: uid(),
-          bill: draft.id,
-          period: draft.period || m,
-          amount: +draft.price,
-          day: stamp(m, L.until),
-          cat: 3,
-          method: db.accounts[account],
-        },
-        ...db.rows,
-      ],
-    });
+    if (
+      save({
+        rows: [
+          {
+            name: draft.name,
+            id: uid(),
+            bill: draft.id,
+            period: draft.period || m,
+            amount: +draft.price,
+            day: stamp(m, L.until),
+            cat: 3,
+            method: db.accounts[account],
+          },
+          ...db.rows,
+        ],
+      }) === false
+    )
+      return;
     report(draft.name + " marked paid.");
     close();
   }
@@ -1404,6 +1303,11 @@ export function Bills() {
                 <Row
                   key={a}
                   title={a}
+                  sub={
+                    balance(db, a) === null
+                      ? "Balance unconfirmed"
+                      : "Balance · " + money(major(balance(db, a)), true)
+                  }
                   icon={account === i ? Check : Wallet}
                   arrow={false}
                   press={() => payFrom(i)}

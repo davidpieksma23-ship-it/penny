@@ -1302,7 +1302,8 @@ export function ImportCSV() {
             style={{ backgroundColor: paint[6] }}
             disabled={!result.accepted.length || new Set(cols).size !== 3}
             press={() => {
-              save({ rows: [...result.accepted, ...db.rows] });
+              if (save({ rows: [...result.accepted, ...db.rows] }) === false)
+                return;
               nav.goBack();
             }}
           />

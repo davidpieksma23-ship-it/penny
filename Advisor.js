@@ -65,7 +65,11 @@ export function Approval({ proposal: p, set, done }) {
           title="Approve change"
           press={() => {
             let change;
-            save((current) => (change = applyProposal(p, current, today)));
+            if (
+              save((current) => (change = applyProposal(p, current, today))) ===
+              false
+            )
+              return;
             if (!change)
               return set({
                 title: "Your budget changed. Preview again.",

@@ -59,3 +59,24 @@ export const decode = (record) => {
   if (record.schema !== 3) throw Error("Unsupported budget");
   return convert(record.budget, major);
 };
+
+// Validate the complete proposed ledger so edits replace their previous effect,
+// split purchases include every part, and transfers check both accounts.
+export function insufficientFunds(db, changes) {
+  if (!changes.rows) return null;
+  const next = { ...db, ...changes };
+  const names = new Set([...db.accounts, ...next.accounts]);
+  for (const name of names) {
+    // An imported receipt can create a wallet with an opening balance.
+    const before =
+      balance(db, name) ?? balance({ ...next, rows: db.rows }, name);
+    const after = balance(next, name);
+    if (after === null) {
+      const net = (rows) => rows.reduce((sum, t) => sum + effect(t, name), 0);
+      if (net(next.rows) < net(db.rows)) return { name, available: null };
+    } else if (after < 0 && after < before) {
+      return { name, available: major(before), short: major(-after) };
+    }
+  }
+  return null;
+}

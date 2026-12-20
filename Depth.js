@@ -601,7 +601,7 @@ function Split() {
           : null,
       )
       .filter(Boolean);
-    save({ rows: [...rows, ...db.rows] });
+    if (save({ rows: [...rows, ...db.rows] }) === false) return;
     nav.reset({ index: 1, routes: [{ name: "Home" }, { name: "Activity" }] });
   }
   return (

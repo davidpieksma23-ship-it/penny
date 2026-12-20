@@ -8,7 +8,11 @@ import {
   StyleSheet,
   useWindowDimensions,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { deletionLayout } from "./typeScale";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import {
   Check,
   Cloud,
@@ -94,30 +98,57 @@ function Copies() {
 }
 export function AccountDeleted() {
   const { reset } = useApp();
+  const { width, height, fontScale } = useWindowDimensions();
+  const safe = useSafeAreaInsets();
+  const { content, gap, artHeight, artWidth } = deletionLayout(
+    width - safe.left - safe.right,
+    height - safe.top - safe.bottom,
+    fontScale,
+  );
   return (
-    <Shell
-      setup
-      brand
-      noBack
-      footer={
-        <Button fill="#ff7824" press={() => reset("Welcome")}>
-          Back to welcome
-        </Button>
-      }
-    >
-      <View style={{ flexGrow: 1, justifyContent: "center", gap: 22 }}>
-        <Image
-          resizeMode="contain"
-          style={{ width: "100%", aspectRatio: 1.5 }}
-          source={require("./assets/deleted.png")}
-        />
-        <H style={s.center}>Account deleted</H>
-        <T size={18} style={s.center}>
-          Your Penny account and linked data have been deleted.
+    <SafeAreaView style={{ flex: 1, backgroundColor: mint }}>
+      <View
+        style={{
+          flex: 1,
+          width: content,
+          maxWidth: "100%",
+          alignSelf: "center",
+        }}
+      >
+        <T b size={24} style={{ textAlign: "center", paddingVertical: 8 }}>
+          PENNY
         </T>
-        <Copies />
+        <ScrollView
+          style={{ flex: 1, width: "100%" }}
+          horizontal={false}
+          contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: "center",
+            gap,
+            paddingVertical: gap,
+          }}
+          showsHorizontalScrollIndicator={false}
+        >
+          <Image
+            resizeMode="contain"
+            style={{ alignSelf: "center", width: artWidth, height: artHeight }}
+            source={require("./assets/deleted.png")}
+          />
+          <H size={26} style={s.center}>
+            Account deleted
+          </H>
+          <T size={16} style={s.center}>
+            Your Penny account and linked data have been deleted.
+          </T>
+          <Copies />
+        </ScrollView>
+        <View style={{ paddingVertical: 8 }}>
+          <Button fill="#ff7824" press={() => reset("Welcome")}>
+            Back to welcome
+          </Button>
+        </View>
       </View>
-    </Shell>
+    </SafeAreaView>
   );
 }
 export function DeleteAccount({

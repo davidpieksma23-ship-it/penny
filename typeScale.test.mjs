@@ -35,3 +35,22 @@ test("printed headings and hero illustrations leave room for controls", () => {
     assert.ok(welcome * 190 <= h * 0.39);
   }
 });
+
+import { deletionLayout } from "./typeScale.js";
+test("account deletion fits the safe area from compact portrait to landscape", () => {
+  for (const [width, height] of [
+    [320, 510],
+    [384, 770],
+    [576, 1170],
+    [800, 320],
+    [1024, 720],
+  ]) {
+    for (const scale of [1, 1.5, 2]) {
+      const frame = deletionLayout(width, height, scale);
+      assert.ok(frame.content <= width - 32 && frame.content <= 440);
+      assert.ok(frame.artWidth <= frame.content);
+      assert.ok(frame.artHeight <= height * 0.22 && frame.artHeight <= 174);
+      assert.ok(frame.artHeight + 3 * frame.gap + 100 < height);
+    }
+  }
+});

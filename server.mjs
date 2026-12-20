@@ -1,3 +1,10 @@
+import {readFileSync} from "node:fs";
+const storeAssets = new Map([
+  ["/","index.html","text/html; charset=utf-8"],
+  ["/store/orion.png","orion.png","image/png"],
+  ["/store/home.png","home.png","image/png"],
+  ["/store/fredoka.ttf","fredoka.ttf","font/ttf"],
+].map(([path,file,type])=>[path,{type,body:readFileSync(new URL("./store/"+file,import.meta.url))}]));
 import {whatsapp} from "./whatsapp.mjs";
 import { legalPage } from "./legalPage.mjs";
 import { chatImages,validPhotoId } from "./chatImages.mjs";
@@ -130,7 +137,21 @@ export function pennyServer(file, origin, send, coach, clerk, speak = elevenVoic
       res.setHeader("access-control-allow-methods", "GET, POST");
     }
     if (req.method === "GET" || req.method === "HEAD") {
-      const page = legalPage(req.url.split("?")[0]);
+      const path = req.url.split("?")[0];
+      if (path === "/download" || path === "/download/") {
+        res.writeHead(302, {location:"https://rookieenough.github.io/Orion-Data/app/?id=penny","cache-control":"no-store"});
+        return res.end();
+      }
+      const asset = storeAssets.get(path);
+      if (asset) {
+        res.writeHead(200, {
+          "content-type":asset.type,
+          "content-security-policy":"default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; frame-ancestors 'none'",
+          "x-content-type-options":"nosniff",
+        });
+        return res.end(req.method==="HEAD"?undefined:asset.body);
+      }
+      const page = legalPage(path);
       if (page) {
         res.writeHead(200, {
           "content-type": "text/html; charset=utf-8",

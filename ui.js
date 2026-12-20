@@ -781,6 +781,8 @@ export function Shell({
   const {
       go,
       reset,
+      active,
+      switchTab,
       db,
       undo,
       restore,
@@ -935,8 +937,8 @@ export function Shell({
               <NavigationBar
                 addRef={addRef}
                 budgetRef={budgetRef}
-                go={go}
-                reset={reset}
+                active={active}
+                switchTab={switchTab}
                 reduce={reduced}
               />
             )}

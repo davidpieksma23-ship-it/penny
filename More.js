@@ -1,14 +1,7 @@
 import { pendingRollover } from "./rolloverLogic";
 import { Panel, Banner } from "./Panels";
-import {
-  ProfileHome,
-  SettingsGrid,
-  Personalisation,
-  DataHelp,
-  EditProfile,
-} from "./Profile";
+import { ProfileHome, SettingsGrid, DataHelp, EditProfile } from "./Profile";
 
-import { BillAlerts } from "./BillAlerts";
 import { categoryChanges } from "./categories";
 import { CategoryArt, fallbackIcon } from "./CategoryArt";
 import { IconPicker } from "./IconPicker";
@@ -29,7 +22,7 @@ import { thresholds } from "./routines";
 import Papa from "papaparse";
 import { Penny } from "./Penny";
 import React, { useState } from "react";
-import { View, Switch, Platform, TextInput } from "react-native";
+import { View, Platform, TextInput } from "react-native";
 import { exportText } from "./exportText";
 import Svg, { Circle as Arc } from "react-native-svg";
 import {
@@ -276,13 +269,22 @@ export function GoalForm() {
   );
 }
 export function Goal() {
-  const { db, p, go, money } = useApp(),
-    g = db.goals.find((g) => g.id === p.id),
+  const { db, p, go, money, today, month, now } = useApp(),
+    g = db.goals.find((g) => g.id === p.id);
+  const [all, more] = useState(false);
+  if (!g)
+    return (
+      <Shell title="Goal">
+        <T>This goal is unavailable.</T>
+      </Shell>
+    );
+  const next = g.schedule?.find(
+      (d) => d >= today && !g.deposits.some((t) => t.date === d),
+    ),
     left = round(g.target - saved(g)),
-    Icon = goalIcon(g),
-    [all, more] = useState(false);
+    Icon = goalIcon(g);
   return (
-    <Shell title="Goal history">
+    <Shell title="Savings goal">
       <Banner title={g.name} art="jar" tone={3} />
       <T c={gray}>
         {g.id === "fund"
@@ -313,8 +315,28 @@ export function Goal() {
           </T>
         </View>
       </View>
+      {next && left > 0 && (
+        <T>
+          Next check-in · {short(next)}
+          {g.notify ? "" : " · In-app only"}
+        </T>
+      )}
+      {left > 0 && (
+        <Action
+          icon={PlusCircle}
+          title={
+            g.deposits.length
+              ? "Add contribution"
+              : "Add your first contribution"
+          }
+          press={() => {
+            month(now);
+            go("Deposit", { id: g.id });
+          }}
+        />
+      )}
       <Section
-        title="Recent contributions"
+        title={all ? "Contribution history" : "Recent contributions"}
         action={all ? "Show less" : "See all"}
         press={g.deposits.length > 3 ? () => more(!all) : null}
       />
@@ -332,17 +354,6 @@ export function Goal() {
           title="No contributions yet"
           hint="Your deposits will appear here."
           art="savingCat"
-        />
-      )}
-      {left > 0 && (
-        <Action
-          icon={PlusCircle}
-          title={
-            g.deposits.length
-              ? "Add contribution"
-              : "Add your first contribution"
-          }
-          press={() => go("Deposit", { id: g.id })}
         />
       )}
     </Shell>
@@ -481,14 +492,13 @@ export function Deposit() {
   );
 }
 export function Insights() {
-  const { L, db, go, money } = useApp();
+  const { go } = useApp();
   return (
-    <Shell flush>
-      <View style={{ padding: 16, gap: 12 }}>
+    <Shell title="Reports and trends">
+      <View style={{ gap: 12 }}>
         <Analytics />
         <Action title="Monthly review" light press={() => go("Review")} />
-        <Row title="Budget" press={() => go("Budget")} />
-        <Row title="Spending" press={() => go("Activity")} />
+
         <Row title="Net worth" press={() => go("Worth")} />
         <Row title="Stress test" press={() => go("Stress")} />
         <Row title="Purchase simulator" press={() => go("Simulation")} />
@@ -504,35 +514,10 @@ export function Insights() {
           press={() => go("Wrapped")}
         />
         <Row
-          title="Income received"
-          sub={"Expected pay · " + money(L.expected)}
-          value={money(L.income)}
-          icon={Banknote}
-        />
-        <Row
           title="Payday forecast"
           icon={CalendarDays}
           press={() => go("Forecast")}
         />
-        <View>
-          <Section title="Top categories" press={() => go("Budget")} />
-          {L.used
-            .map((v, i) => ({ v, i }))
-            .filter((x) => x.v > 0)
-            .sort((a, b) => b.v - a.v)
-            .slice(0, 3)
-            .map(({ v, i }) => (
-              <Row
-                key={i}
-                title={db.names[i]}
-                value={money(v)}
-                icon={catIcon(i, db.names.length)}
-                box
-                press={() => go("Category", { i })}
-              />
-            ))}
-          {!L.spent && <T>No spending recorded.</T>}
-        </View>
         <Action
           icon={FileText}
           title="View report"
@@ -697,7 +682,7 @@ export function Notifications() {
                   ? "Due today"
                   : "Overdue")
             }
-            press={() => go("Bills")}
+            press={() => go("Bills", { billId: b.id, period: m })}
           />
         ))}
       {db.alerts[2] && (
@@ -712,14 +697,9 @@ export function Notifications() {
       {!db.alerts.some(Boolean) && <T>In-app notifications are off.</T>}
       <Row
         icon={Bell}
-        title="Phone reminders"
-        sub="Set times and test alerts"
+        title="Manage notifications"
+        sub="Phone reminders and in-app alerts"
         press={() => go("Preferences", { reminders: true })}
-      />
-      <Row
-        icon={Bell}
-        title="Manage in-app alerts"
-        press={() => go("Settings", { section: "Reminders" })}
       />
     </Shell>
   );
@@ -829,7 +809,7 @@ export function Settings() {
     close();
   }
   if (p.page === "Edit profile") return <EditProfile />;
-  if (p.page === "Personalisation") return <Personalisation />;
+
   const dataHelp = p.page === "Data & help";
   const groups = [
     [
@@ -887,16 +867,17 @@ export function Settings() {
         ],
         ["Exchange rates", Coins, () => go("Region")],
         ["Categories", Folder, () => edit("Categories")],
-        ["Accounts", Wallet, () => go("Wallets")],
 
         ["Smart rules", SlidersHorizontal, () => go("Rules")],
-        ["Reminders", Bell, () => open("Reminders")],
       ],
     ],
   ];
   const group = groups.find(([title]) => title === p.page);
   return (
-    <Shell title={p.page || "Profile"} setup={!!p.page}>
+    <Shell
+      title={p.page === "Budget" ? "Budget settings" : p.page || "Profile"}
+      setup={!!p.page}
+    >
       {dataHelp ? (
         <DataHelp onExport={() => open("Export data")} />
       ) : group ? (
@@ -951,34 +932,6 @@ export function Settings() {
               icon={Mail}
               autoCapitalize="none"
             />
-          )}
-          {section === "Reminders" && (
-            <>
-              <Panel tone={2}>
-                <BillAlerts />
-              </Panel>
-              <T b>In-app notifications</T>
-              {[
-                "Category usage",
-                "Upcoming bills in Penny",
-                "Monthly plan",
-              ].map((t, i) => (
-                <View key={i} style={[s.split, s.panel]}>
-                  <T b>{t}</T>
-                  <Switch
-                    accessibilityLabel={t}
-                    trackColor={{ true: lime, false: line }}
-                    value={db.alerts[i]}
-                    onValueChange={(v) =>
-                      save({
-                        alerts: db.alerts.map((a, j) => (j === i ? v : a)),
-                        read: false,
-                      })
-                    }
-                  />
-                </View>
-              ))}
-            </>
           )}
           {section === "Privacy" && (
             <T>Demo changes are temporary and never sync.</T>

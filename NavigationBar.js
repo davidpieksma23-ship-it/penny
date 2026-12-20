@@ -7,7 +7,7 @@ import {
   Target,
   UserRound,
 } from "lucide-react-native";
-export function NavigationBar({ go, reset, addRef, budgetRef }) {
+export function NavigationBar({ active, switchTab, addRef, budgetRef }) {
   return (
     <View
       style={{
@@ -22,10 +22,13 @@ export function NavigationBar({ go, reset, addRef, budgetRef }) {
         return (
           <Pressable
             ref={i === 2 ? addRef : i === 1 ? budgetRef : undefined}
-            accessibilityLabel={i === 2 ? "Add transaction" : name}
+            accessibilityLabel={
+              i === 2 ? "Add transaction" : i === 4 ? "Profile" : name
+            }
             accessibilityRole="button"
+            accessibilityState={{ selected: name === active }}
             key={name}
-            onPress={() => (i === 2 ? go(name) : reset(name))}
+            onPress={() => switchTab(name)}
             style={{
               flex: 1,
               minHeight: 60,
@@ -36,8 +39,14 @@ export function NavigationBar({ go, reset, addRef, budgetRef }) {
             <View
               style={{
                 padding: 6,
+                paddingHorizontal: i === 2 ? 6 : 15,
                 borderRadius: 24,
-                backgroundColor: i === 2 ? "#ff711f" : "transparent",
+                backgroundColor:
+                  i === 2
+                    ? "#ff711f"
+                    : active === name
+                      ? "#ffdfb5"
+                      : "transparent",
               }}
             >
               <Icon size={22} color={i === 2 ? "white" : "black"} />

@@ -1,43 +1,21 @@
-# Penny bottom navigation · 3.0.1
+# Penny workflow review · 3.3.34
 
-The current app uses Outfit, a charcoal dock, lavender selection and ivory icons. Keep those 3.0 choices in the navigation. The older 2.6 design notes describe the previous release. The current five controls are Home, Insights, Add, Goals and Settings. Add opens the transaction form and has no selected state.
+The five persistent controls are Home, Budget, Add, Goals and Profile. The current section has a peach highlight and a selected accessibility state. Add opens a transaction form. A tab change starts in the current month, with Home behind the selected tab. Reopening the same list from a child returns to that list. A different filter, schedule or draft is a separate destination.
 
-## Design guidance
+## Findings and corrections
 
-Run `npx skills install -y` from the project root to restore the four skills from skills-lock.json. Read their SKILL.md files before editing the interface. Preserve the existing design system and use UI UX Pro Max only if there is none. Use Impeccable for composition, Animate Expo for purposeful feedback, and No AI Design Slop for the last inspection.
+| Journey | Friction | Revised path |
+| --- | --- | --- |
+| Home → All tools | Searching a group name matched unrelated rows. Browsing repeated primary destinations. | Browse by task group. Search individual actions and synonyms, including refunds. Demo results exclude unavailable tools before the empty state is evaluated. |
+| Budget → Category | Planning actions pushed the period selector and balances off screen. Category options opened another overview. | Period and spending first. Tap a category to review that period. Monthly details offer limits, alerts and filtered transactions. Flexible weekly details open weekly targets. |
+| Budget → Move budget limits | The action sounded like a bank transfer. | Reallocate category limits here. Use Add → Move for transfers between accounts. |
+| Home → Spending | A large chart preceded search. Category filters were hard to undo. | Search and filters stay near the top. Clear filters in one tap. Open By week for the chart and Breakdown for category totals. Reports and trends has a Back button. |
+| Home → Bills | The payment action followed schedule fields. It was easy to edit a bill while trying to pay it. | Open an unpaid bill, choose the paying account and record payment. Schedule edits have their own view. Stopping a schedule requires confirmation. Paid schedules remain editable. |
+| Notifications or forecast → Bill | Selecting a bill opened the list without identifying the payment. | Resolve the bill by ID and occurrence. Open overdue or pending payments directly. Future renewals open schedule editing only. |
+| Goals → Savings goal | A carousel hid the other goals. Check-in and history repeated progress and contributions. | All goals are visible in one list. The selected goal shows the target, pace, check-in, contribution action and expandable history. |
+| Profile → Preferences | Personalisation repeated motion and haptic controls. Reminder controls lived in separate sheets. | Preferences owns interaction settings and links to Penny’s world. Notifications and reminders contains in-app and supported phone settings. |
+| Profile → Budget settings | The tile looked like a second Budget tab. | Currency, categories, cycle and rules are settings. Home → Accounts owns account management. |
 
-Keep glass inside the button boundary. Supporting iOS versions use the native glass API. Android, older iOS and web use two static translucent gradients over the opaque rail. The highlights model light on the button without live background sampling. Keep the icon above the optical layers. The active tab has a lavender lens and stronger stroke. Inactive controls use ivory. The Add glyph is lavender on a neutral lens. Each target is at least 48 units high and takes one fifth of the available width on supported phone sizes. Keep the bottom safe area clear. Switching tabs is immediate. Press feedback takes 120 ms with no scaling when motion is reduced.
+## Regression checks
 
-## No AI Design Slop review
-
-These notes concern only the shared bottom controls. All of the corrections below live in the shared navigation or route configuration.
-
-| Screen | Flag and correction |
-|---|---|
-| Home | Home and Add both looked selected. Only Home gets the filled lavender lens. |
-| Budget | No tab reflected the current section. The budget now belongs to Home. |
-| Category | The old Budget index had no visible peer. The category inherits Home. |
-| Move money | A hidden tab index lost the selected state. Use the same Home lens as Budget. |
-| Spending | The center action competed with Home. Its lavender plus now sits on an unselected lens. |
-| Bill calendar | The missing Budget destination left a blank state. Home stays selected. |
-| Safe to spend | The breakdown had no location cue. Keep Home selected. |
-| Payday | The prior plus could imply a new deposit. The Home lens marks the section separately. |
-| Recovery plan | An unselected dock made recovery feel detached. Home now anchors the budgeting flow. |
-| Notifications | There was no selected section. The Home bell opens this view and Home stays selected. |
-| Insights | Competing lavender fills weakened hierarchy. Only the chart tab is filled. |
-| Report | A numeric index duplicated the section mapping. Report shares the Insights selection. |
-| Forecast | No section was marked. Insights now identifies the analytical view. |
-| What if? | Add looked active in a simulation. Insights identifies this as analysis. |
-| Stress test | A missing selection obscured context. The chart icon is active. |
-| Net worth | The screen had no selected tab. Its history is grouped under Insights. |
-| Monthly review | A blank selection broke continuity with Insights. Keep the chart selected. |
-| Goals | Two fills competed with the goal progress. Retain a single selected target. |
-| Goal detail | Duplicate tab logic could drift. Inherit the Goals selection. |
-| Debt planner | The planner lacked a location cue. Goals now stays selected. |
-| Settings | Repeated presses pushed duplicate screens. A repeated press now keeps the current screen. |
-| Privacy & sync | Account settings lacked a selected destination. The profile icon stays selected. |
-| Smart rules | The dock gave no configuration cue. Keep Settings active. |
-| Import | Add looked selected during file review. Mark Settings and leave Add as an action. |
-| Add expense | A second bottom bar would compete with Save. Keep the form footer unchanged. |
-
-The same exclusion applies to chat input, setup, sign-in, confirmation sheets and editing forms. Their primary actions remain solid.
+Run npm test, including tasks.test.mjs. Use a sample budget on a narrow viewport. Check both periods, filtered activity, Reports and trends, two different goals, a bill and subscription, cancellation from each sheet, notification settings, and a search for refund. Confirm Back returns to the originating list and no cancelled action changes balances. On Android, check hardware Back and device notification permission states separately.

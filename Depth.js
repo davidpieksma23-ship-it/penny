@@ -507,7 +507,7 @@ function ScheduledWeek() {
 }
 export function CategoryView() {
   const {
-      p: { i },
+      p: { i, start, cap, flexible },
       db,
       L,
       m,
@@ -515,49 +515,84 @@ export function CategoryView() {
       money,
       go,
     } = useApp(),
-    used = L.used[i],
-    limit = L.limits[i],
-    prev = ledger(db, shift(m, -1), today).used[i],
+    end = start && later(start, 6),
+    entries = (
+      start
+        ? db.rows.filter((t) => !t.to && t.day >= start && t.day <= end)
+        : L.spentRows
+    ).filter((t) => t.cat === i),
+    used = start ? major(week(db, start).categories[i]) : L.used[i],
+    limit = start ? cap : L.limits[i],
+    prev = start
+      ? major(week(db, later(start, -7)).categories[i])
+      : ledger(db, shift(m, -1), today).used[i],
     peak = Math.max(1, used, prev);
   return (
     <Shell brand>
       <Strip color={1} title={db.names[i]} Icon={catIcon(i)} />
-      <Figure size={41}>{money(limit - used)} left</Figure>
+      <T>
+        {start
+          ? short(start) + " – " + short(end) + " · Weekly target"
+          : monthName(m, true) + " · Monthly limit"}
+      </T>
+      <Figure size={41}>
+        {money(Math.abs(limit - used))} {used > limit ? "over" : "left"}
+      </Figure>
       <T b>
         {money(used)} of {money(limit)} spent
       </T>
-      <Track ratio={used / limit} />
+      <Track ratio={limit ? used / limit : used > 0 ? 1 : 0} />
       {[used, prev].map((v, j) => (
         <View key={j} style={s.stack}>
           <View style={s.split}>
-            <T b>{monthName(shift(m, -j))}</T>
+            <T b>
+              {start
+                ? j
+                  ? "Previous week"
+                  : "Selected week"
+                : monthName(shift(m, -j))}
+            </T>
             <T b>{money(v)}</T>
           </View>
           <Track ratio={v / peak} />
         </View>
       ))}
-      <H size={23}>Recent trips</H>
-      {L.spentRows
-        .filter((t) => t.cat === i)
-        .slice(0, 3)
-        .map((t) => (
-          <Row
-            key={t.id}
-            title={t.name}
-            value={money(t.amount)}
-            press={() => go("Details", { id: t.id })}
+      <H size={23}>Recent transactions</H>
+      {!entries.length && <T>No spending in this period.</T>}
+      {entries.slice(0, start ? undefined : 3).map((t) => (
+        <Row
+          key={t.id}
+          title={t.name}
+          value={(t.refund ? "+" : "") + money(Math.abs(t.amount))}
+          sub={short(t.day)}
+          press={() => go("Details", { id: t.id })}
+        />
+      ))}
+      {start ? (
+        <Row
+          title={flexible ? "Edit weekly targets" : "Edit monthly plan"}
+          press={() =>
+            flexible ? go("WeeklyPlan") : go("Income", { edit: true })
+          }
+        />
+      ) : (
+        <>
+          <Action
+            icon={Bell}
+            title={
+              db.limitAlerts?.[i] ? "Edit limit alert" : "Set a limit alert"
+            }
+            style={{ backgroundColor: c[0] }}
+            press={() => go("LimitAlert", { i })}
           />
-        ))}
-      <Action
-        icon={Bell}
-        title={db.limitAlerts?.[i] ? "Edit limit alert" : "Set a limit alert"}
-        style={{ backgroundColor: c[0] }}
-        press={() => go("LimitAlert", { i })}
-      />
-      <Link
-        title="Category options"
-        press={() => go("Category", { i, detail: true })}
-      />
+          <Link
+            title="View all transactions"
+            press={() => go("Activity", { i })}
+          />
+          <Row title="Move budget limits" press={() => go("Move", { to: i })} />
+          <Row title="Edit plan" press={() => go("Income", { edit: true })} />
+        </>
+      )}
     </Shell>
   );
 }
@@ -733,7 +768,9 @@ function Upcoming() {
               sub={short(b.date)}
               Icon={billIcon(b)}
               value={money(b.price)}
-              on={() => go("Bills")}
+              on={() =>
+                go("Bills", { billId: b.id, period: b.date.slice(0, 7) })
+              }
             />
           ))}
           <View style={s.row}>
@@ -751,12 +788,6 @@ function Upcoming() {
           press={() => go("Income", { edit: true })}
         />
       )}
-      <Action
-        title="Review subscriptions"
-        style={{ backgroundColor: c[0] }}
-        press={() => go("Subscriptions")}
-      />
-      <Link title="Bills calendar" press={() => go("Bills")} />
     </Shell>
   );
 }
@@ -804,17 +835,13 @@ function SubscriptionList() {
           title={b.name}
           value={money(b.price)}
           sub={"Next renewal · " + short(b.date)}
-          press={() => go("Bills")}
+          press={() =>
+            go("Bills", { billId: b.id, period: b.date.slice(0, 7) })
+          }
         />
       ))}
       {list.length ? (
         <>
-          <Reveal>
-            <Print id="renew" label="Next renewal" max={235} />
-          </Reveal>
-          <T b>
-            {list[0].name} · {short(list[0].date)}
-          </T>
           <Action title="Compare savings" press={() => go("Trim")} />
         </>
       ) : (
@@ -832,7 +859,6 @@ function SubscriptionList() {
       {db.bills.some((b) => !b.end || b.end > today.slice(0, 7)) && (
         <Action light title="Choose monthly bills" press={manage} />
       )}
-      <Link title="Manage monthly bills" press={() => go("Bills")} />
     </Shell>
   );
 }
@@ -1017,76 +1043,6 @@ function SaveFirst() {
     </Shell>
   );
 }
-function CheckIn() {
-  const { p, db, go, money, month, now, today } = useApp(),
-    g = db.goals.find((g) => g.id === p.id);
-  if (!g)
-    return (
-      <Shell title="Goal">
-        <T>Goal unavailable</T>
-      </Shell>
-    );
-  const n = saved(g),
-    left = cents(g.target) - cents(n),
-    next = g.schedule?.find(
-      (d) => d >= today && !g.deposits.some((t) => t.date === d),
-    );
-  return (
-    <Shell brand>
-      <Print id="checkin" label="Goal check-in" />
-      <Panel tone={2}>
-        <View style={s.row}>
-          <View style={s.fill}>
-            <H>{g.name}</H>
-            <Figure size={28}>
-              {money(n)} of {money(g.target)}
-            </Figure>
-          </View>
-          <Reveal key={n}>
-            <Print id="headphones" max={113} />
-          </Reveal>
-        </View>
-        <Track ratio={n / g.target} />
-        <T b>{Math.round((n / g.target) * 100)}%</T>
-      </Panel>
-      {g.deposits.length > 0 && <H size={22}>Recent deposits</H>}
-      {g.deposits.slice(0, 4).map((d, i) => (
-        <Strip
-          title={short(d.date)}
-          value={money(d.amount)}
-          key={i}
-          Icon={Check}
-          color={7}
-        />
-      ))}
-      <Strip
-        color={4}
-        title={left > 0 ? money(major(left)) + " to go!" : "Goal reached!"}
-        sub={
-          next
-            ? "Next check-in · " +
-              short(next) +
-              (g.notify ? "" : " · In-app only")
-            : ""
-        }
-      />
-      {left > 0 && (
-        <Action
-          title="Add contribution"
-          press={() => {
-            month(now);
-            go("Deposit", { id: g.id });
-          }}
-        />
-      )}
-      <Action
-        light
-        title="Goal history"
-        press={() => go("Goal", { id: g.id })}
-      />
-    </Shell>
-  );
-}
 export function Reminders() {
   const { db, today, go, save } = useApp(),
     g = db.goals.find(
@@ -1124,5 +1080,4 @@ export const depthPages = {
   Subscriptions: SubscriptionList,
   Trim,
   SaveFirst,
-  CheckIn,
 };

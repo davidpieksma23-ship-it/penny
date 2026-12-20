@@ -104,3 +104,38 @@ test("directory keeps each action once and removes the duplicate dashboard", () 
     !results("").some(([, route]) => route === "Home" || route === "Directory"),
   );
 });
+
+import { directoryTasks, activeTab, backDistance } from "./tasks.js";
+test("browsing tools keeps main navigation out, while search can reach it", () => {
+  const browse = directoryTasks("", false).flatMap((g) => g[2]);
+  for (const name of ["Budget", "Goals", "Settings", "Wallets", "Activity"])
+    assert.ok(!browse.some((t) => t[1] === name));
+  assert.equal(directoryTasks("refund", false)[0][2][0][3].refund, true);
+  assert.equal(
+    directoryTasks("reminders", false).flatMap((g) => g[2]).length,
+    1,
+  );
+  assert.equal(directoryTasks("backup", true).length, 0);
+  assert.ok(!results("bill").some((t) => t[1] === "Envelopes"));
+  assert.ok(results("goals").some((t) => t[1] === "Goals"));
+});
+test("navigation returns to matching lists without swallowing forms or changing filters", () => {
+  const stack = [{ name: "Home" }, { name: "Bills" }, { name: "Upcoming" }];
+  assert.equal(backDistance(stack, "Bills"), 1);
+  assert.equal(backDistance(stack, "Upcoming"), 0);
+  assert.equal(backDistance(stack, "Bills", { create: true }), -1);
+  assert.equal(backDistance(stack, "Bills", { billId: "water" }), -1);
+  assert.equal(
+    backDistance([{ name: "Activity", params: { i: 0 } }], "Activity", {
+      i: 1,
+    }),
+    -1,
+  );
+  assert.equal(backDistance([{ name: "Entry" }], "Entry"), -1);
+  assert.equal(activeTab([...stack, { name: "Category" }]), "Budget");
+  assert.equal(activeTab([{ name: "Home" }, { name: "Goal" }]), "Goals");
+  assert.equal(
+    activeTab([{ name: "Settings" }, { name: "Preferences" }]),
+    "Settings",
+  );
+});

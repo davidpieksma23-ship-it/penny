@@ -3,7 +3,7 @@ import { pendingRollover } from "./rolloverLogic";
 import { Banner, Tiles } from "./Panels";
 import { Tour } from "./Tour";
 import { tourSteps } from "./tourSteps";
-import { findTasks, groups, homeActions } from "./tasks";
+import { directoryTasks, homeActions } from "./tasks";
 import { ReviewLink } from "./Advisor";
 import { Pace, Alerts, Reminders, CategoryView } from "./Depth";
 import React, { useState } from "react";
@@ -274,38 +274,7 @@ function Budget() {
     start = later(end, -6);
   return (
     <Shell brand>
-      <Banner title="Budget" hint={monthName(m, true)} art="calendarCat" />
-      <Tiles
-        items={[
-          [
-            "Rollover",
-            pendingRollover(db, today)
-              ? "Approval needed"
-              : db.rollFrom
-                ? "Review savings"
-                : "Save unused money",
-            () => go("Rollover"),
-            I.RefreshCw,
-          ],
-          [
-            "Envelopes",
-            "Balances and calendar",
-            () => go("Envelopes"),
-            I.Wallet,
-          ],
-        ]}
-      />
-      <Row title="Budget check-in" press={() => go("Advisor")} />
-      <Row
-        title={cash ? "Edit cash plan" : "Edit monthly plan"}
-        sub={
-          cash
-            ? "Coverage period and monthly targets"
-            : "Income and category limits"
-        }
-        icon={I.SlidersHorizontal}
-        press={() => go("Income", { edit: true })}
-      />
+      <H>Budget</H>
       <Row
         title="Spending by category"
         value={monthName(m, true)}
@@ -313,6 +282,11 @@ function Budget() {
       />
 
       <Chips items={["Weekly", "Monthly"]} index={mode} change={set} />
+      {!cash && !mode && (
+        <T>
+          {short(start)} – {short(end)} · Seven-day share of monthly limits
+        </T>
+      )}
       {!!cash && !mode && (
         <>
           <View
@@ -388,7 +362,17 @@ function Budget() {
             key={i}
             label={db.names[i]}
             onPress={() =>
-              cash && !mode ? go("WeeklyPlan") : go("Category", { i })
+              go(
+                "Category",
+                mode
+                  ? { i }
+                  : {
+                      i,
+                      start: cash ? cash.start : start,
+                      cap,
+                      flexible: !!cash,
+                    },
+              )
             }
             style={[
               s.row,
@@ -429,66 +413,89 @@ function Budget() {
           </Btn>
         );
       })}
+      <H size={21}>Plan and adjust</H>
       {(!cash || mode === 1) && (
-        <Action title="Move money" press={() => go("Move")} />
+        <Row
+          title="Move budget limits"
+          sub="Reallocate between categories without moving cash"
+          press={() => go("Move")}
+        />
       )}
+      <Tiles
+        items={[
+          [
+            "Rollover",
+            pendingRollover(db, today)
+              ? "Approval needed"
+              : db.rollFrom
+                ? "Review savings"
+                : "Save unused money",
+            () => go("Rollover"),
+            I.RefreshCw,
+          ],
+          [
+            "Envelopes",
+            "Balances and calendar",
+            () => go("Envelopes"),
+            I.Wallet,
+          ],
+        ]}
+      />
+      <Row title="Budget check-in" press={() => go("Advisor")} />
+      <Row
+        title={cash ? "Edit cash plan" : "Edit monthly plan"}
+        sub={
+          cash
+            ? "Coverage period and monthly targets"
+            : "Income and category limits"
+        }
+        icon={I.SlidersHorizontal}
+        press={() => go("Income", { edit: true })}
+      />
     </Shell>
   );
 }
 function Goals() {
   const { compact } = useLayoutScale();
-  const { db, go, money } = useApp(),
-    [i, set] = useState(0),
-    g = db.goals[i] || db.goals[0];
+  const { db, go, money } = useApp();
   return (
     <Shell brand>
       <View style={s.row}>
         <Print id="goals" max={160} label="Savings goals" />
         <Print id="face" max={85} />
       </View>
-      {g && (
-        <>
-          <Btn
-            label={"View goal · " + g.name}
-            onPress={() => go("CheckIn", { id: g.id })}
-            style={{
-              marginVertical: compact ? 8 : 16,
-              padding: compact ? 12 : 20,
-              gap: compact ? 7 : 14,
-              borderWidth: 2,
-              borderRadius: 25,
-              backgroundColor: "#e9d8ff",
-            }}
-          >
-            <View style={s.row}>
-              <View style={s.fill}>
-                <H>{g.name}</H>
-                <Figure size={30}>{money(saved(g))}</Figure>
-                <T b>of {money(g.target)}</T>
-              </View>
-              <Print id="jar" max={compact ? 64 : 90} />
-            </View>
-            <Progress ratio={saved(g) / g.target} />
-            <View style={s.split}>
-              <T b>{Math.round((saved(g) * 100) / g.target)}%</T>
-              <T b>View goal →</T>
-            </View>
-          </Btn>
-
-          {db.goals.length > 1 && (
-            <View style={s.split}>
-              <Link
-                title="Previous"
-                press={() => set((i + db.goals.length - 1) % db.goals.length)}
-              />
-              <T>
-                {i + 1} of {db.goals.length} goals
-              </T>
-              <Link title="Next" press={() => set((i + 1) % db.goals.length)} />
-            </View>
-          )}
-        </>
+      {!db.goals.length && (
+        <T>Choose a target and track each contribution here.</T>
       )}
+      {db.goals.map((g) => (
+        <Btn
+          key={g.id}
+          label={"View goal · " + g.name}
+          onPress={() => go("Goal", { id: g.id })}
+          style={{
+            marginVertical: 3,
+            padding: compact ? 12 : 20,
+            gap: compact ? 7 : 14,
+            borderWidth: 2,
+            borderRadius: 25,
+            backgroundColor: "#e9d8ff",
+          }}
+        >
+          <View style={s.row}>
+            <View style={s.fill}>
+              <H>{g.name}</H>
+              <Figure size={30}>{money(saved(g))}</Figure>
+              <T b>of {money(g.target)}</T>
+            </View>
+            <Print id="jar" max={compact ? 64 : 90} />
+          </View>
+          <Progress ratio={saved(g) / g.target} />
+          <View style={s.split}>
+            <T b>{Math.round((saved(g) * 100) / g.target)}%</T>
+            <T b>View goal →</T>
+          </View>
+        </Btn>
+      ))}
       <Action title="Add a Savings Goal" press={() => go("GoalForm")} />
       <Action light title="Debt planner" press={() => go("Debts")} />
     </Shell>
@@ -497,7 +504,7 @@ function Goals() {
 function Insights() {
   const { compact } = useLayoutScale();
   const diameter = compact ? 174 : 222;
-  const { L, db, money, go } = useApp();
+  const { L, db, money, go, m } = useApp();
   const amounts = L.used.map((x) => Math.max(0, x)),
     total = sum(amounts),
     tones = ["#ff7022", "#315eff", "#ffda32", "#bb92ff", "#97939c"];
@@ -541,7 +548,7 @@ function Insights() {
           <Figure center size={30}>
             {money(L.spent)}
           </Figure>
-          <T>This month</T>
+          <T>{monthName(m, true)}</T>
         </View>
       </View>
       {amounts.map((v, i) => (
@@ -560,49 +567,8 @@ function Insights() {
         />
       ))}
       <Action
-        title="View Details"
+        title="Reports and trends"
         press={() => go("Insights", { detail: true })}
-      />
-    </Shell>
-  );
-}
-function Studio() {
-  const { db, save, go } = useApp();
-  return (
-    <Shell brand setup>
-      <Print id="meet" label="Meet Penny" />
-      <View style={s.row}>
-        <Btn
-          label="Talk to Penny"
-          onPress={() => go("Companion")}
-          outer={{ flex: 1.6, overflow: "hidden" }}
-        >
-          <Print id="pet" max={182} />
-        </Btn>
-        <View style={[s.fill, s.stack]}>
-          {["Warm", "Playful", "Direct"].map((x, i) => (
-            <Action
-              key={x}
-              title={x}
-              style={{
-                paddingHorizontal: 4,
-                backgroundColor: c[[3, 4, 2][i]],
-                borderWidth: db.personality === x ? 2 : 0,
-              }}
-              press={() => save({ personality: x })}
-            />
-          ))}
-        </View>
-      </View>
-      <Action
-        light
-        title={db.still ? "Motion off" : "Motion on"}
-        press={() => save({ still: !db.still })}
-      />
-      <Action title="Try Penny" press={() => go("Companion")} />
-      <Link
-        title="Penny’s world"
-        press={() => go("Studio", { detail: true })}
       />
     </Shell>
   );
@@ -611,7 +577,7 @@ function Directory() {
   const { go, demo } = useApp();
   const [query, search] = useState(""),
     [expanded, toggle] = useState(null);
-  const matches = findTasks(query);
+  const matches = directoryTasks(query, demo);
   return (
     <Shell title="All tools">
       <Field
@@ -629,7 +595,7 @@ function Directory() {
       {!query.trim() && !expanded ? (
         <>
           <Tiles
-            items={groups.map(([name, hint], i) => [
+            items={matches.map(([name, hint], i) => [
               name,
               hint,
               () => toggle(name),
@@ -657,20 +623,14 @@ function Directory() {
             .filter(([name]) => query.trim() || expanded === name)
             .map(([name, hint, items]) => (
               <View key={name} style={s.stack}>
-                <Banner title={name} hint={hint} tone={2} />
-                {items
-                  .filter(
-                    ([, route]) =>
-                      !demo ||
-                      !["Backup", "Household", "ImportCSV"].includes(route),
-                  )
-                  .map(([title, route, , params]) => (
-                    <Row
-                      key={title}
-                      title={title}
-                      press={() => go(route, params)}
-                    />
-                  ))}
+                <H size={20}>{name}</H>
+                {items.map(([title, route, , params]) => (
+                  <Row
+                    key={title}
+                    title={title}
+                    press={() => go(route, params)}
+                  />
+                ))}
               </View>
             ))}
         </>
@@ -685,6 +645,5 @@ export const edition = {
   Budget,
   Goals,
   Insights,
-  Studio,
   Directory,
 };

@@ -154,7 +154,9 @@ function Safe() {
               title={b.name}
               value={money(b.price)}
               sub={short(b.date)}
-              press={() => go("Bills")}
+              press={() =>
+                go("Bills", { billId: b.id, period: b.date.slice(0, 7) })
+              }
             />
           ))}
           <Row title="Accounts & reserves" press={() => go("Wallets")} />

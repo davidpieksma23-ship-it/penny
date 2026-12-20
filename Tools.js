@@ -190,18 +190,33 @@ export function Preferences() {
             <Toggle title="Haptic feedback" {...pref("haptics", true)} />
             <Toggle title="Hide amounts on Home" {...pref("hidden", false)} />
           </Tint>
+          <Action light title="Penny’s world" press={() => go("Studio")} />
           <Action
             light
-            title="Reminders"
+            title="Notifications and reminders"
             press={() => go("Preferences", { reminders: true })}
           />
         </>
       )}
       {p.reminders && (
-        <Row
-          title="In-app notifications"
-          press={() => go("Settings", { section: "Reminders" })}
-        />
+        <Tint tone={2}>
+          <T b>In-app notifications</T>
+          {["Category usage", "Upcoming bills in Penny", "Monthly plan"].map(
+            (title, i) => (
+              <Toggle
+                key={title}
+                title={title}
+                value={db.alerts[i]}
+                set={(v) =>
+                  save({
+                    alerts: db.alerts.map((a, j) => (j === i ? v : a)),
+                    read: false,
+                  })
+                }
+              />
+            ),
+          )}
+        </Tint>
       )}
       {p.reminders && !demo && Platform.OS !== "web" && (
         <>
@@ -634,7 +649,7 @@ export function Forecast() {
                   value={money(-b.price)}
                   press={() => {
                     show(false);
-                    go("Bills");
+                    go("Bills", { billId: b.id, period: b.date.slice(0, 7) });
                   }}
                 />
               ))}

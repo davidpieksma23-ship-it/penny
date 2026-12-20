@@ -864,7 +864,7 @@ export function WhatsApp() {
   const [phone, change] = useState(db.whatsappPhone || ""),
     [text, type] = useState(p.shared || ""),
     [status, notify] = useState("");
-  const t = L.rows.find((r) => r.id === p.id);
+  const t = db.rows.find((r) => r.id === p.id);
   const message = t
     ? receipt(
         t,

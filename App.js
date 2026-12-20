@@ -1,3 +1,4 @@
+import { activeTab, backDistance } from "./tasks";
 import { FundsSheet } from "./FundsSheet";
 import { capturePoint, stampNew } from "./purchaseCapture";
 import * as Network from "expo-network";
@@ -90,6 +91,7 @@ const pages = {
   WhatsApp,
   Portrait,
   ...depthPages,
+  CheckIn: Goal,
   Directory: edition.Directory,
   Help,
   ...planningScreens,
@@ -157,7 +159,30 @@ function Screen({ route, navigation }) {
         ...app,
         nav: navigation,
         p: route.params || {},
-        go: (name, params) => navigation.push(name, params),
+        active: activeTab(navigation.getState().routes),
+        switchTab: (name) => {
+          if (route.name === name && !Object.keys(route.params || {}).length)
+            return;
+          if (name === "Entry" && route.name === "Entry") return;
+          app.month(app.now);
+          if (name === "Entry") return navigation.push(name);
+          const routes =
+            name === "Home" ? [{ name }] : [{ name: "Home" }, { name }];
+          navigation.reset({ routes, index: routes.length - 1 });
+        },
+        go: (name, params) => {
+          if (name === "Bills" && params?.alerts) {
+            name = "Preferences";
+            params = { reminders: true };
+          }
+          const distance = backDistance(
+            navigation.getState().routes,
+            name,
+            params,
+          );
+          if (distance > 0) return navigation.pop(distance);
+          if (distance < 0) navigation.push(name, params);
+        },
         reset: (name) => navigation.reset({ index: 0, routes: [{ name }] }),
       }}
     >
@@ -530,6 +555,7 @@ function BudgetApp() {
             ref={navigationRef}
             onReady={() => setReady(true)}
             onStateChange={(state) => {
+              if (state.routes[state.index]?.name === "Home") month(now);
               atHome(state.routes[state.index]?.name === "Home");
               setInAuth(state.routes[state.index]?.name === "Auth");
             }}

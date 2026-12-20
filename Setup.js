@@ -1,3 +1,4 @@
+import { LegalLinks } from "./LegalScreens";
 import { resizePlan } from "./categories";
 import * as Symbols from "lucide-react-native";
 import { TextInput as Edit } from "react-native";
@@ -149,6 +150,7 @@ export function Welcome() {
             else go(draft?.step || "Personal", draft?.params);
           }}
         />
+        <LegalLinks />
         {Platform.OS === "web" && (
           <TextButton
             title="Try demo"

@@ -1,3 +1,4 @@
+import { Legal } from "./LegalScreens";
 import { AccountDeleted } from "./DeleteAccount";
 import { Help } from "./Help";
 import { receiptTarget } from "./receiptLogic";
@@ -113,6 +114,7 @@ const pages = {
   Security,
   Auth,
   AccountDeleted,
+  Legal,
   Income,
   Plan,
   Ready,

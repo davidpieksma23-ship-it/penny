@@ -835,6 +835,8 @@ export function Settings() {
         ],
         !demo && ["Account & sync", ShieldCheck, () => go("Auth")],
         ["Privacy", LockKeyhole, () => go("Security")],
+        ["Privacy Policy", ShieldCheck, () => go("Legal", { document: "privacy" })],
+        ["Terms & Conditions", FileText, () => go("Legal", { document: "terms" })],
         Platform.OS === "android" &&
           !demo && [
             widgetFigures ? "Hide widget amounts" : "Show widget amounts",

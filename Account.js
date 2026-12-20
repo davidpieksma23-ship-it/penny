@@ -1,3 +1,4 @@
+import { LegalLinks } from "./LegalScreens";
 import { Penny } from "./Penny";
 import { DeleteAccount } from "./DeleteAccount";
 import { reminders } from "./reminder";
@@ -1082,6 +1083,7 @@ export function Auth() {
             press={() => switchMode("forgot")}
           />
         )}
+        {["register", "login"].includes(mode) && <LegalLinks />}
         <Notice text={error} />
         {!!note && <T>{note}</T>}
         <MainButton

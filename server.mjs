@@ -1,3 +1,4 @@
+import { legalPage } from "./legalPage.mjs";
 import { chatImages,validPhotoId } from "./chatImages.mjs";
 import {cleanReply} from "./chat.js";
 import { driveToken } from "./driveAccess.js";
@@ -126,11 +127,22 @@ export function pennyServer(file, origin, send, coach, clerk, speak = elevenVoic
       );
       res.setHeader("access-control-allow-methods", "GET, POST");
     }
+    if (req.method === "GET" || req.method === "HEAD") {
+      const page = legalPage(req.url.split("?")[0]);
+      if (page) {
+        res.writeHead(200, {
+          "content-type": "text/html; charset=utf-8",
+          "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+          "referrer-policy": "no-referrer",
+        });
+        return res.end(req.method === "HEAD" ? undefined : page);
+      }
+    }
     if (req.method === "OPTIONS") return reply(200, {});
     if (req.method === "GET" && req.url.split("?")[0] === "/health") {
       try {
         await db.check();
-        res.setHeader("X-Penny-Version", "3.3.25");
+        res.setHeader("X-Penny-Version", "3.3.26");
         return reply(200, { ok: true, chatImages:!!images, guidance:!!coach, primaryProvider:coach?.primaryProvider, textModel:coach?.textModel, vision:!!(images && coach?.visionModel) });
       } catch {
         return fail(503, "Database unavailable or schema missing.");

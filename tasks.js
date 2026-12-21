@@ -9,7 +9,11 @@ export const groups = [
     "Set up your budget",
     "Income, limits and rollover",
     [
-      ["Set account balances", "Wallets", "bank cash wallets balances"],
+      [
+        "Set account balances",
+        "Wallets",
+        "accounts bank cash wallets balances",
+      ],
       [
         "Plan monthly income and limits",
         "Income",
@@ -66,11 +70,11 @@ export const groups = [
       ["Transfer between accounts", "Entry", "move funds", { transfer: true }],
       ["Spending replay", "Replay", "map calendar purchases"],
       ["WhatsApp", "WhatsApp", "share message"],
-      ["Review transactions", "Activity", "history search spending"],
+      ["Review transactions", "Activity", "history search spending activity"],
       [
         "Check transaction alerts",
         "Advisor",
-        "sms mpesa m-pesa drafts notifications",
+        "sms mpesa m-pesa drafts notifications transaction detection",
         { tab: "alerts" },
       ],
       ["Import a CSV file", "ImportCSV", "upload"],
@@ -97,7 +101,7 @@ export const groups = [
       ["Review the month", "Review", "monthly review"],
       ["Plan for overspending", "Recovery", "recovery plan"],
       ["Forecast to payday", "Forecast"],
-      ["Test a purchase", "Simulation", "what if afford"],
+      ["Test a purchase", "Simulation", "what if afford purchase simulator"],
       ["Stress test the budget", "Stress"],
       ["Check net worth", "Worth"],
       ["Financial time machine", "Timeline", "scenario forecast"],
@@ -113,7 +117,7 @@ export const groups = [
     "Penny, profile and backups",
     [
       ["Ask Penny", "Companion", "chat"],
-      ["Meet Penny", "Studio"],
+      ["Meet Penny", "Studio", "penny s world challenges"],
       [
         "Manage reminders",
         "Preferences",
@@ -123,7 +127,19 @@ export const groups = [
       ["Back up or restore", "Backup", "backup export"],
       ["Preferences", "Preferences", "personality haptics"],
       ["Open settings", "Settings", "profile privacy", { detail: true }],
-      ["Get help", "Help", "faq"],
+      ["Get help", "Help", "faq support"],
+      [
+        "Data & help",
+        "Settings",
+        "export data integrations files",
+        { page: "Data & help" },
+      ],
+      [
+        "Account & privacy",
+        "Settings",
+        "cloud security",
+        { page: "Account & privacy" },
+      ],
     ],
   ],
 ];

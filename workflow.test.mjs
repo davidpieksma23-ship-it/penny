@@ -113,3 +113,27 @@ test("search opens real account, bill and merchant records and routes natural la
   ]);
   assert.equal(find("last month's spending")[0][2].month, "2026-11");
 });
+
+test("More search keeps relocated tools reachable without duplicate destinations", () => {
+  const db = example(true);
+  for (const [query, route] of Object.entries({
+    accounts: "Wallets",
+    bills: "Bills",
+    spending: "Activity",
+    calendar: "Envelopes",
+    "purchase simulator": "Simulation",
+    "net worth": "Worth",
+    "transaction detection": "Advisor",
+    "cloud security": "Settings",
+  })) {
+    const results = searchPenny(db, query, "2026-12", false);
+    assert.ok(
+      results.some(([, target]) => target === route),
+      query,
+    );
+    const keys = results.map(([, target, params]) =>
+      JSON.stringify([target, params]),
+    );
+    assert.equal(new Set(keys).size, results.length, query);
+  }
+});

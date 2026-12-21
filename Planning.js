@@ -705,7 +705,7 @@ function Review() {
       <Strip color={4} title="Income" value={money(r.income)} />
       <Strip color={3} title="Spent" value={money(r.spent)} />
       <Strip title="Left" value={money(round(r.income - r.spent))} />
-      <Action title="View Full Review" press={() => go("Report")} />
+      <Action title="View full report" press={() => go("Report")} />
       <T>
         {food == null
           ? "No previous grocery spending to compare."
@@ -716,7 +716,6 @@ function Review() {
             "% vs last month."}
       </T>
       <Action title="Review priorities" press={() => go("Budget")} />
-      <Row title="Full report" press={() => go("Report")} />
     </Shell>
   );
 }

@@ -1,6 +1,7 @@
 import { Panel, Banner, Tiles } from "./Panels";
 import { pendingReceipts } from "./receiptLogic";
 import { Receipt } from "./Receipt";
+import { BellRing, ShieldCheck, Inbox, CircleAlert } from "lucide-react-native";
 import { DeviceEventEmitter } from "react-native";
 import React, { useState, useEffect } from "react";
 import { Linking, NativeModules, AppState } from "react-native";
@@ -114,6 +115,7 @@ function CheckIn({ requested }) {
     [command, type] = useState(""),
     [note, tell] = useState(""),
     [dismissed, hide] = useState([]);
+  const [stopping, stop] = useState(false);
   const [selected, select] = useState(requested),
     [list, showList] = useState(false);
   const {
@@ -410,61 +412,123 @@ function CheckIn({ requested }) {
       )}
       {tab === "alerts" && bridge && !demo && (
         <>
-          <Panel tone={enabled && allowed && connected ? 4 : 1}>
-            <T b>
-              Transaction alerts ·{" "}
-              {enabled && allowed && connected
-                ? "Listening"
-                : enabled
-                  ? "Needs attention"
-                  : "Off"}
-            </T>
-            {enabled && allowed && !connected && (
-              <T>
-                Listener disconnected. Turn Penny notification access off and on
-                in Android settings.
-              </T>
-            )}
-            {enabled && canNotify === false && (
-              <Link
-                title="Unblock Penny notifications"
-                press={() => Linking.openSettings()}
+          {!ready ? (
+            <T>Checking notification access…</T>
+          ) : (
+            <>
+              <Panel tone={enabled ? (allowed && connected ? 4 : 0) : 2}>
+                <Row
+                  small
+                  style={{ backgroundColor: "transparent" }}
+                  icon={
+                    enabled && (!allowed || !connected) ? CircleAlert : BellRing
+                  }
+                  title={
+                    enabled
+                      ? allowed && connected
+                        ? "Listening"
+                        : "Needs attention"
+                      : "Alerts are off"
+                  }
+                  sub={
+                    !enabled
+                      ? "Turn on alerts to review payments here."
+                      : !allowed
+                        ? "Allow notification access in Android settings."
+                        : !connected
+                          ? "Reconnect by turning Penny’s notification access off and on in Android settings."
+                          : "Watching for M-PESA and supported bank alerts in Messages."
+                  }
+                />
+                {enabled && canNotify === false && (
+                  <Link
+                    title="Unblock Penny notifications"
+                    press={() => Linking.openSettings()}
+                  />
+                )}
+              </Panel>
+              {enabled && (
+                <Panel tone={3}>
+                  <Row
+                    small
+                    style={{ backgroundColor: "transparent" }}
+                    icon={Inbox}
+                    title={
+                      pending.length ? "Latest alert" : "No payments to review"
+                    }
+                  />
+                  <T accessibilityLiveRegion="polite">
+                    {unmatched > detected
+                      ? "Penny couldn’t identify the last payment. If it was a transaction, check Messages and add it manually."
+                      : detected
+                        ? "Last payment detected · " +
+                          new Date(detected).toLocaleString()
+                        : "Waiting for a payment alert. Keep message previews on so Penny can read the amount."}
+                  </T>
+                </Panel>
+              )}
+              <Row
+                style={{ backgroundColor: "transparent" }}
+                small
+                icon={ShieldCheck}
+                title="Your privacy"
               />
-            )}
-            {enabled && (
-              <T accessibilityLiveRegion="polite">
-                {unmatched > detected
-                  ? "Last financial alert didn’t match a supported payment."
-                  : detected
-                    ? "Last transaction detected · " +
-                      new Date(detected).toLocaleString()
-                    : "Waiting for a new transaction notification. Enable message previews in your banking or SMS app."}
+              <T>
+                Android notification access can expose all notifications. Penny
+                checks new M-PESA and supported bank alerts from Messages. No
+                message text is saved or sent.
               </T>
-            )}
-            <T>
-              Android notification access can expose all notifications. Penny
-              checks new M-PESA and supported bank alerts from Messages on this
-              phone. It keeps up to 50 receipts on this phone until review,
-              including fees, recipient names and reported savings or loan
-              balances. No message text is saved or sent. Confirm each entry
-              before adding it to your budget.
-            </T>
-            <Action
-              light={enabled}
-              title={
-                enabled ? "Stop and clear alerts" : "Allow transaction review"
-              }
-              press={async () => {
-                try {
-                  if (!enabled && !(await permit()))
-                    return tell("Allow Penny notifications first.");
-                  await bridge.configure(!enabled);
-                } catch {
-                  tell("Open Android notification access settings.");
+              <T>
+                Up to 50 receipts stay on this phone until review. They may
+                include fees, recipient names and reported savings or loan
+                balances.
+              </T>
+              <T b>You confirm each payment before it enters your budget.</T>
+              <Action
+                light={enabled}
+                title={
+                  enabled ? "Stop and clear alerts" : "Allow transaction review"
                 }
-              }}
-            />
-          </Panel>
+                press={async () => {
+                  if (enabled) return stop(true);
+                  try {
+                    if (!(await permit()))
+                      return tell("Allow Penny notifications first.");
+                    await bridge.configure(true);
+                  } catch {
+                    tell("Open Android notification access settings.");
+                  }
+                }}
+              />
+              {stopping && (
+                <Sheet
+                  title="Stop transaction alerts?"
+                  close={() => stop(false)}
+                >
+                  <T>
+                    This clears pending receipts on this phone. Transactions
+                    already added to your budget will stay.
+                  </T>
+                  <Action
+                    title="Stop and clear"
+                    press={async () => {
+                      stop(false);
+                      try {
+                        await bridge.configure(false);
+                      } catch {
+                        tell("Couldn’t stop alerts. Try again.");
+                      }
+                    }}
+                  />
+                  <Action
+                    light
+                    title="Keep listening"
+                    press={() => stop(false)}
+                  />
+                </Sheet>
+              )}
+            </>
+          )}
           {enabled && (!allowed || !connected) && (
             <Link
               title="Open notification access"

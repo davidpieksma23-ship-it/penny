@@ -41,6 +41,7 @@ export function Tiles({ items }) {
           key={title}
           label={hint ? title + ". " + hint : title}
           outer={{ flexGrow: 1, flexBasis: "46%" }}
+          style={{ flexGrow: 1 }}
           onPress={press}
         >
           <Panel tone={i} style={{ flexGrow: 1 }}>

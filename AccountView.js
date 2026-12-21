@@ -1,7 +1,19 @@
 import React, { useState } from "react";
 import { View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import { Coins, Wallet } from "lucide-react-native";
+import { Choices } from "./AccountPicker";
+import {
+  Coins,
+  Wallet,
+  Pencil,
+  ShieldCheck,
+  PiggyBank,
+  Unlock,
+  FileDown,
+  Archive,
+  ArchiveRestore,
+  Trash2,
+} from "lucide-react-native";
 import {
   Shell,
   Row,
@@ -20,6 +32,11 @@ import { Panel, Tiles } from "./Panels";
 import { Arrive } from "./Motion";
 import { Figure } from "./Paper";
 import { useMotionOff } from "./ui";
+const menu = (backgroundColor) => ({
+  backgroundColor,
+  borderRadius: 17,
+  paddingVertical: 12,
+});
 function AccountAmount({ value }) {
   const { money } = useApp(),
     reduce = useMotionOff();
@@ -139,26 +156,24 @@ export function AccountView() {
                 title={name}
                 icon={Wallet}
                 value={i + 1 + " / " + accounts.length}
-                press={() =>
-                  choose(
-                    "Account",
-                    accounts.map((a) => a.name),
-                    i,
-                    select,
-                  )
-                }
+                press={() => open("Switch")}
               />
               <AccountAmount value={w.value} />
-              <T>
-                {w.spendable
-                  ? "Available here · " + money(major(w.value - held), true)
-                  : "Excluded from Safe to spend"}
-              </T>
+              {(!w.spendable || held > 0) && (
+                <T>
+                  {w.spendable
+                    ? "Available here · " + money(major(w.value - held), true)
+                    : "Excluded from Safe to spend"}
+                </T>
+              )}
               {w.spendable && (
                 <Row
+                  icon={ShieldCheck}
                   title="Protected"
                   value={money(major(held))}
-                  press={() => open("Options")}
+                  press={() =>
+                    open(held || unassigned > 0 ? "Savings" : "Protect")
+                  }
                 />
               )}
             </Panel>
@@ -225,42 +240,101 @@ export function AccountView() {
         </>
       )}
       <Notice text={error} />
-      {sheet === "Options" && (
-        <Sheet title={name} close={close}>
-          <Row
-            title="Edit or reconcile account"
-            press={() => {
-              close();
-              go("Wallets", { edit: name });
-            }}
-          />
+      {sheet === "Switch" && (
+        <Choices
+          names={accounts.map((a) => a.name)}
+          value={name}
+          close={close}
+          select={(next) => {
+            close();
+            pick(next);
+          }}
+        />
+      )}
+      {(sheet === "Options" || sheet === "Savings") && (
+        <Sheet
+          title={sheet === "Savings" ? "Protected savings" : name}
+          close={close}
+        >
+          {sheet === "Options" && (
+            <Row
+              icon={Pencil}
+              style={menu("#ccecff")}
+              title="Edit or reconcile account"
+              sub="Update details or correct the balance"
+              press={() => {
+                close();
+                go("Wallets", { edit: name });
+              }}
+            />
+          )}
           {w.spendable && (
             <>
-              <Row title="Protect money" press={() => open("Protect")} />
+              <Row
+                icon={ShieldCheck}
+                style={menu("#d6f3df")}
+                title="Protect money"
+                sub="Keep money out of Safe to spend"
+                press={() => open("Protect")}
+              />
               {unassigned > 0 && (
                 <Row
+                  icon={PiggyBank}
+                  style={menu("#e9d8ff")}
                   title="Assign existing savings"
                   value={money(major(unassigned))}
                   press={() => open("Assign")}
                 />
               )}
               {held > 0 && (
-                <Row title="Release savings" press={() => open("Release")} />
+                <Row
+                  icon={Unlock}
+                  style={menu("#ffeba1")}
+                  title="Release savings"
+                  sub="Make protected money available again"
+                  press={() => open("Release")}
+                />
               )}
             </>
           )}
-          <Row
-            title="Export statement"
-            press={() => {
-              close();
-              statement();
-            }}
-          />
-          <Row
-            title={w.archived ? "Restore account" : "Archive account"}
-            press={() => open("Archive")}
-          />
-          <Row title="Delete account" press={() => open("Delete")} />
+          {sheet === "Options" && (
+            <>
+              <Row
+                icon={FileDown}
+                style={menu("#e9d8ff")}
+                title="Export statement"
+                sub="Share transactions as a CSV file"
+                press={() => {
+                  close();
+                  statement();
+                }}
+              />
+              <View
+                style={{
+                  height: 1,
+                  backgroundColor: "#dfd4c5",
+                  marginVertical: 6,
+                }}
+              />
+              <Row
+                icon={w.archived ? ArchiveRestore : Archive}
+                title={w.archived ? "Restore account" : "Archive account"}
+                sub={
+                  w.archived
+                    ? "Return to active accounts"
+                    : "Keep your transaction history"
+                }
+                press={() => open("Archive")}
+              />
+              <Row
+                icon={Trash2}
+                style={menu("#ffdedc")}
+                title="Delete account"
+                sub="Permanently remove an unused account"
+                press={() => open("Delete")}
+              />
+            </>
+          )}
         </Sheet>
       )}
       {["Archive", "Delete"].includes(sheet) && (

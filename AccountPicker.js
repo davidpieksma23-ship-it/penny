@@ -53,13 +53,14 @@ export function AccountPicker({ value, onChange, onOpen }) {
   );
 }
 
-function Choices({ value, close, select }) {
+export function Choices({ value, close, select, names }) {
   const { db, money } = useApp();
   const [hidden, hide] = useState(!!db.hidden),
     [query, search] = useState("");
   const accounts = db.confirmed ? totals(db) : null;
   const wallets = new Map(accounts?.values.map((w) => [w.name, w]));
-  const matches = db.accounts.filter((name) =>
+  const options = names ?? db.accounts;
+  const matches = options.filter((name) =>
     name.toLowerCase().includes(query.trim().toLowerCase()),
   );
   function option(name, index) {
@@ -156,7 +157,7 @@ function Choices({ value, close, select }) {
   }
   const EyeIcon = hidden ? EyeOff : Eye;
   return (
-    <Sheet title="Filter by account" close={close}>
+    <Sheet title={names ? "Switch account" : "Filter by account"} close={close}>
       <View style={s.split}>
         <T c={gray} size={15}>
           Current balances
@@ -169,7 +170,7 @@ function Choices({ value, close, select }) {
           <EyeIcon size={21} color="#211911" />
         </Btn>
       </View>
-      {db.accounts.length > 5 && (
+      {options.length > 5 && (
         <Field
           icon={Search}
           label="Search accounts"
@@ -177,8 +178,8 @@ function Choices({ value, close, select }) {
           set={search}
         />
       )}
-      {!query.trim() && option(null, -1)}
-      {matches.map((name) => option(name, db.accounts.indexOf(name)))}
+      {!names && !query.trim() && option(null, -1)}
+      {matches.map((name) => option(name, options.indexOf(name)))}
       {!matches.length && !!query.trim() && <T>No matching accounts.</T>}
     </Sheet>
   );

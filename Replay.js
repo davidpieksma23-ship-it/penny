@@ -1,3 +1,4 @@
+import { AccountPicker } from "./AccountPicker";
 import { Chips } from "./ui";
 import { WhatsAppChat } from "./WhatsAppChat";
 import GooglePlace from "./GooglePlace";
@@ -544,7 +545,12 @@ export function Replay() {
     spentRows,
     spent: spentRows.reduce((a, b) => a + b.amount, 0),
   };
-  return <Day key={m} {...{ m, L, db, monthPicker, money, today }} />;
+  return (
+    <Day
+      key={JSON.stringify([m, p.account])}
+      {...{ m, L, db, monthPicker, money, today }}
+    />
+  );
 }
 function Day({ m, L, db, monthPicker, money, today }) {
   const { go, nav, p } = useApp();
@@ -638,7 +644,11 @@ function Day({ m, L, db, monthPicker, money, today }) {
             });
         }}
       />
-      {!!p.account && <T>{p.account}</T>}
+      <AccountPicker
+        value={p.account || null}
+        onOpen={() => play(false)}
+        onChange={(account) => nav.setParams({ account })}
+      />
       {step === null && (
         <>
           <View style={between}>

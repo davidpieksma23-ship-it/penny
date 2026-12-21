@@ -1,3 +1,4 @@
+import { AccountPicker } from "./AccountPicker";
 import { QuickAdd } from "./ui";
 import { Place } from "./Replay";
 import { balance, major } from "./wallet";
@@ -660,17 +661,7 @@ export function Activity() {
         />
       )}
       {!p.bill ? <Month /> : <T>All payment dates</T>}
-      <Row
-        title={account || "All accounts"}
-        press={() =>
-          choose(
-            "Account",
-            ["All accounts", ...db.accounts],
-            db.accounts.indexOf(account) + 1,
-            (j) => pickAccount(db.accounts[j - 1] || null),
-          )
-        }
-      />
+      <AccountPicker value={account} onChange={pickAccount} />
       <Link
         title={sort ? "Largest first" : "Newest first"}
         press={() => order(1 - sort)}

@@ -1,8 +1,9 @@
+import { AccountPicker } from "./AccountPicker";
 import React, { useMemo, useState, useEffect, useRef } from "react";
 import { View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Svg, { Path, Circle } from "react-native-svg";
-import { ChevronLeft, ChevronRight, Wallet } from "lucide-react-native";
+import { ChevronLeft, ChevronRight } from "lucide-react-native";
 import {
   Shell,
   Sheet,
@@ -115,7 +116,7 @@ function Ring({ groups, money, income }) {
 }
 
 export function Insights() {
-  const { db, m, today, month, money, choose, go, p, nav } = useApp();
+  const { db, m, today, month, money, go, p, nav } = useApp();
   const [day, setDay] = useState(
       (p.month || m) === today.slice(0, 7) ? today : stamp(p.month || m, 31),
     ),
@@ -165,20 +166,12 @@ export function Insights() {
           }
         }}
       />
-      <Row
-        icon={Wallet}
-        title={account || "All accounts"}
-        press={() =>
-          choose(
-            "Accounts",
-            ["All accounts", ...db.accounts],
-            db.accounts.indexOf(account) + 1,
-            (i) => {
-              pick(db.accounts[i - 1] || null);
-              show(null);
-            },
-          )
-        }
+      <AccountPicker
+        value={account}
+        onChange={(name) => {
+          pick(name);
+          show(null);
+        }}
       />
       <Chips
         items={["Expenses", "Income"]}

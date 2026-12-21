@@ -98,7 +98,13 @@ public class PennyListener extends NotificationListenerService {
  for(int i=0;i<list.length();i++){
    JSONObject old=list.getJSONObject(i);
    if(!id.equals(old.optString("id")))continue;
-   if(old.optDouble("amount")!=Double.parseDouble(d.amount)||!d.kind.equals(old.optString("kind")))return null;
+   if(old.optDouble("amount")!=Double.parseDouble(d.amount)||!d.currency.equals(old.optString("currency")))return null;
+   // Repair an unedited legacy draft only on a matching, fuller receipt. Keep its pin and ID.
+   if(!d.kind.equals(old.optString("kind"))){
+     if(old.optBoolean("edited")||old.has("savingsBalance")||!"withdraw".equals(old.optString("kind"))||
+        !"Ziidi".equals(old.optString("provider"))||!TransactionParser.repairsWithdrawal(d))return null;
+     old.put("provider",d.provider).put("kind",d.kind).put("income",true).put("channel",d.channel).put("party",d.party);
+   }
    if(!old.optBoolean("edited")){
      if(!d.party.isEmpty()&&(old.optString("party").isEmpty()||d.party.startsWith(old.optString("party")+" ")))old.put("party",d.party);
      if(!d.channel.isEmpty()&&(old.optString("channel").isEmpty()||d.channel.equals("Pochi la Biashara")))old.put("channel",d.channel);

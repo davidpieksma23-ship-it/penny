@@ -7,7 +7,7 @@ import { linkedDebts } from "./wallet";
 import { AccountView } from "./AccountView";
 import { activeTab, backDistance } from "./tasks";
 import { FundsSheet } from "./FundsSheet";
-import { capturePoint, stampNew } from "./purchaseCapture";
+import { attachPoint, capturePoint, stampNew } from "./purchaseCapture";
 import * as Network from "expo-network";
 import * as Location from "expo-location";
 import { Legal } from "./LegalScreens";
@@ -217,7 +217,7 @@ function BudgetApp() {
     if (!receipt) return;
     const timer = setTimeout(
       () => acknowledge(null),
-      receipt.jar ? 2400 : 1800,
+      receipt.detail ? 4000 : receipt.jar ? 2400 : 1800,
     );
     return () => clearTimeout(timer);
   }, [receipt]);
@@ -244,6 +244,22 @@ function BudgetApp() {
   const [reviewRequested, requestReview] = useState(false);
   const [ready, setReady] = useState(false);
   const [shared, receive] = useState("");
+  useEffect(() => {
+    const active = (state) =>
+      NativeModules.PennyMessages?.foregroundPins?.(
+        state === "active" &&
+          !!user &&
+          !demo &&
+          !locked &&
+          user.autoPins !== false,
+      );
+    active(AppState.currentState);
+    const sub = AppState.addEventListener("change", active);
+    return () => {
+      sub.remove();
+      active("background");
+    };
+  }, [!!user, user?.autoPins, locked, demo]);
   useEffect(() => {
     if (user?.autoPins === false)
       NativeModules.PennyMessages?.disablePins?.().catch(() => {});
@@ -441,23 +457,27 @@ function BudgetApp() {
       const stamped = stampNew(current.rows, changes.rows, new Date());
       changes = { ...changes, rows: stamped.rows };
       if (stamped.ids.size && current.autoPins !== false) {
-        const targets = new Set(
-          stamped.rows.filter((t) => stamped.ids.has(t.id)),
+        const targets = new Map(
+          stamped.rows
+            .filter((t) => stamped.ids.has(t.id))
+            .map((t) => [t.id, t]),
         );
-        capturePoint(Network, Location).then((pin) => {
-          if (!pin) return;
-          save((latest) => {
-            if (
-              latest.autoPins === false ||
-              !latest.rows.some((t) => targets.has(t))
-            )
-              return;
-            return {
-              rows: latest.rows.map((t) =>
-                targets.has(t) ? { ...t, purchasePin: pin } : t,
-              ),
-            };
-          });
+        let reason;
+        capturePoint(Network, Location, (message) => {
+          reason = message;
+        }).then((pin) => {
+          const latest = currentBudget.current;
+          if (
+            !latest ||
+            latest.autoPins === false ||
+            !latest.rows.some((t) => targets.has(t.id))
+          )
+            return;
+          if (!pin) {
+            acknowledge({ text: "Saved without a pin", detail: reason });
+            return;
+          }
+          save((db) => attachPoint(db.rows, targets, pin));
         });
       }
     }
@@ -661,12 +681,13 @@ function BudgetApp() {
                     paddingHorizontal: 18,
                     paddingVertical: 12,
                     borderRadius: 22,
-                    backgroundColor: "#c9edbc",
+                    backgroundColor: receipt.detail ? "#ffeba1" : "#c9edbc",
                   }}
                 >
                   <T b accessibilityLiveRegion="polite">
                     ✓ {receipt.text}
                   </T>
+                  {receipt.detail && <T size={14}>{receipt.detail}</T>}
                 </View>
               </Arrive>
             </View>

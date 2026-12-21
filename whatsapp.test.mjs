@@ -5,7 +5,7 @@ import { database } from "./database.mjs";
 import { whatsapp } from "./whatsapp.mjs";
 import { example } from "./data.js";
 import { capturePoint, stampNew } from "./purchaseCapture.js";
-test("current payments stamp time without changing existing, historical or income rows", () => {
+test("current payments stamp time including income without changing existing or historical rows", () => {
   const t = { id: "a", cat: 1, day: "2026-02-02" };
   const { rows, ids } = stampNew(
     [t],
@@ -17,10 +17,10 @@ test("current payments stamp time without changing existing, historical or incom
     ],
     new Date(2026, 1, 2, 9, 2),
   );
-  assert.deepEqual([...ids], ["b"]);
+  assert.deepEqual([...ids], ["b", "c"]);
   assert.deepEqual(
     rows.map((r) => r.purchaseTime),
-    [undefined, "09:02", undefined, undefined],
+    [undefined, "09:02", "09:02", undefined],
   );
 });
 test("no offline, stale or denied pin and no location calls offline", async () => {

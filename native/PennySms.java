@@ -24,7 +24,7 @@ public final class PennySms extends BroadcastReceiver {
      String id=PennyListener.receive(context,from,text.toString(),time>0?time:System.currentTimeMillis());
      if(id!=null){
        // Keep this receiver alive just long enough for a one-shot location fix.
-       if(prefs.getBoolean("pins",false)&&android.os.Build.VERSION.SDK_INT>=30){
+       if(prefs.getBoolean("pins",false)){
          PendingResult work=goAsync();
          new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(work::finish,8500);
        }

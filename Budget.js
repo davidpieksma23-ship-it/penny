@@ -1120,7 +1120,7 @@ export function Details() {
         title="Share to WhatsApp"
         press={() => go("WhatsApp", { id: t.id })}
       />
-      {t.cat >= 0 && <Place key={t.id} t={t} />}
+      <Place key={t.id} t={t} />
       <Link
         title="Keep a money memory"
         press={() => go("Memories", { entry: t.id })}

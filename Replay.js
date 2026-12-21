@@ -100,11 +100,11 @@ export function Place({ t }) {
   const [coords, write] = useState("");
   return (
     <Panel tone={2}>
-      <H size={20}>Spending replay</H>
+      <H size={20}>Transaction location</H>
       <T>
-        Penny records the time when you log a purchase today. With permission,
-        it pins your phone’s location while online. Check the pin if you paid
-        somewhere else. Pins sync with your budget.
+        Penny records the time when you log a transaction today. With
+        permission, it pins your phone’s location while online. Check the pin if
+        you paid somewhere else. Pins sync with your budget.
       </T>
       <Link
         title={
@@ -123,8 +123,18 @@ export function Place({ t }) {
           warn("Automatic pins enabled.");
         }}
       />
+      {!pin && (
+        <Link
+          title="Check location permissions"
+          press={() =>
+            Linking.openSettings().catch(() =>
+              warn("Open Penny in phone settings."),
+            )
+          }
+        />
+      )}
       <Field
-        label="Purchase time · HH:mm"
+        label="Transaction time · HH:mm"
         value={time}
         set={set}
         maxLength={5}

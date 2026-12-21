@@ -28,7 +28,7 @@ function useInbox(opened) {
     refresh();
     const instant = DeviceEventEmitter.addListener("PennyTransaction", refresh);
     const event = AppState.addEventListener("change", refresh),
-      timer = setInterval(refresh, 5000);
+      timer = setInterval(refresh, opened ? 1000 : 5000);
     return () => {
       live = false;
       instant.remove();
@@ -129,8 +129,10 @@ function CheckIn({ requested }) {
     canNotify,
     sms,
     pins,
+    precise,
+    services,
     ready,
-  } = useInbox();
+  } = useInbox(!!opened || !!selected);
   const listening = sms || (allowed && connected);
   async function captureOption(type) {
     tell("");
@@ -144,12 +146,15 @@ function CheckIn({ requested }) {
             "SMS access unavailable. Use notification previews instead.",
           );
       }
-      if (type === "pins" && !pins) {
+      if (type === "front" || (type === "pins" && !pins)) {
         const front = await Location.requestForegroundPermissionsAsync();
         if (!front.granted || front.android?.accuracy === "coarse")
           return tell(
             "Allow precise location in Android settings for Replay pins.",
           );
+        save({ autoPins: true });
+        DeviceEventEmitter.emit("PennyTransaction");
+        if (type === "front") return;
         if (!(await Location.requestBackgroundPermissionsAsync()).granted)
           return tell(
             "Choose Allow all the time for pins when Penny is closed.",
@@ -522,7 +527,41 @@ function CheckIn({ requested }) {
                     />
                   </Panel>
                   <Panel tone={2}>
-                    <T b>Replay location · {pins ? "On" : "Off"}</T>
+                    <T b>Automatic transaction pins</T>
+                    <T>
+                      With precise location, Penny pins new transactions while
+                      open. Pins sync with your budget.
+                    </T>
+                    {services === false && (
+                      <T>Turn on Location in your phone’s quick settings.</T>
+                    )}
+                    <Action
+                      light
+                      title={
+                        precise && db.autoPins !== false
+                          ? "Turn off automatic pins"
+                          : "Enable precise pins"
+                      }
+                      press={() =>
+                        precise && db.autoPins !== false
+                          ? save({ autoPins: false })
+                          : captureOption("front")
+                      }
+                    />
+                    {!precise && (
+                      <Link
+                        title="Open phone settings"
+                        press={() =>
+                          Linking.openSettings().catch(() =>
+                            tell("Open Settings and choose Penny."),
+                          )
+                        }
+                      />
+                    )}
+                    <T b>
+                      Background pins ·{" "}
+                      {pins && db.autoPins !== false ? "On" : "Off"}
+                    </T>
                     <T>
                       Penny can collect your phone’s precise location when a
                       payment arrives, even when the app is closed. Choose
@@ -532,8 +571,8 @@ function CheckIn({ requested }) {
                     <T>
                       Offline or delayed? The draft still saves without a pin.
                     </T>
-                    {db.autoPins === false && !pins ? (
-                      <T>Enable automatic pins in purchase details first.</T>
+                    {db.autoPins === false || !precise ? (
+                      <T>Enable precise pins above first.</T>
                     ) : (
                       <Action
                         light

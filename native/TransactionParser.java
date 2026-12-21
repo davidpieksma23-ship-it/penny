@@ -68,6 +68,7 @@ class TransactionParser {
  static String channel(String text,boolean incoming){
    String lower=text.toLowerCase(Locale.ROOT);
    if(lower.contains("pochi la biashara")||lower.contains("pochi la biasha"))return "Pochi la Biashara";
+   if(incoming&&lower.contains("received"))return "Money received";
    if(lower.contains("airtime")&&!lower.contains("sent to")&&!lower.contains("paid to"))return "Airtime";
    if(lower.contains("withdraw"))return "Withdrawal";
    if(lower.contains("deposit"))return "Deposit";
@@ -81,6 +82,10 @@ class TransactionParser {
    String channel="";
    String amount,currency,kind,reference,party,fee,outstanding,due,provider,savingsBalance;
    long time;
+ }
+ static boolean repairsWithdrawal(Draft d){
+   return "income".equals(d.kind)&&"M-PESA".equals(d.provider)&&
+     !d.reference.isEmpty()&&!d.party.isEmpty()&&"Money received".equals(d.channel);
  }
  static Draft draft(String sender,String raw,long timestamp){
    if(raw.length()>4000)return null;
@@ -115,8 +120,11 @@ class TransactionParser {
    d.provider=mobileSender(sender)||(sender+" "+text).toUpperCase(Locale.ROOT).matches(".*M[- ]?PESA.*")?"M-PESA":"Bank";
    d.fee=money("transaction (?:cost|fee)|transfer fee",text);
    d.party="";
-   String fuliza=money("Fuliza M-PESA amount is",text);
-   String savings=money("successfully (?:invested|withdrawn)",transaction);
+   // A confirmed receipt takes precedence over offers and other products mentioned later.
+   String parsed=parseBody(transaction);
+   boolean received=parsed!=null&&parsed.endsWith("|true")&&transaction.toLowerCase(Locale.ROOT).contains("received");
+   String fuliza=received?"":money("Fuliza M-PESA amount is",text);
+   String savings=received?"":money("successfully (?:invested|withdrawn)",transaction);
    if(!fuliza.isEmpty()){
      d.amount=fuliza;
      d.kind="fuliza";
@@ -131,14 +139,15 @@ class TransactionParser {
      d.provider="Ziidi";
      d.savingsBalance=money("ziidi balance is",text);
    }else{
-     String result=parseBody(text);
+     String result=parsed;
      if(result==null)return null;
      String[] parts=result.split("[|]");
      d.currency=parts[0];d.amount=parts[1];
      d.kind=Boolean.parseBoolean(parts[2])?"income":"expense";
      boolean incoming=d.kind.equals("income");
      String party=counterparty(transaction,incoming);
-     if(d.provider.equals("M-PESA")&&party.matches("(?i)^(?:your )?ziidi(?: mmf| money market fund)?(?: account)?$")){
+     boolean personal=incoming&&Pattern.compile("(?i)\\bfrom\\s+[^.]{0,90}?(?:\\+?254|0)[17][0-9*]{8}\\b").matcher(transaction).find();
+     if(!personal&&d.provider.equals("M-PESA")&&party.matches("(?i)^(?:your )?ziidi(?: mmf| money market fund)?(?: account)?$")){
        d.kind=incoming?"withdraw":"invest";
        d.provider="Ziidi";
      }else{

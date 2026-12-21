@@ -18,6 +18,11 @@ class ReceiptTest {
   String promo=" New M-PESA balance is Ksh2,434.44. Invest & earn daily interest with ZIIDI on https://example.com";
   var received=TransactionParser.draft("MPESA","UU12345678 Confirmed.You have received Ksh1.00 from LUCY NG’ANG’A 0759***318 on 21/12/26 at 12:56 PM"+promo,1);
   assert received.kind.equals("income")&&received.party.equals("Lucy Ng’ang’a")&&received.provider.equals("M-PESA")&&received.channel.equals("Money received")&&received.amount.equals("1.00");
+  assert TransactionParser.repairsWithdrawal(received)&&!TransactionParser.repairsWithdrawal(w);
+  var person=TransactionParser.draft("MPESA","UU12345078 Confirmed.You have received Ksh1.00 from ZIIDI 0759***318 on 21/12/26 at 12:56 PM. Successfully withdrawn Ksh20 from ZIIDI",1);
+  assert person.kind.equals("income")&&person.provider.equals("M-PESA")&&person.channel.equals("Money received")&&person.amount.equals("1.00");
+  var genuine=TransactionParser.draft("MPESA","UU12345670 Confirmed.You have received Ksh90 from ZIIDI MMF on 21/12/26 at 12:56 PM"+promo,1);
+  assert genuine.kind.equals("withdraw")&&genuine.provider.equals("Ziidi");
   var sent=TransactionParser.draft("MPESA",ten+promo,1);
   assert sent.kind.equals("expense")&&sent.party.equals("Lucy Ng'ang'a")&&sent.channel.equals("Send Money");
   var store=TransactionParser.draft("MPESA","UU12345677 Confirmed.Ksh90 paid to ZIIDI CAFE on 21/12/26 at 1:00 PM"+promo,1);

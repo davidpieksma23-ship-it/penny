@@ -46,6 +46,7 @@ public class PennyMessagesPackage implements ReactPackage {
  promise.resolve(activity==null?null:consume(activity.getIntent()));
  }
  public String getName(){return "PennyMessages";}
+ @ReactMethod public void foregroundPins(boolean enabled){PennyPin.foreground=enabled;}
  @ReactMethod public void captureOptions(boolean sms, boolean pins,Promise promise){
  synchronized(PennyListener.class){
    if(!prefs.getBoolean("on",false)){promise.reject("off","Enable alerts first.");return;}
@@ -73,6 +74,8 @@ public class PennyMessagesPackage implements ReactPackage {
  String access=android.provider.Settings.Secure.getString(ctx.getContentResolver(),"enabled_notification_listeners");
  WritableMap m=Arguments.createMap();
  m.putBoolean("sms",prefs.getBoolean("sms",false)&&ctx.checkSelfPermission("android.permission.RECEIVE_SMS")==0);
+ m.putBoolean("precise",PennyPin.precise(ctx));
+ if(android.os.Build.VERSION.SDK_INT>=28)m.putBoolean("services",ctx.getSystemService(android.location.LocationManager.class).isLocationEnabled());
  m.putBoolean("pins",prefs.getBoolean("pins",false)&&PennyPin.granted(ctx));
  m.putBoolean("connected",PennyListener.connected);
  m.putDouble("detected",prefs.getLong("detected",0));

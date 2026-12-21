@@ -87,6 +87,10 @@ export function Receipt({
     party = "",
     channel = "",
   } = item;
+  const locating =
+    !item.purchasePin &&
+    item.pinState === "locating" &&
+    Date.now() - item.pinUpdated < 10000;
   const income = kind === "income" || item.income;
   const senderField = editing?.fix ? kind === "withdraw" : income;
   async function updateDetails() {
@@ -123,7 +127,10 @@ export function Receipt({
   const [method, setMethod] = useState(
     linked?.method ||
       methods.find((n) => provider !== "Bank" && /^m[- ]?pesa$/i.test(n)) ||
-      (methods.length === 1 ? methods[0] : ""),
+      (methods.length === 1 &&
+      !(/^ziidi$/i.test(methods[0]) && provider === "M-PESA")
+        ? methods[0]
+        : ""),
   );
   const [note, type] = useState(""),
     [cat, pick] = useState(-1),
@@ -182,7 +189,8 @@ export function Receipt({
         <View style={s.row}>
           <Arrow size={23} color={ink} />
           <T b size={16} style={s.fill}>
-            {provider || "Transaction"} · {channel || label}
+            {provider || "Transaction"} ·{" "}
+            {income ? "Money received" : channel || label}
           </T>
         </View>
         <View style={[s.row, { gap: 2 }]}>
@@ -190,6 +198,9 @@ export function Receipt({
             <T b size={36} adjustsFontSizeToFit numberOfLines={1}>
               {money(amount)}
             </T>
+            {income && !!channel && channel !== "Money received" && (
+              <T>{channel}</T>
+            )}
             {!!party && (
               <T b size={19}>
                 {income ? "From " : "To "}
@@ -217,9 +228,23 @@ export function Receipt({
         </View>
         <T size={14}>
           {item.purchasePin
-            ? "Phone location attached · Check the pin in Replay"
-            : "No location recorded with this alert"}
+            ? "Phone location · " + item.purchasePin.join(", ")
+            : locating
+              ? "Finding your payment location…"
+              : {
+                  permission: "Automatic pins or location permission were off.",
+                  late: "The alert arrived too late for a reliable pin.",
+                  offline: "Your phone was offline when the alert arrived.",
+                  disabled: "Phone location was off.",
+                  unavailable: "No accurate location fix was available.",
+                }[item.pinState] || "No location recorded with this alert"}
         </T>
+        {!item.purchasePin && !locating && (
+          <Link
+            title="Location settings"
+            press={() => go("Advisor", { tab: "alerts" })}
+          />
+        )}
         <View style={{ height: 16, justifyContent: "center" }}>
           <View
             style={{
@@ -382,7 +407,8 @@ export function Receipt({
         }
       />
       <Action
-        title="Review entry"
+        title={locating ? "Finding location…" : "Review entry"}
+        disabled={locating}
         press={() =>
           set(
             receiptProposal(

@@ -1,3 +1,4 @@
+import Svg, { ClipPath, Defs, Image as SvgImage, Polygon } from "react-native-svg";
 import { short } from "./data";
 import { artScale } from "./typeScale";
 import React from "react";
@@ -87,7 +88,7 @@ const art = {
   what: [6, 182, 72, 103, 33],
   stress: [6, 351, 71, 117, 34],
   shopping: [6, 184, 237, 144, 109],
-  peek: [6, 15, 306, 134, 40],
+  peek: [6, 15, 294, 136, 55.5],
   chat: [6, 12, 457, 141, 76],
   meet: [6, 181, 456, 149, 79],
   pet: [6, 177, 545, 99, 125],
@@ -99,6 +100,21 @@ export function Print({ id, label, max = 350 }) {
   const [n, x, y, w, h] = art[id],
     { width, height } = useWindowDimensions();
   const scale = artScale(id, w, h, max, width, height);
+  // The chart and button in the sprite sheet overlap the ears and paws vertically.
+  if (id === "peek") {
+    return (
+      <View accessible={!!label} accessibilityLabel={label} accessibilityRole="image">
+        <Svg width={w * scale} height={h * scale} viewBox="30 588 272 111">
+          <Defs>
+            <ClipPath id="peekOutline">
+              <Polygon points="30,608 112,608 125,592 135,592 157,606 194,606 210,601 222,603 229,608 302,608 302,696 225,696 215,699 108,699 101,696 30,696" />
+            </ClipPath>
+          </Defs>
+          <SvgImage href={sheets[n - 1]} width={1024} height={1536} clipPath="url(#peekOutline)" />
+        </Svg>
+      </View>
+    );
+  }
   return (
     <View
       accessible={!!label}

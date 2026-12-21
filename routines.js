@@ -15,17 +15,17 @@ export function remindersFor(db, today) {
       add(shift(today.slice(0,7),i)+"-01","Review last month in Budget → Rollover. Approve savings only after checking balances.");
   }
   if (db.reviewSubs?.notify)
-    add(db.reviewSubs.date, "Review your subscriptions.");
+    add(db.reviewSubs.date, "Still in love with your subscriptions? Check what renews next.");
   for (const goal of db.goals || [])
     if (goal.notify)
       for (const date of savingDates(goal))
-        add(date, "Check in on your savings goal.");
+        add(date, "A little love for your savings goal? Even a small deposit counts. 💗");
   if (db.remind)
     for (const b of upcoming(db, today, 6)) {
       if(b.silent)continue;billDays.add(b.date);
       billDays.add(later(b.date, -1));
-      add(later(b.date, -1), "Check bills due tomorrow.");
-      add(b.date, "Review bills due today.");
+      add(later(b.date, -1), "A little heads-up, love 💌 Check bills due tomorrow.");
+      add(b.date, "Let’s check today’s bills together. 🐾");
     }
   if (db.healthPing) {
     const { tight, fast, f } = review(db, today);
@@ -33,22 +33,22 @@ export function remindersFor(db, today) {
       add(
         day,
         tight || fast
-          ? "Your last check showed spending pressure. Review your plan."
+          ? "Money looked tight at our last check. Let’s protect the essentials first. 💛"
           : f
-            ? "Your last budget check was on track. Keep it up!"
+            ? "You were on track last time. A little extra for future you? 🌷"
             : "Confirm your balance for a budget check.",
       );
   }
   if (db.payPing)
     for (let i = 0; i < 6; i++)
       for (const t of paychecks(db, shift(today.slice(0, 7), i)))
-        add(t.day, "Check whether your pay has arrived.");
+        add(t.day, "Has your pay arrived? Save a little for a dream you love. 💕");
   if (db.wishPing)
-    for (const w of db.wishes || []) add(w.date, "Revisit your wish list.");
+    for (const w of db.wishes || []) add(w.date, "Which wish still makes your heart skip?");
   if (db.weekPing) {
     const sunday = later(today, (7 - asDate(today).getDay()) % 7);
     for (let i = 0; i < 26; i++)
-      add(later(sunday, i * 7), "Your weekly reflection is ready.");
+      add(later(sunday, i * 7), "Sunday date with Penny? Your weekly reflection is ready. 🐱");
   }
   return Array.from(byDay, ([date, lines]) => ({
     date,

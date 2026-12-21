@@ -1,3 +1,4 @@
+import { Pocket } from "./MoneyMotion";
 import React, { useState } from "react";
 import { View } from "react-native";
 import {
@@ -9,8 +10,6 @@ import {
   Banknote,
   CreditCard,
   Check,
-  Eye,
-  EyeOff,
   Search,
 } from "lucide-react-native";
 import { Btn, Row, Sheet, T, Field, gray, s, useApp } from "./ui";
@@ -53,7 +52,7 @@ export function AccountPicker({ value, onChange, onOpen }) {
   );
 }
 
-export function Choices({ value, close, select, names }) {
+export function Choices({ value, close, select, names, title }) {
   const { db, money } = useApp();
   const [hidden, hide] = useState(!!db.hidden),
     [query, search] = useState("");
@@ -155,21 +154,15 @@ export function Choices({ value, close, select, names }) {
       </Btn>
     );
   }
-  const EyeIcon = hidden ? EyeOff : Eye;
+
   return (
-    <Sheet title={names ? "Switch account" : "Filter by account"} close={close}>
-      <View style={s.split}>
-        <T c={gray} size={15}>
-          Current balances
-        </T>
-        <Btn
-          label={hidden ? "Show balances" : "Hide balances"}
-          onPress={() => hide(!hidden)}
-          style={[s.center, { width: 44, height: 44 }]}
-        >
-          <EyeIcon size={21} color="#211911" />
-        </Btn>
-      </View>
+    <Sheet
+      title={title || (names ? "Switch account" : "Filter by account")}
+      close={close}
+    >
+      <Pocket hidden={hidden} hide={hide}>
+        <T b>{hidden ? "Balances hidden" : "Current balances"}</T>
+      </Pocket>
       {options.length > 5 && (
         <Field
           icon={Search}

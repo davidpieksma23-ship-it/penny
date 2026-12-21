@@ -19,6 +19,25 @@ module.exports = (config) => {
   });
   withAndroidManifest(config, (c) => {
     const app = c.modResults.manifest.application[0];
+    app.receiver = (app.receiver || []).filter(
+      (r) => r.$["android:name"] !== ".PennySms",
+    );
+    app.receiver.push({
+      $: {
+        "android:name": ".PennySms",
+        "android:exported": "true",
+        "android:permission": "android.permission.BROADCAST_SMS",
+      },
+      "intent-filter": [
+        {
+          action: [
+            {
+              $: { "android:name": "android.provider.Telephony.SMS_RECEIVED" },
+            },
+          ],
+        },
+      ],
+    });
     const main = app.activity.find(
       (a) => a.$["android:name"] === ".MainActivity",
     );

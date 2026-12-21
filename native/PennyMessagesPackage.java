@@ -46,10 +46,25 @@ public class PennyMessagesPackage implements ReactPackage {
  promise.resolve(activity==null?null:consume(activity.getIntent()));
  }
  public String getName(){return "PennyMessages";}
+ @ReactMethod public void captureOptions(boolean sms, boolean pins,Promise promise){
+ synchronized(PennyListener.class){
+   if(!prefs.getBoolean("on",false)){promise.reject("off","Enable alerts first.");return;}
+   prefs.edit().putBoolean("sms",sms).putBoolean("pins",pins).apply();
+ }
+ promise.resolve(true);
+ }
+ @ReactMethod public void disablePins(Promise promise){
+ prefs.edit().putBoolean("pins",false).apply();promise.resolve(true);
+ }
+ @ReactMethod public void clearDrafts(Promise promise){
+ synchronized(PennyListener.class){prefs.edit().clear().apply();}
+ ctx.getSystemService(android.app.NotificationManager.class).cancel(7601);
+ promise.resolve(true);
+ }
  @ReactMethod public void configure(boolean on,Promise promise){
  try{
  if(on)prefs.edit().putBoolean("on",true).putLong("since",prefs.getLong("since",System.currentTimeMillis())).apply();
- else {prefs.edit().clear().apply();ctx.getSystemService(android.app.NotificationManager.class).cancel(7601);}
+ else {synchronized(PennyListener.class){prefs.edit().clear().apply();}ctx.getSystemService(android.app.NotificationManager.class).cancel(7601);}
  ctx.startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
  promise.resolve(true);
  }catch(Exception e){promise.reject("settings",e);}
@@ -57,6 +72,8 @@ public class PennyMessagesPackage implements ReactPackage {
  @ReactMethod public void status(Promise promise){
  String access=android.provider.Settings.Secure.getString(ctx.getContentResolver(),"enabled_notification_listeners");
  WritableMap m=Arguments.createMap();
+ m.putBoolean("sms",prefs.getBoolean("sms",false)&&ctx.checkSelfPermission("android.permission.RECEIVE_SMS")==0);
+ m.putBoolean("pins",prefs.getBoolean("pins",false)&&PennyPin.granted(ctx));
  m.putBoolean("connected",PennyListener.connected);
  m.putDouble("detected",prefs.getLong("detected",0));
  m.putDouble("unmatched",prefs.getLong("unmatched",0));

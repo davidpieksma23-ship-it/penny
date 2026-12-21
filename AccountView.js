@@ -1,3 +1,4 @@
+import { Pocket } from "./MoneyMotion";
 import React, { useState } from "react";
 import { View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -76,6 +77,8 @@ import { short, valid, forecast } from "./data";
 import { exportText } from "./exportText";
 export function AccountView() {
   const { db, p, go, money, choose, save, nav, today } = useApp();
+  const [hidden, hide] = useState(!!db.hidden);
+  const display = (...args) => (hidden ? "••••" : money(...args));
   const [name, pick] = useState(p.name),
     [mode, tab] = useState(0),
     [sheet, open] = useState(p.options ? "Options" : ""),
@@ -158,11 +161,19 @@ export function AccountView() {
                 value={i + 1 + " / " + accounts.length}
                 press={() => open("Switch")}
               />
-              <AccountAmount value={w.value} />
+              <Pocket hidden={hidden} hide={hide}>
+                {hidden ? (
+                  <T b size={31}>
+                    ••••
+                  </T>
+                ) : (
+                  <AccountAmount value={w.value} />
+                )}
+              </Pocket>
               {(!w.spendable || held > 0) && (
                 <T>
                   {w.spendable
-                    ? "Available here · " + money(major(w.value - held), true)
+                    ? "Available here · " + display(major(w.value - held), true)
                     : "Excluded from Safe to spend"}
                 </T>
               )}
@@ -170,7 +181,7 @@ export function AccountView() {
                 <Row
                   icon={ShieldCheck}
                   title="Protected"
-                  value={money(major(held))}
+                  value={display(major(held))}
                   press={() =>
                     open(held || unassigned > 0 ? "Savings" : "Protect")
                   }
@@ -205,7 +216,7 @@ export function AccountView() {
               key={t.id}
               title={t.name}
               sub={short(t.day)}
-              value={money(major(effect(t, name)), true)}
+              value={display(major(effect(t, name)), true)}
               press={() => go("Details", { id: t.id })}
             />
           ))}
@@ -217,13 +228,13 @@ export function AccountView() {
       ) : (
         <>
           <T>
-            {w.kind} · Opening balance {money(major(w.opening))}
+            {w.kind} · Opening balance {display(major(w.opening))}
           </T>
           {["Money in", "Money out"].map((title, j) => (
             <Row
               key={title}
               title={title}
-              value={money(
+              value={display(
                 major(
                   rows.reduce(
                     (n, t) => n + Math.max(0, (j ? -1 : 1) * effect(t, name)),

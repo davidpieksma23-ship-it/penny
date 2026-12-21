@@ -2,7 +2,8 @@ import { Panel, Banner, Tiles } from "./Panels";
 import { pendingReceipts } from "./receiptLogic";
 import { Receipt } from "./Receipt";
 import { BellRing, ShieldCheck, Inbox, CircleAlert } from "lucide-react-native";
-import { DeviceEventEmitter } from "react-native";
+import * as Location from "expo-location";
+import { DeviceEventEmitter, PermissionsAndroid } from "react-native";
 import React, { useState, useEffect } from "react";
 import { Linking, NativeModules, AppState } from "react-native";
 import { T, Shell, Field, Row, Action, Link, Sheet, useApp, gray } from "./ui";
@@ -126,8 +127,43 @@ function CheckIn({ requested }) {
     detected,
     unmatched,
     canNotify,
+    sms,
+    pins,
     ready,
   } = useInbox();
+  const listening = sms || (allowed && connected);
+  async function captureOption(type) {
+    tell("");
+    try {
+      if (type === "sms" && !sms) {
+        const permission = await PermissionsAndroid.request(
+          PermissionsAndroid.PERMISSIONS.RECEIVE_SMS,
+        );
+        if (permission !== "granted")
+          return tell(
+            "SMS access unavailable. Use notification previews instead.",
+          );
+      }
+      if (type === "pins" && !pins) {
+        const front = await Location.requestForegroundPermissionsAsync();
+        if (!front.granted || front.android?.accuracy === "coarse")
+          return tell(
+            "Allow precise location in Android settings for Replay pins.",
+          );
+        if (!(await Location.requestBackgroundPermissionsAsync()).granted)
+          return tell(
+            "Choose Allow all the time for pins when Penny is closed.",
+          );
+      }
+      await bridge.captureOptions(
+        type === "sms" ? !sms : !!sms,
+        type === "pins" ? !pins : !!pins,
+      );
+      DeviceEventEmitter.emit("PennyTransaction");
+    } catch {
+      tell("Check Penny’s permissions in Android settings.");
+    }
+  }
   const pending = pendingReceipts(queue, db.rows, dismissed);
   const item = selected ? pending.find((v) => v.id === selected) : pending[0];
   useEffect(() => {
@@ -416,16 +452,14 @@ function CheckIn({ requested }) {
             <T>Checking notification access…</T>
           ) : (
             <>
-              <Panel tone={enabled ? (allowed && connected ? 4 : 0) : 2}>
+              <Panel tone={enabled ? (listening ? 4 : 0) : 2}>
                 <Row
                   small
                   style={{ backgroundColor: "transparent" }}
-                  icon={
-                    enabled && (!allowed || !connected) ? CircleAlert : BellRing
-                  }
+                  icon={enabled && !listening ? CircleAlert : BellRing}
                   title={
                     enabled
-                      ? allowed && connected
+                      ? listening
                         ? "Listening"
                         : "Needs attention"
                       : "Alerts are off"
@@ -433,11 +467,13 @@ function CheckIn({ requested }) {
                   sub={
                     !enabled
                       ? "Turn on alerts to review payments here."
-                      : !allowed
-                        ? "Allow notification access in Android settings."
-                        : !connected
-                          ? "Reconnect by turning Penny’s notification access off and on in Android settings."
-                          : "Watching for M-PESA and supported bank alerts in Messages."
+                      : sms
+                        ? "M-PESA SMS capture is on, even when Penny is closed."
+                        : !allowed
+                          ? "Allow notification access in Android settings."
+                          : !connected
+                            ? "Reconnect by turning Penny’s notification access off and on in Android settings."
+                            : "Watching for M-PESA and supported bank alerts in Messages."
                   }
                 />
                 {enabled && canNotify === false && (
@@ -467,6 +503,49 @@ function CheckIn({ requested }) {
                   </T>
                 </Panel>
               )}
+              {enabled && (
+                <>
+                  <Panel tone={0}>
+                    <T b>M-PESA SMS · {sms ? "On" : "Off"}</T>
+                    <T>
+                      Android gives Penny access to incoming SMS. Penny checks
+                      supported mobile money senders on this phone, even with
+                      previews hidden. It never opens your inbox or saves
+                      message text.
+                    </T>
+                    <Action
+                      light
+                      title={
+                        sms ? "Turn off SMS capture" : "Allow incoming SMS"
+                      }
+                      press={() => captureOption("sms")}
+                    />
+                  </Panel>
+                  <Panel tone={2}>
+                    <T b>Replay location · {pins ? "On" : "Off"}</T>
+                    <T>
+                      Penny can collect your phone’s precise location when a
+                      payment arrives, even when the app is closed. Choose
+                      “Allow all the time”. Pins can sync after approval. A pin
+                      may differ from the shop’s location.
+                    </T>
+                    <T>
+                      Offline or delayed? The draft still saves without a pin.
+                    </T>
+                    {db.autoPins === false && !pins ? (
+                      <T>Enable automatic pins in purchase details first.</T>
+                    ) : (
+                      <Action
+                        light
+                        title={
+                          pins ? "Turn off draft pins" : "Allow background pins"
+                        }
+                        press={() => captureOption("pins")}
+                      />
+                    )}
+                  </Panel>
+                </>
+              )}
               <Row
                 style={{ backgroundColor: "transparent" }}
                 small
@@ -479,9 +558,8 @@ function CheckIn({ requested }) {
                 message text is saved or sent.
               </T>
               <T>
-                Up to 50 receipts stay on this phone until review. They may
-                include fees, recipient names and reported savings or loan
-                balances.
+                Draft receipts stay on this phone until review. They may include
+                fees, recipient names and reported savings or loan balances.
               </T>
               <T b>You confirm each payment before it enters your budget.</T>
               <Action
@@ -492,8 +570,7 @@ function CheckIn({ requested }) {
                 press={async () => {
                   if (enabled) return stop(true);
                   try {
-                    if (!(await permit()))
-                      return tell("Allow Penny notifications first.");
+                    await permit();
                     await bridge.configure(true);
                   } catch {
                     tell("Open Android notification access settings.");

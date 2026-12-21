@@ -3,7 +3,7 @@
     "name": "Penny",
     "slug": "paytin",
     "scheme": "com.paytin.budget",
-    "version": "3.3.39",
+    "version": "3.3.40",
     "userInterfaceStyle": "light",
     "plugins": [
       "expo-font",
@@ -60,7 +60,14 @@
     },
     "android": {
       "package": "com.paytin.budget",
-      "versionCode": 69,
+      "versionCode": 70,
+      "permissions": [
+        "android.permission.RECEIVE_SMS",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION"
+      ],
       "allowBackup": false
     },
     "ios": {

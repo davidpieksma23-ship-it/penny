@@ -21,7 +21,7 @@ import {
 import { pennyServer } from "./publicConfig";
 import { useIdentity } from "./Identity";
 import { Skyline, MainButton, TextButton, CodeBoxes } from "./FirstRun";
-import { Switch } from "react-native";
+import { Switch, NativeModules } from "react-native";
 import { white } from "./ui";
 import { encode } from "./wallet";
 import { enableSync, digest, belongsToAccount, syncOnce } from "./sync";
@@ -510,6 +510,7 @@ export function Auth() {
             },
             clearBudget: async () => {
               await replaceBudget(null);
+              await NativeModules.PennyMessages?.clearDrafts?.().catch(() => {});
               resume(null);
               await reminders([], 9).catch(() => {});
             },

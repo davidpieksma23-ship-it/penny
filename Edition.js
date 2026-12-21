@@ -1,3 +1,4 @@
+import { ReviewLink } from "./Advisor";
 import { Arrive } from "./Motion";
 import { pendingRollover } from "./rolloverLogic";
 import { Banner, Tiles } from "./Panels";
@@ -179,6 +180,7 @@ function Home() {
             <Pace />
           </Arrive>
           {!demo && !!syncStatus && <T size={14}>{syncStatus}</T>}
+          <ReviewLink />
           <H size={21}>Quick actions</H>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
             {homeActions.map(([key, title, route], i) => {

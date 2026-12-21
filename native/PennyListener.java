@@ -6,7 +6,11 @@ import java.security.MessageDigest;
 import org.json.*;
 public class PennyListener extends NotificationListenerService {
  static volatile boolean connected;
- @Override public void onListenerConnected(){connected=true;}
+ @Override public void onListenerConnected(){
+   connected=true;
+   if(!prefs(this).getBoolean("on",false))return;
+   try{for(StatusBarNotification n:getActiveNotifications())onNotificationPosted(n);}catch(Exception ignored){}
+ }
  @Override public void onListenerDisconnected(){
    connected=false;
    if(prefs(this).getBoolean("on",false))requestRebind(new ComponentName(this,PennyListener.class));
@@ -16,7 +20,7 @@ public class PennyListener extends NotificationListenerService {
  @Override public void onNotificationPosted(StatusBarNotification s){
  try{
  SharedPreferences p=prefs(this);
- if(!p.getBoolean("on",false)||(s.getNotification().flags&Notification.FLAG_GROUP_SUMMARY)!=0)return;
+ if(!p.getBoolean("on",false)||s.getPostTime()<p.getLong("since",0))return;
  android.os.Bundle e=s.getNotification().extras;
  String pkg=s.getPackageName();
  if(pkg.equals(getPackageName()))return;
@@ -29,36 +33,60 @@ public class PennyListener extends NotificationListenerService {
      if(!(messages[i] instanceof android.os.Bundle))continue;
      android.os.Bundle msg=(android.os.Bundle)messages[i];
      long time=msg.getLong("time",s.getPostTime());
-     if(i<messages.length-1&&time<Math.max(p.getLong("since",0),s.getPostTime()-90000L))continue;
+     if(time<p.getLong("since",0))continue;
      String from=String.valueOf(msg.getCharSequence("sender",""));
+     if(android.os.Build.VERSION.SDK_INT>=28&&msg.getParcelable("sender_person") instanceof Person)
+       from=String.valueOf(((Person)msg.getParcelable("sender_person")).getName());
      if(!TransactionParser.supported(pkg,from,sms))from=title;
      if(TransactionParser.supported(pkg,from,sms)){
-       String found=enqueue(p,from,String.valueOf(msg.getCharSequence("text","")),time);
+       String found=receive(this,from,String.valueOf(msg.getCharSequence("text","")),time);
        if(found!=null)added=found;
      }
    }
- }else if(TransactionParser.supported(pkg,title,sms)){
-   added=enqueue(p,title,String.valueOf(e.getCharSequence(Notification.EXTRA_BIG_TEXT,e.getCharSequence(Notification.EXTRA_TEXT,""))),s.getPostTime());
  }
- if(added==null)return;
+ if(TransactionParser.supported(pkg,title,sms)){
+   CharSequence[] lines=e.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
+   if(lines!=null)for(CharSequence line:lines){
+     String found=receive(this,title,String.valueOf(line),s.getPostTime());
+     if(found!=null)added=found;
+   }
+   if(messages==null||messages.length==0){
+   String expanded=receive(this,title,String.valueOf(e.getCharSequence(Notification.EXTRA_BIG_TEXT,e.getCharSequence(Notification.EXTRA_TEXT,""))),s.getPostTime());
+   if(expanded!=null)added=expanded;
+ }
+ }
+ if(added!=null)notifyDraft(this,added);
+ }catch(Exception ignored){}
+ }
+ static String receive(Context context,String sender,String body,long time)throws Exception{
+   String latest=null;
+   for(String text:TransactionParser.confirmations(body)){
+     String id=enqueue(context,prefs(context),sender,text,time);
+     if(id!=null)latest=id;
+   }
+   return latest;
+ }
+ static void notifyDraft(Context context,String added){
+ try{
  try{PennyMessagesPackage.signal(added);}catch(Exception ignored){}
- NotificationManager manager=getSystemService(NotificationManager.class);
- if(android.os.Build.VERSION.SDK_INT>=26)manager.createNotificationChannel(new NotificationChannel("drafts","Transaction review",3));
- Intent open=getPackageManager().getLaunchIntentForPackage(getPackageName());
+ NotificationManager manager=context.getSystemService(NotificationManager.class);
+ if(android.os.Build.VERSION.SDK_INT>=26)manager.createNotificationChannel(new NotificationChannel("drafts","Transaction review",4));
+ Intent open=context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
  if(open==null)return;
  open.setAction(Intent.ACTION_VIEW).setData(android.net.Uri.parse("com.paytin.budget://transaction-review").buildUpon().appendQueryParameter("receipt",added).build()).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
- Notification.Builder b=android.os.Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"drafts"):new Notification.Builder(this);
- manager.notify(7601,b.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Penny").setContentText("New transaction detected. Tap to review your receipt.").setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).setContentIntent(PendingIntent.getActivity(this,7601,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE)).build());
+ Notification.Builder b=android.os.Build.VERSION.SDK_INT>=26?new Notification.Builder(context,"drafts"):new Notification.Builder(context);
+ manager.notify(7601,b.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("A little note from Penny 💌").setContentText("I saved a draft for you. Tap to check it together.").setPriority(Notification.PRIORITY_HIGH).setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).setContentIntent(PendingIntent.getActivity(context,7601,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE)).build());
  }catch(Exception ignored){}
  }
 
  static String digest(String value)throws Exception{
  return android.util.Base64.encodeToString(MessageDigest.getInstance("SHA-256").digest(value.getBytes("UTF-8")),android.util.Base64.NO_WRAP);
  }
- static synchronized String enqueue(SharedPreferences p,String sender,String text,long time)throws Exception{
+ static synchronized String enqueue(Context context,SharedPreferences p,String sender,String text,long time)throws Exception{
+ if(!p.getBoolean("on",false))return null;
  TransactionParser.Draft d=TransactionParser.draft(sender,text,time);
  if(d==null){
-   p.edit().putLong("unmatched",System.currentTimeMillis()).apply();
+   if(text.matches("(?is).*confirmed.*")&&!TransactionParser.BLOCK.matcher(text).find())p.edit().putLong("unmatched",System.currentTimeMillis()).apply();
    return null;
  }
  String link=d.reference.isEmpty()?digest(text+time/60000):digest(d.reference);
@@ -87,8 +115,9 @@ public class PennyListener extends NotificationListenerService {
  if(d.outstanding!=null)entry.put("outstanding",Double.parseDouble(d.outstanding));
  if(d.savingsBalance!=null&&!d.savingsBalance.isEmpty())entry.put("savingsBalance",Double.parseDouble(d.savingsBalance));
  list.put(entry);
- while(list.length()>50)list.remove(0);
+
  p.edit().putLong("detected",System.currentTimeMillis()).putString("queue",list.toString()).putString("seen",id+seen.substring(0,Math.min(4400,seen.length()))).apply();
+ PennyPin.capture(context,p,id,d.time);
  return id;
  }
 }

@@ -25,7 +25,7 @@ export async function testAlert() {
   await N.scheduleNotificationAsync({
     content: {
       title: "Penny",
-      body: "Test successful. Penny can send you reminders.",
+      body: "Psst… it’s Penny! Your reminders are ready. 💌",
       sound: "default",
     },
     trigger: Platform.OS === "android" ? { channelId: "commitments" } : null,
@@ -50,7 +50,7 @@ export function reminders(list: Reminder[], hour: number) {
         if (at.getTime() <= Date.now()) continue;
         if (count >= 60) break;
         const id = await N.scheduleNotificationAsync({
-          content: { title: "Penny", body, sound: "default" },
+          content: { title: "With love, Penny 🐾", body, sound: "default" },
           trigger: {
             type: N.SchedulableTriggerInputTypes.DATE,
             date: at,

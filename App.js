@@ -1,3 +1,6 @@
+import { SavingsJar } from "./MoneyMotion";
+import { Choices } from "./AccountPicker";
+import { saved } from "./data";
 import { Arrive } from "./Motion";
 import { linkedDebts } from "./wallet";
 import { AccountView } from "./AccountView";
@@ -210,7 +213,10 @@ function BudgetApp() {
   const [receipt, acknowledge] = useState(null);
   useEffect(() => {
     if (!receipt) return;
-    const timer = setTimeout(() => acknowledge(null), 1800);
+    const timer = setTimeout(
+      () => acknowledge(null),
+      receipt.jar ? 2400 : 1800,
+    );
     return () => clearTimeout(timer);
   }, [receipt]);
   const [user, setUser] = useState(),
@@ -236,6 +242,10 @@ function BudgetApp() {
   const [reviewRequested, requestReview] = useState(false);
   const [ready, setReady] = useState(false);
   const [shared, receive] = useState("");
+  useEffect(() => {
+    if (user?.autoPins === false)
+      NativeModules.PennyMessages?.disablePins?.().catch(() => {});
+  }, [user?.autoPins]);
   useEffect(() => {
     if (Platform.OS !== "android" || !NativeModules.PennyMessages?.sharedText)
       return;
@@ -465,6 +475,18 @@ function BudgetApp() {
                 : "Expense recorded",
       });
     }
+    const contribution = changes.goals?.some((g) => {
+      const old = current.goals.find((o) => o.id === g.id);
+      return (
+        old && g.deposits.length > old.deposits.length && saved(g) > saved(old)
+      );
+    });
+    if (contribution || changes.protectedMinor > (current.protectedMinor || 0))
+      acknowledge({
+        jar: true,
+        id: Date.now(),
+        text: contribution ? "Goal contribution saved" : "Savings protected",
+      });
     if (demo) setSample(next);
     else {
       setUser(next);
@@ -625,6 +647,7 @@ function BudgetApp() {
               style={{ position: "absolute", alignSelf: "center", bottom: 106 }}
             >
               <Arrive kind="pop">
+                {receipt.jar && <SavingsJar key={receipt.id} />}
                 <View
                   style={{
                     paddingHorizontal: 18,
@@ -643,30 +666,43 @@ function BudgetApp() {
           {modal?.funds && !locked && (
             <FundsSheet {...modal.funds} close={() => popup(null)} />
           )}
-          {modal && !modal.funds && !locked && (
-            <Sheet title={modal.title} close={() => popup(null)}>
-              {modal.calendar ? (
-                <View style={s.panel}>
-                  <Calendar
-                    m={m}
-                    choose={pick}
-                    selected={modal.selected}
-                    until={modal.until}
-                  />
-                </View>
-              ) : (
-                modal.items.map((v, i) => (
-                  <Row
-                    key={i}
-                    title={v}
-                    icon={i === modal.selected ? Check : null}
-                    arrow={false}
-                    press={() => pick(i)}
-                  />
-                ))
-              )}
-            </Sheet>
-          )}
+          {modal &&
+            !modal.funds &&
+            !locked &&
+            (/^(select |choose |from |to )?account$/i.test(modal.title) &&
+            modal.items?.length &&
+            modal.items.every((n) => db.accounts.includes(n)) ? (
+              <Choices
+                title={modal.title}
+                names={modal.items}
+                value={modal.items[modal.selected]}
+                close={() => popup(null)}
+                select={(name) => pick(modal.items.indexOf(name))}
+              />
+            ) : (
+              <Sheet title={modal.title} close={() => popup(null)}>
+                {modal.calendar ? (
+                  <View style={s.panel}>
+                    <Calendar
+                      m={m}
+                      choose={pick}
+                      selected={modal.selected}
+                      until={modal.until}
+                    />
+                  </View>
+                ) : (
+                  modal.items.map((v, i) => (
+                    <Row
+                      key={i}
+                      title={v}
+                      icon={i === modal.selected ? Check : null}
+                      arrow={false}
+                      press={() => pick(i)}
+                    />
+                  ))
+                )}
+              </Sheet>
+            ))}
           {locked && <Lock />}
         </Context.Provider>
       </SafeAreaProvider>

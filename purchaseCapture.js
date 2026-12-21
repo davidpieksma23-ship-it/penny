@@ -7,7 +7,14 @@ export function stampNew(current, rows, now) {
   const ids = new Set();
   const time = pad(now.getHours()) + ":" + pad(now.getMinutes());
   const next = rows.map((t) => {
-    if (known.has(t.id) || t.cat < 0 || t.day !== iso(now)) return t;
+    if (
+      known.has(t.id) ||
+      t.sourceId ||
+      t.feeFor ||
+      t.cat < 0 ||
+      t.day !== iso(now)
+    )
+      return t;
     if (!t.purchasePin) ids.add(t.id);
     return { ...t, purchaseTime: t.purchaseTime || time };
   });

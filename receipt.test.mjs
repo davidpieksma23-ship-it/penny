@@ -115,3 +115,37 @@ test("outgoing payment types preserve the payee independently of the budget cate
     assert.equal(ledger(next, "2026-12", today).spent, 10);
   }
 });
+
+import { stampNew } from "./purchaseCapture.js";
+test("receipt review keeps the payment time and never uses the review location", () => {
+  const pin = [-1.2864, 36.8172];
+  const reviewed = post(db, {
+    id: "later",
+    amount: 10,
+    kind: "expense",
+    purchasePin: pin,
+    fee: 1,
+  });
+  const { rows, ids } = stampNew(
+    [],
+    reviewed.rows,
+    new Date(today + "T19:00:00"),
+  );
+  assert.equal(ids.size, 0);
+  const payment = rows.find((r) => r.sourceId === "later");
+  assert.equal(payment.purchaseTime, "12:00");
+  assert.deepEqual(payment.purchasePin, pin);
+  for (const purchasePin of [undefined, [200, 400]]) {
+    const unpinned = post(db, {
+      id: "other",
+      amount: 20,
+      kind: "expense",
+      purchasePin,
+    });
+    assert.equal(unpinned.rows[0].purchasePin, undefined);
+    assert.equal(
+      stampNew([], unpinned.rows, new Date(today + "T19:00:00")).ids.size,
+      0,
+    );
+  }
+});

@@ -25,7 +25,7 @@ export const documents = {
       ],
       [
         "Payment alerts and reminders",
-        "If you enable Android notification access, Penny can read notification content. It checks supported payment alerts, including SMS previews, on your device and keeps up to 50 draft transactions locally. Entries you approve can sync with your budget. Revoke notification access in Android settings. Reminders and widgets may display financial details on your device.",
+        "If you enable Android notification access, Penny can read notification content. It checks supported payment alerts, including SMS previews, on your device and keeps drafts locally until review or clearing. Optional incoming SMS access lets Penny process new messages from supported mobile money senders on this phone, including when closed. It does not read the inbox or store raw message text. With separate background location permission, Penny can attach a recent precise device location at payment time even when closed. Turn these options off in Transaction alerts or revoke permissions in Android settings. Entries you approve can sync with your budget. Revoke notification access in Android settings. Reminders and widgets may display financial details on your device.",
       ],
       [
         "Photos, speech and AI",

@@ -186,6 +186,11 @@ export function Receipt({ item, clear, Approval, pendingCount, openList }) {
             <ReceiptCat size={size} />
           </Animated.View>
         </View>
+        <T size={14}>
+          {item.purchasePin
+            ? "Phone location attached · Check the pin in Replay"
+            : "No location recorded with this alert"}
+        </T>
         <View style={{ height: 16, justifyContent: "center" }}>
           <View
             style={{

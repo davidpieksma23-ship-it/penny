@@ -1,3 +1,4 @@
+import { Pocket } from "./MoneyMotion";
 import { assigned } from "./wallet";
 import { intent as navigateIntent } from "./navigation";
 import { Arrive } from "./Motion";
@@ -283,6 +284,7 @@ export function Wallets() {
     change = releaseSavings(db, release || ""),
     after = change && forecast({ ...db, ...change }, today),
     accounts = totals(db);
+  const [hidden, hide] = useState(!!db.hidden);
   const [editor, edit] = useState(() => {
       const w = accounts?.values.find((a) => a.name === p.edit);
       return w ? { ...w, existing: true, value: String(major(w.value)) } : null;
@@ -378,16 +380,18 @@ export function Wallets() {
   return (
     <Shell brand>
       <H>Accounts</H>
-      <Tint tone={2}>
+      <Pocket hidden={hidden} hide={hide}>
         <T b size={21}>
           Total balance
         </T>
-        <Figure>{money(major(accounts.net))}</Figure>
-      </Tint>
+        <Figure size={39}>
+          {hidden ? "••••" : money(major(accounts.net))}
+        </Figure>
+      </Pocket>
       {forecast(db, today) && (
         <Row
           title="Safe to spend"
-          value={money(forecast(db, today).free, true)}
+          value={hidden ? "••••" : money(forecast(db, today).free, true)}
           press={() => go("Safe")}
         />
       )}
@@ -397,7 +401,7 @@ export function Wallets() {
           <Strip
             key={w.id}
             title={w.name}
-            value={money(major(w.value))}
+            value={hidden ? "••••" : money(major(w.value))}
             color={[2, 4, 1][i % 3]}
             Icon={Wallet}
             on={() => go("AccountView", { name: w.name })}

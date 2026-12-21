@@ -1,4 +1,5 @@
-import { iso, uid, round } from "./data.js";
+import { validPin } from "./replayLogic.js";
+import { iso, uid, round, pad } from "./data.js";
 import { cents, major } from "./wallet.js";
 
 export function receiptProposal(db, today, item, method, cat, note) {
@@ -27,6 +28,9 @@ export function receiptProposal(db, today, item, method, cat, note) {
     lines = [day + " · " + method];
   const money = (v) => currency + " " + round(v);
   const row = {
+    purchaseTime:
+      pad(new Date(time).getHours()) + ":" + pad(new Date(time).getMinutes()),
+    ...(validPin(item.purchasePin) ? { purchasePin: item.purchasePin } : {}),
     id: uid(),
     sourceId: id,
     link,
@@ -126,6 +130,7 @@ export function receiptProposal(db, today, item, method, cat, note) {
       amount: fee,
       note: "",
       feeFor: row.id,
+      purchaseTime: row.purchaseTime,
     });
     lines.push(name + " · " + money(fee) + " · " + db.names[3]);
   }

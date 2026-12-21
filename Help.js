@@ -55,7 +55,7 @@ const faqs = [
   ],
   [
     "Why didn’t Penny detect a payment?",
-    "On Android, enable notification access for Penny and make sure your banking or SMS app shows message text in notifications. Check Budget check-in for pending payments.",
+    "Search for Transaction alerts in More. Allow notification access and enable incoming SMS for M-PESA if available. Allow Penny to run in the background. After force-stopping Penny, open it again. Check drafts before adding a missed payment manually.",
     "Budget check-in",
     "Advisor",
   ],

@@ -22,6 +22,18 @@ class ReceiptTest {
   var pochi=TransactionParser.draft("MPESA","CC12345678 Confirmed. Ksh300.00 sent to 0700000000 JANE DOE via Pochi la Biashara on 17/12/26 at 8:30 PM.",7);
   assert pochi.party.equals("Jane Doe")&&pochi.channel.equals("Pochi la Biashara");
   assert TransactionParser.draft("MPESA","DD12345678 Confirmed. Ksh50 paid to POWER for account 123456",8).channel.equals("PayBill");
+  assert TransactionParser.mobileSender("M-PESA")&&!TransactionParser.mobileSender("+254712345678");
+  assert TransactionParser.confirmations(ten+"\n"+ten).length==2;
+  var till=TransactionParser.draft("M-PESA","XY00000001 Confirmed.Ksh. 245.00 paid to Till Number 123456 - GREEN CAFE on 17/12/26 at 8:10 PM. Never share your PIN.",7);
+  assert till.party.equals("Green Cafe")&&till.amount.equals("245.00")&&till.time>7;
+  var biz=TransactionParser.draft("MPESA","XY00000002 Confirmed. You have received a payment of Ksh210 from ANN DOE into your Pochi la Biashara.",7);
+  assert biz.kind.equals("income")&&biz.party.equals("Ann Doe")&&biz.channel.equals("Pochi la Biashara");
+  assert TransactionParser.draft("MPESA","XY00000003 Confirmed. Give Ksh1,000.00 cash to ABC SHOP.",7).kind.equals("income");
+  assert TransactionParser.draft("MPESA","XY00000004 Confirmed. You bought airtime worth Ksh50.00.",7).channel.equals("Airtime");
+  assert TransactionParser.draft("MPESA","XY00000005 Confirmed. Withdraw Ksh400 from TEST AGENT on 17/12/26 at 8:30 PM.",7).party.equals("Test Agent");
+  for(String blocked:new String[]{"Failed","Pending","Request","OTP","Reversed","Insufficient funds","PIN"})
+    assert TransactionParser.draft("MPESA",blocked+" Ksh400 paid to SHOP",7)==null;
+  assert TransactionParser.draft("MPESA","New M-PESA balance is Ksh1,000",7)==null;
   System.out.println("Receipt samples passed");
  }
 }

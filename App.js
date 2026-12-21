@@ -1,3 +1,4 @@
+import { Launch } from "./Launch";
 import { SavingsJar } from "./MoneyMotion";
 import { Choices } from "./AccountPicker";
 import { saved } from "./data";
@@ -205,6 +206,7 @@ export default function App() {
   );
 }
 function BudgetApp() {
+  const [launched, setLaunched] = useState(false);
   const [fonts, fontError] = useFonts({
     Title: require("@expo-google-fonts/fredoka/700Bold/Fredoka_700Bold.ttf"),
     Body: Outfit_600SemiBold,
@@ -545,8 +547,14 @@ function BudgetApp() {
         <T>{error || "Unable to load fonts."}</T>
       </View>
     );
-  if (!fonts || user === undefined)
-    return <View style={[s.fill, { backgroundColor: mint }]} />;
+  if (!launched || !fonts || user === undefined)
+    return (
+      <Launch
+        ready={fonts && user !== undefined}
+        still={user?.still}
+        finish={setLaunched}
+      />
+    );
   return (
     <GestureHandlerRootView style={s.fill}>
       <SafeAreaProvider>

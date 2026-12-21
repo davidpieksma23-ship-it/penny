@@ -510,7 +510,9 @@ export function Auth() {
             },
             clearBudget: async () => {
               await replaceBudget(null);
-              await NativeModules.PennyMessages?.clearDrafts?.().catch(() => {});
+              await NativeModules.PennyMessages?.clearDrafts?.().catch(
+                () => {},
+              );
               resume(null);
               await reminders([], 9).catch(() => {});
             },
@@ -1119,16 +1121,6 @@ export function Auth() {
                 switchMode("register");
               }}
             />
-            {!user && (
-              <MainButton
-                light
-                title="Continue as guest"
-                press={() =>
-                  nav.replace(draft?.step || "Personal", draft?.params)
-                }
-                disabled={busy}
-              />
-            )}
           </>
         ) : (
           <TextButton

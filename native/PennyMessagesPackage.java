@@ -92,6 +92,11 @@ public class PennyMessagesPackage implements ReactPackage {
  for(int i=0;i<list.length();i++){
    JSONObject row=list.getJSONObject(i);
    if(id.equals(row.optString("id"))){
+     // Older versions misread Ziidi ads. Only reclassify on explicit user correction.
+     if("Ziidi".equals(row.optString("provider"))&&!row.has("savingsBalance")){
+       boolean income="withdraw".equals(row.optString("kind"));
+       row.put("provider","M-PESA").put("kind",income?"income":"expense").put("income",income);
+     }
      row.put("party",name.trim()).put("channel",channel).put("edited",true);
      prefs.edit().putString("queue",list.toString()).apply();
      promise.resolve(true);return;

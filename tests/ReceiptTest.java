@@ -15,6 +15,15 @@ class ReceiptTest {
   var latest=TransactionParser.draft("MPESA","ABCD123456 Confirmed. Ksh800.00 sent to JOHN EXAMPLE 0700000000. "+ten,3);
   assert latest.amount.equals("10.00")&&latest.fee.equals("0.00")&&latest.party.equals("Lucy Ng'ang'a")&&latest.reference.equals("XY12345678")&&latest.time>p.time;
   assert latest.channel.equals("Send Money");
+  String promo=" New M-PESA balance is Ksh2,434.44. Invest & earn daily interest with ZIIDI on https://example.com";
+  var received=TransactionParser.draft("MPESA","UU12345678 Confirmed.You have received Ksh1.00 from LUCY NG’ANG’A 0759***318 on 21/12/26 at 12:56 PM"+promo,1);
+  assert received.kind.equals("income")&&received.party.equals("Lucy Ng’ang’a")&&received.provider.equals("M-PESA")&&received.channel.equals("Money received")&&received.amount.equals("1.00");
+  var sent=TransactionParser.draft("MPESA",ten+promo,1);
+  assert sent.kind.equals("expense")&&sent.party.equals("Lucy Ng'ang'a")&&sent.channel.equals("Send Money");
+  var store=TransactionParser.draft("MPESA","UU12345677 Confirmed.Ksh90 paid to ZIIDI CAFE on 21/12/26 at 1:00 PM"+promo,1);
+  assert store.kind.equals("expense")&&store.party.equals("Ziidi Cafe");
+  var real=TransactionParser.draft("MPESA","UU12345676 Confirmed.Ksh90 sent to ZIIDI MMF on 21/12/26 at 1:00 PM"+promo,1);
+  assert real.kind.equals("invest")&&real.provider.equals("Ziidi");
   var gift=TransactionParser.draft("MPESA","AA12345678 Confirmed. You have received Ksh5,000.00 from MARY DOE 254700000000 on 17/12/26 at 10:30 PM. New M-PESA balance is Ksh5,000.00.",5);
   assert gift.party.equals("Mary Doe")&&gift.kind.equals("income")&&gift.amount.equals("5000.00");
   var shop=TransactionParser.draft("MPESA","BB12345678 Confirmed. Ksh140.00 paid to SUN & MOON STORE on 17/12/26 at 8:00 PM.",6);

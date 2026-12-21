@@ -88,6 +88,7 @@ class TransactionParser {
    // Security footers after a completed payment are not part of the payment.
    text=text.replaceFirst("(?i)\\s+(?:never share|do not share|keep your pin safe)\\b.*$","");
    if(BLOCK.matcher(text).find())return null;
+   boolean airtime=Pattern.compile("(?i)\\b(?:bought|purchased) airtime\\b").matcher(text.split("(?i)m[- ]?pesa balance",2)[0]).find();
    text=text.replaceFirst("(?i)^([A-Z0-9]{8,16})\\s+confirmed[.:]?\\s*","$1 Confirmed. ")
       .replaceAll("(?i)\\bKSHS?\\s*\\.\\s*","Ksh ")
       .replaceAll("(?i)\\b(?:you have |you )?successfully (?:bought|purchased) (?:airtime (?:of |worth )?)?","purchased ")
@@ -97,13 +98,15 @@ class TransactionParser {
      text=text.replaceFirst("(?i)\\bgive (kshs?|kes)(?=\\s*\\d[^.]{0,12}(?:\\.\\d{1,2})? cash to )","deposited $1")
        .replaceFirst("(?i)\\b(?:you have )?bought airtime (?:worth |of )?","purchased airtime worth ")
        .replaceFirst("(?i)\\bpurchased airtime worth ","purchased ")
-       .replaceFirst("(?i)\\bpaid (?:via|through) (?:pochi la biashara|m-pesa) to ","paid to ");
+       .replaceFirst("(?i)\\bpaid (?:via|through) m-pesa to ","paid to ").replaceFirst("(?i)\\bpaid (?:via|through) pochi la biashara to ","paid to Pochi la Biashara ");
    }
    // A collapsed conversation can contain more than one confirmation.
    Matcher starts=Pattern.compile("(?i)\\b[A-Z0-9]{8,16} confirmed[.]").matcher(text);
    int last=0;
    while(starts.find())last=starts.start();
    text=text.substring(last);
+   // Classify only the transfer, never marketing following the reported balance.
+   String transaction=text.split("(?i)\\b(?:new |your )?m[- ]?pesa balance\\b|\\btransaction cost\\b",2)[0];
    Draft d=new Draft();
    d.time=timestamp;
    d.currency="KES";
@@ -113,7 +116,7 @@ class TransactionParser {
    d.fee=money("transaction (?:cost|fee)|transfer fee",text);
    d.party="";
    String fuliza=money("Fuliza M-PESA amount is",text);
-   String savings=money("successfully (?:invested|withdrawn)",text);
+   String savings=money("successfully (?:invested|withdrawn)",transaction);
    if(!fuliza.isEmpty()){
      d.amount=fuliza;
      d.kind="fuliza";
@@ -122,7 +125,7 @@ class TransactionParser {
      d.fee=money("access fee charged",text);
      d.due=capture("due on (\\d{1,2}/\\d{1,2}/\\d{2,4})",text);
      if(d.outstanding.isEmpty()||d.fee.isEmpty())return null;
-   }else if(!savings.isEmpty()&&(sender+" "+text).toUpperCase(Locale.ROOT).contains("ZIIDI")){
+   }else if(!savings.isEmpty()&&(sender.equalsIgnoreCase("ZIIDI")||transaction.toUpperCase(Locale.ROOT).contains("ZIIDI")||!money("ziidi balance is",text).isEmpty())){
      d.amount=savings;
      d.kind=text.toLowerCase(Locale.ROOT).contains("successfully invested")?"invest":"withdraw";
      d.provider="Ziidi";
@@ -133,16 +136,17 @@ class TransactionParser {
      String[] parts=result.split("[|]");
      d.currency=parts[0];d.amount=parts[1];
      d.kind=Boolean.parseBoolean(parts[2])?"income":"expense";
-     if(text.toUpperCase(Locale.ROOT).contains("ZIIDI")){
-       d.kind=d.kind.equals("income")?"withdraw":"invest";
+     boolean incoming=d.kind.equals("income");
+     String party=counterparty(transaction,incoming);
+     if(d.provider.equals("M-PESA")&&party.matches("(?i)^(?:your )?ziidi(?: mmf| money market fund)?(?: account)?$")){
+       d.kind=incoming?"withdraw":"invest";
        d.provider="Ziidi";
-     }
-     if(d.kind.equals("income")||d.kind.equals("expense")){
-       d.party=counterparty(text,d.kind.equals("income"));
-       if(d.provider.equals("M-PESA"))d.channel=channel(text+" "+raw,d.kind.equals("income"));
+     }else{
+       d.party=party;
+       if(d.provider.equals("M-PESA"))d.channel=airtime?"Airtime":channel(transaction,incoming);
      }
    }
-   if(d.provider.equals("M-PESA")&&(sender+" "+raw).toUpperCase(Locale.ROOT).contains("POCHI"))d.channel="Pochi la Biashara";
+   if(d.provider.equals("M-PESA")&&sender.toUpperCase(Locale.ROOT).contains("POCHI"))d.channel="Pochi la Biashara";
    String date=capture("(?:^|[. ])on (\\d{1,2}/\\d{1,2}/\\d{2,4} at \\d{1,2}:\\d{2} [AP]M)",text);
    if(!date.isEmpty())try{
      java.text.SimpleDateFormat format=new java.text.SimpleDateFormat("d/M/yy 'at' h:mm a",Locale.US);

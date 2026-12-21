@@ -1,5 +1,10 @@
 import React, { useState } from "react";
-import { NativeModules, View, useWindowDimensions } from "react-native";
+import {
+  DeviceEventEmitter,
+  NativeModules,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import {
   ArrowUpRight,
@@ -59,16 +64,31 @@ function Option({ Icon, title, value, on, color }) {
     </Btn>
   );
 }
-export function Receipt({ item, clear, Approval, pendingCount, openList }) {
+export function Receipt({
+  item: original,
+  clear,
+  Approval,
+  pendingCount,
+  openList,
+}) {
   const { db, today, choose, go } = useApp(),
     still = useMotionOff(),
     { width } = useWindowDimensions();
-  const { kind, amount, fee, provider, currency } = item;
-  const income = kind === "income" || item.income;
   const [correction, correct] = useState(null),
     [editing, edit] = useState(null),
     [warning, warn] = useState("");
-  const { party = "", channel = "" } = correction || item;
+  const item = correction ? { ...original, ...correction } : original;
+  const {
+    kind,
+    amount,
+    fee,
+    provider,
+    currency,
+    party = "",
+    channel = "",
+  } = item;
+  const income = kind === "income" || item.income;
+  const senderField = editing?.fix ? kind === "withdraw" : income;
   async function updateDetails() {
     try {
       const next = { party: editing.party.trim(), channel: editing.channel };
@@ -77,7 +97,16 @@ export function Receipt({ item, clear, Approval, pendingCount, openList }) {
         next.party,
         next.channel,
       );
+      if (editing.fix) {
+        Object.assign(next, {
+          provider: "M-PESA",
+          kind: senderField ? "income" : "expense",
+          income: senderField,
+        });
+        set(null);
+      }
       correct(next);
+      DeviceEventEmitter.emit("PennyTransaction");
       edit(null);
     } catch {
       warn("Couldn’t update this draft. Reopen it and try again.");
@@ -256,6 +285,24 @@ export function Receipt({ item, clear, Approval, pendingCount, openList }) {
           This records the credit and fee separately from the original payment.
         </T>
       )}
+      {savings && provider === "Ziidi" && item.savingsBalance == null && (
+        <Link
+          title={
+            incoming
+              ? "Not Ziidi? Record as money received"
+              : "Not Ziidi? Record as a payment"
+          }
+          icon={Pencil}
+          press={() => {
+            warn("");
+            edit({
+              party: "",
+              channel: incoming ? "Money received" : "Send Money",
+              fix: true,
+            });
+          }}
+        />
+      )}
       {!credit && !savings && (
         <Link
           title={
@@ -271,15 +318,21 @@ export function Receipt({ item, clear, Approval, pendingCount, openList }) {
       )}
       {editing && (
         <Sheet
-          title={income ? "Sender details" : "Payment details"}
+          title={senderField ? "Sender details" : "Payment details"}
           close={() => edit(null)}
         >
+          {editing.fix && (
+            <T>
+              Check your M-PESA message. Saving these details changes only this
+              draft. Review it before adding it to your budget.
+            </T>
+          )}
           <Field
-            label={income ? "Sender" : "Recipient or business"}
+            label={senderField ? "Sender" : "Recipient or business"}
             value={editing.party}
             set={(v) => edit({ ...editing, party: v })}
           />
-          {!income &&
+          {!senderField &&
             provider !== "Bank" &&
             [
               "Send Money",

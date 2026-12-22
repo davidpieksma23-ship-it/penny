@@ -4,9 +4,16 @@ import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.Locale;
 
-// Build notifications only from parsed fields. Never include SMS text, balances or pins.
+// Build notifications only from parsed fields. Never include SMS text or pins.
 final class DraftNotice {
  final String title, body, expanded;
+ static String balances(double mpesa,double ziidi,boolean masked){
+   if(masked)return "";
+   DecimalFormat fmt=new DecimalFormat("#,##0.00",DecimalFormatSymbols.getInstance(Locale.US));
+   String text=mpesa>=0?"M-PESA balance KES "+fmt.format(mpesa):"";
+   if(ziidi>=0)text+=(text.isEmpty()?"":" · ")+"Ziidi balance KES "+fmt.format(ziidi);
+   return text;
+ }
  DraftNotice(String kind,String currency,double amount,String provider,String channel,String party,double fee,boolean privatePreview){
    String action, direction="";
    switch(kind){
@@ -27,6 +34,6 @@ final class DraftNotice {
    String who=privatePreview||party.isEmpty()?"":direction+party;
    body=(who.isEmpty()?source:who)+" · Tap to review";
    expanded=(who.isEmpty()?"":who+"\n")+source+
-     (fee>0&&!privatePreview?" · Fee "+currency+" "+fmt.format(fee):"")+"\nDraft saved. Tap to review before adding it.";
+     (fee>0&&!privatePreview?" · Fee "+currency+" "+fmt.format(fee):"")+"\nTap to view in Penny.";
  }
 }

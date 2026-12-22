@@ -1,3 +1,5 @@
+import { MobileBalances } from "./MobileBalances";
+import { checkReceipt } from "./mobileLedger";
 import { Panel, Banner, Tiles } from "./Panels";
 import { pendingReceipts } from "./receiptLogic";
 import { Receipt } from "./Receipt";
@@ -128,6 +130,7 @@ function CheckIn({ requested }) {
     unmatched,
     canNotify,
     privatePreview,
+    device,
     sms,
     pins,
     precise,
@@ -175,6 +178,30 @@ function CheckIn({ requested }) {
   useEffect(() => {
     if (opened && !selected && item && !list) select(item.id);
   }, [opened, selected, item?.id, list]);
+  const posted =
+    selected && db.rows.find((t) => t.sourceId === selected && t.automatic);
+  if (posted && !list)
+    return (
+      <Shell setup title="Transaction recorded">
+        <Panel tone={4}>
+          <T b size={21}>
+            {posted.name}
+          </T>
+          <T>
+            {db.hidden ? "••••" : money(posted.amount, true)} · {posted.method}
+            {posted.to ? " → " + posted.to : ""}
+          </T>
+          <T>Receipt matched. Your balances have been updated.</T>
+        </Panel>
+        <Action
+          title="View transaction"
+          press={() => go("Details", { id: posted.id })}
+        />
+        {!!pending.length && (
+          <Link title="Review pending drafts" press={() => showList(true)} />
+        )}
+      </Shell>
+    );
   if ((list && pending.length) || (selected && !item && !list))
     return (
       <Shell setup title="Pending transactions">
@@ -229,6 +256,7 @@ function CheckIn({ requested }) {
       <Receipt
         key={item.id}
         item={item}
+        mismatch={checkReceipt(db, item, device).reason}
         pendingCount={pending.length}
         openList={() => showList(true)}
         Approval={Approval}
@@ -511,19 +539,20 @@ function CheckIn({ requested }) {
               )}
               {enabled && (
                 <>
+                  <MobileBalances device={device} />
                   <Panel tone={4}>
                     <T b>Transaction previews</T>
                     <T>
                       {privatePreview
                         ? "Alerts show the transaction type without the amount or name."
-                        : "Alerts show the amount and the sender or recipient when available. Your phone controls lock-screen visibility."}
+                        : "Alerts show the amount, names and reported balances when available. Your phone controls lock-screen visibility."}
                     </T>
                     <Action
                       light
                       title={
                         privatePreview
-                          ? "Show amounts and names"
-                          : "Hide amounts and names"
+                          ? "Show financial details"
+                          : "Hide financial details"
                       }
                       press={async () => {
                         try {
@@ -626,7 +655,10 @@ function CheckIn({ requested }) {
                 Draft receipts stay on this phone until review. They may include
                 fees, recipient names and reported savings or loan balances.
               </T>
-              <T b>You confirm each payment before it enters your budget.</T>
+              <T b>
+                Only matching receipts can post automatically when enabled.
+                Other payments need your review.
+              </T>
               <Action
                 light={enabled}
                 title={

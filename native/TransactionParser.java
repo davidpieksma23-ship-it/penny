@@ -79,7 +79,8 @@ class TransactionParser {
    return "";
  }
  static class Draft {
-   String channel="";
+   String channel="", mpesaBalance="";
+   boolean direct;
    String amount,currency,kind,reference,party,fee,outstanding,due,provider,savingsBalance;
    long time;
  }
@@ -118,6 +119,8 @@ class TransactionParser {
    d.reference=capture("(?:^|transaction code )([A-Z0-9]{8,16})(?= confirmed|[. ]|$)",text).toUpperCase(Locale.ROOT);
    if(!d.reference.matches(".*[0-9].*"))d.reference="";
    d.provider=mobileSender(sender)||(sender+" "+text).toUpperCase(Locale.ROOT).matches(".*M[- ]?PESA.*")?"M-PESA":"Bank";
+   d.direct=!d.reference.isEmpty()&&sender.trim().matches("(?i)M[- ]?PESA|ZIIDI");
+   d.mpesaBalance=money("\\b(?:new |your )?m[- ]?pesa balance(?: is)?",text);
    d.fee=money("transaction (?:cost|fee)|transfer fee",text);
    d.party="";
    // A confirmed receipt takes precedence over offers and other products mentioned later.
@@ -137,7 +140,7 @@ class TransactionParser {
      d.amount=savings;
      d.kind=text.toLowerCase(Locale.ROOT).contains("successfully invested")?"invest":"withdraw";
      d.provider="Ziidi";
-     d.savingsBalance=money("ziidi balance is",text);
+     d.savingsBalance=money("ziidi balance(?: is)?",text);
    }else{
      String result=parsed;
      if(result==null)return null;
@@ -150,6 +153,7 @@ class TransactionParser {
      if(!personal&&d.provider.equals("M-PESA")&&party.matches("(?i)^(?:your )?ziidi(?: mmf| money market fund)?(?: account)?$")){
        d.kind=incoming?"withdraw":"invest";
        d.provider="Ziidi";
+       d.savingsBalance=money("ziidi balance(?: is)?",text);
      }else{
        d.party=party;
        if(d.provider.equals("M-PESA"))d.channel=airtime?"Airtime":channel(transaction,incoming);

@@ -82,6 +82,10 @@ public class PennyMessagesPackage implements ReactPackage {
  @ReactMethod public void status(Promise promise){
  String access=android.provider.Settings.Secure.getString(ctx.getContentResolver(),"enabled_notification_listeners");
  WritableMap m=Arguments.createMap();
+ synchronized(PennyListener.class){
+   if(!prefs.contains("device"))prefs.edit().putString("device",UUID.randomUUID().toString()).apply();
+   m.putString("device",prefs.getString("device",""));
+ }
  m.putBoolean("sms",prefs.getBoolean("sms",false)&&ctx.checkSelfPermission("android.permission.RECEIVE_SMS")==0);
  m.putBoolean("privatePreview",prefs.getBoolean("privatePreview",false));
  m.putBoolean("precise",PennyPin.precise(ctx));
@@ -117,6 +121,19 @@ public class PennyMessagesPackage implements ReactPackage {
  }
  }
  promise.reject("draft","Receipt unavailable");
+ }catch(Exception e){promise.reject("draft",e);}
+ }
+ // Preserve the notification so tapping it opens the posted transaction.
+ @ReactMethod public void markRecorded(ReadableArray ids,Promise promise){
+ try{
+   synchronized(PennyListener.class){
+     Set<String> recorded=new HashSet<>();
+     for(int i=0;i<ids.size();i++)recorded.add(ids.getString(i));
+     JSONArray list=new JSONArray(prefs.getString("queue","[]"));
+     for(int i=list.length()-1;i>=0;i--)if(recorded.contains(list.getJSONObject(i).getString("id")))list.remove(i);
+     prefs.edit().putString("queue",list.toString()).apply();
+   }
+   promise.resolve(true);
  }catch(Exception e){promise.reject("draft",e);}
  }
  @ReactMethod public void dismiss(String id,Promise promise){

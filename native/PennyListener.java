@@ -95,11 +95,12 @@ public class PennyListener extends NotificationListenerService {
      PendingIntent review=PendingIntent.getActivity(context,NOTICE,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
      DraftNotice text=new DraftNotice(row.optString("kind"),row.optString("currency"),row.getDouble("amount"),
        row.optString("provider"),row.optString("channel"),row.optString("party"),row.optDouble("fee",0),p.getBoolean("privatePreview",false));
+     String amounts=DraftNotice.balances(row.optDouble("mpesaBalance",-1),row.optDouble("savingsBalance",-1),p.getBoolean("privatePreview",false));
      int icon=android.R.drawable.ic_dialog_info;
      Notification redacted=builder(context).setSmallIcon(icon).setContentTitle("Transaction detected")
        .setContentText("Unlock to review your draft in Penny.").setContentIntent(review).build();
-     Notification.Builder b=builder(context).setSmallIcon(icon).setContentTitle(text.title).setContentText(text.body)
-       .setStyle(new Notification.BigTextStyle().bigText(text.expanded))
+     Notification.Builder b=builder(context).setSmallIcon(icon).setContentTitle(text.title).setContentText(amounts.isEmpty()?text.body:text.body.replace(" · Tap to review","")+" · "+amounts)
+       .setStyle(new Notification.BigTextStyle().bigText(text.expanded+(amounts.isEmpty()?"":"\n"+amounts)))
        .setPriority(Notification.PRIORITY_HIGH).setVisibility(Notification.VISIBILITY_PRIVATE)
        .setPublicVersion(redacted).setAutoCancel(true).setContentIntent(review);
      manager.notify(added,NOTICE,b.build());
@@ -108,6 +109,11 @@ public class PennyListener extends NotificationListenerService {
 
  static String digest(String value)throws Exception{
  return android.util.Base64.encodeToString(MessageDigest.getInstance("SHA-256").digest(value.getBytes("UTF-8")),android.util.Base64.NO_WRAP);
+ }
+ static void mergeAmount(JSONObject row,String field,String value)throws JSONException{
+   double amount=Double.parseDouble(value);
+   if(row.has(field)&&row.optDouble(field)!=amount)row.put("conflict",true);
+   else row.put(field,amount);
  }
  static synchronized String enqueue(Context context,SharedPreferences p,String sender,String text,long time)throws Exception{
  if(!p.getBoolean("on",false))return null;
@@ -125,18 +131,25 @@ public class PennyListener extends NotificationListenerService {
  for(int i=0;i<list.length();i++){
    JSONObject old=list.getJSONObject(i);
    if(!id.equals(old.optString("id")))continue;
-   if(old.optDouble("amount")!=Double.parseDouble(d.amount)||!d.currency.equals(old.optString("currency")))return null;
+   if(old.optDouble("amount")!=Double.parseDouble(d.amount)||!d.currency.equals(old.optString("currency"))){
+     old.put("conflict",true);p.edit().putString("queue",list.toString()).apply();return null;
+   }
    // Repair an unedited legacy draft only on a matching, fuller receipt. Keep its pin and ID.
    if(!d.kind.equals(old.optString("kind"))){
      if(old.optBoolean("edited")||old.has("savingsBalance")||!"withdraw".equals(old.optString("kind"))||
-        !"Ziidi".equals(old.optString("provider"))||!TransactionParser.repairsWithdrawal(d))return null;
+        !"Ziidi".equals(old.optString("provider"))||!TransactionParser.repairsWithdrawal(d)){
+       old.put("conflict",true);p.edit().putString("queue",list.toString()).apply();return null;
+     }
      old.put("provider",d.provider).put("kind",d.kind).put("income",true).put("channel",d.channel).put("party",d.party);
    }
    if(!old.optBoolean("edited")){
      if(!d.party.isEmpty()&&(old.optString("party").isEmpty()||d.party.startsWith(old.optString("party")+" ")))old.put("party",d.party);
      if(!d.channel.isEmpty()&&(old.optString("channel").isEmpty()||d.channel.equals("Pochi la Biashara")))old.put("channel",d.channel);
    }
-   if(!old.has("fee")&&!d.fee.isEmpty())old.put("fee",Double.parseDouble(d.fee));
+   if(!d.mpesaBalance.isEmpty())mergeAmount(old,"mpesaBalance",d.mpesaBalance);
+   if(d.savingsBalance!=null&&!d.savingsBalance.isEmpty())mergeAmount(old,"savingsBalance",d.savingsBalance);
+   if(!d.fee.isEmpty())mergeAmount(old,"fee",d.fee);
+
    p.edit().putString("queue",list.toString()).apply();
    return null;
  }
@@ -144,6 +157,8 @@ public class PennyListener extends NotificationListenerService {
  JSONObject entry=new JSONObject().put("id",id).put("link",link).put("currency",d.currency)
  .put("amount",Double.parseDouble(d.amount)).put("income",d.kind.equals("income")).put("time",d.time)
  .put("provider",d.provider).put("kind",d.kind).put("party",d.party).put("channel",d.channel).put("due",d.due);
+ if(!d.mpesaBalance.isEmpty())entry.put("mpesaBalance",Double.parseDouble(d.mpesaBalance));
+ entry.put("direct",d.direct).put("receivedAt",System.currentTimeMillis()).put("delivery",time);
  if(!d.fee.isEmpty())entry.put("fee",Double.parseDouble(d.fee));
  if(d.outstanding!=null)entry.put("outstanding",Double.parseDouble(d.outstanding));
  if(d.savingsBalance!=null&&!d.savingsBalance.isEmpty())entry.put("savingsBalance",Double.parseDouble(d.savingsBalance));

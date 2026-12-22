@@ -1,3 +1,4 @@
+import { processInbox } from "./mobileLedger";
 import { Launch } from "./Launch";
 import { SavingsJar } from "./MoneyMotion";
 import { Choices } from "./AccountPicker";
@@ -301,6 +302,7 @@ function BudgetApp() {
     const instant = DeviceEventEmitter.addListener("PennyTransaction", (id) => {
       if (
         AppState.currentState === "active" &&
+        !currentBudget.current?.mobileLedger &&
         navigationRef.current?.getCurrentRoute()?.name === "Home"
       )
         requestReview(id || true);
@@ -314,6 +316,11 @@ function BudgetApp() {
   useEffect(() => {
     if (!ready || !reviewRequested || locked || !user || demo) return;
     requestReview(false);
+    const recorded = user.rows.find((t) => t.sourceId === reviewRequested);
+    if (recorded) {
+      navigationRef.current?.navigate("Details", { id: recorded.id });
+      return;
+    }
     navigationRef.current?.navigate("Advisor", {
       receiptId: reviewRequested === true ? null : reviewRequested,
       opened: Date.now(),
@@ -439,6 +446,57 @@ function BudgetApp() {
   theme(dark);
   const currentBudget = useRef(db);
   currentBudget.current = db;
+  // Native capture queues receipts while closed. Only the unlocked budget writes the ledger.
+  const mobile = user?.mobileLedger;
+  useEffect(() => {
+    const bridge = NativeModules.PennyMessages;
+    if (!bridge || !mobile || !ready || demo || locked || inAuth) return;
+    let live = true,
+      timer;
+    const check = async () => {
+      if (!live || AppState.currentState !== "active") return;
+      try {
+        const state = await bridge.status();
+        if (
+          !live ||
+          AppState.currentState !== "active" ||
+          currentBudget.current.mobileLedger !== mobile
+        )
+          return;
+        const change = processInbox(currentBudget.current, state);
+        if (change) save(change, true);
+        // Wait for the pin and the second copy of a multipart confirmation.
+        if (
+          JSON.parse(state.queue).some(
+            (t) =>
+              Date.now() - t.receivedAt < 12000 &&
+              !currentBudget.current.rows.some((r) => r.sourceId === t.id),
+          )
+        )
+          schedule();
+      } catch {
+        /* Keep the original draft available for manual review. */
+      }
+    };
+    function schedule() {
+      clearTimeout(timer);
+      timer = setTimeout(check, 1400);
+    }
+    const incoming = DeviceEventEmitter.addListener(
+      "PennyTransaction",
+      schedule,
+    );
+    const resumed = AppState.addEventListener("change", (state) => {
+      if (state === "active") check();
+    });
+    check();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      incoming.remove();
+      resumed.remove();
+    };
+  }, [mobile, ready, demo, locked, inAuth]);
   function save(changes, record = false, draftPayment) {
     const current = currentBudget.current;
     if (typeof changes === "function") changes = changes(current);
@@ -512,7 +570,17 @@ function BudgetApp() {
     if (demo) setSample(next);
     else {
       setUser(next);
-      persist("budget", encode(next));
+      const persisted = persist("budget", encode(next));
+      if (record === true && changes.rows && next.mobileLedger) {
+        const ids = changes.rows
+          .slice(0, Math.max(0, changes.rows.length - current.rows.length))
+          .filter((t) => t.automatic && t.sourceId)
+          .map((t) => t.sourceId);
+        if (ids.length)
+          persisted
+            .then(() => NativeModules.PennyMessages.markRecorded(ids))
+            .catch(() => {});
+      }
     }
     if (
       Platform.OS !== "web" &&

@@ -66,6 +66,7 @@ function Option({ Icon, title, value, on, color }) {
 }
 export function Receipt({
   item: original,
+  mismatch,
   clear,
   Approval,
   pendingCount,
@@ -126,6 +127,9 @@ export function Receipt({
     item.link && db.rows.find((t) => t.link === item.link && t.cat >= 0);
   const [method, setMethod] = useState(
     linked?.method ||
+      (provider !== "Bank" &&
+        db.wallets?.find((w) => w.id === db.mobileLedger?.mpesa && !w.archived)
+          ?.name) ||
       methods.find((n) => provider !== "Bank" && /^m[- ]?pesa$/i.test(n)) ||
       (methods.length === 1 &&
       !(/^ziidi$/i.test(methods[0]) && provider === "M-PESA")
@@ -136,7 +140,12 @@ export function Receipt({
     [cat, pick] = useState(-1),
     [preview, set] = useState(null);
   const money = (v) =>
-    currency + " " + v.toLocaleString("en-US", { maximumFractionDigits: 2 });
+    currency +
+    " " +
+    v.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
   const date = new Date(item.time);
   const label = credit
     ? "Overdraft"
@@ -267,6 +276,8 @@ export function Receipt({
             />
           ))}
         </View>
+        {item.mpesaBalance != null &&
+          line("M-PESA balance", money(item.mpesaBalance), true)}
         {fee != null &&
           line(credit ? "Access fee" : "Transaction fee", money(fee))}
         {credit ? (
@@ -294,6 +305,11 @@ export function Receipt({
           )
         )}
       </View>
+      {!!mismatch && (
+        <T b accessibilityLiveRegion="polite">
+          {mismatch}
+        </T>
+      )}
       <T b size={22}>
         {credit
           ? "Which account used Fuliza?"

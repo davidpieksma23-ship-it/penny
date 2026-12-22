@@ -309,7 +309,7 @@ export function Preferences() {
   );
 }
 export function Wallets() {
-  const { db, save, go, money, choose, p, today, nav } = useApp(),
+  const { db, save, go, money, choose, p, today, nav, demo } = useApp(),
     [reserves, showReserves] = useState(!!p.reserves),
     [release, setRelease] = useState(null),
     change = releaseSavings(db, release || ""),
@@ -479,6 +479,14 @@ export function Wallets() {
             press={() => go("AccountView", { name: w.name })}
           />
         ))}
+      {Platform.OS === "android" && db.currency === "KES" && !demo && (
+        <Row
+          title="M-PESA & Ziidi"
+          icon={MessageSquareText}
+          sub="Balance tracking and transaction alerts"
+          press={() => go("Advisor", { tab: "alerts" })}
+        />
+      )}
       <Row title="Net worth" press={() => go("Worth")} />
       <Row
         title="Savings & reserves"

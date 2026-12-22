@@ -1118,6 +1118,18 @@ export function Details() {
           />
         ))}
       </View>
+      {(t.mpesaAfter != null || t.ziidiAfter != null) && (
+        <Tint tone={2}>
+          <T b>{t.automatic ? "Automatically recorded" : "Receipt balances"}</T>
+          <T size={14}>Reported just after this transaction</T>
+          {t.mpesaAfter != null && (
+            <T b>M-PESA · {db.hidden ? "••••" : money(t.mpesaAfter, true)}</T>
+          )}
+          {t.ziidiAfter != null && (
+            <T b>Ziidi · {db.hidden ? "••••" : money(t.ziidiAfter, true)}</T>
+          )}
+        </Tint>
+      )}
       <Link
         title="Share to WhatsApp"
         press={() => go("WhatsApp", { id: t.id })}

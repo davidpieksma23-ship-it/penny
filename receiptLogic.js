@@ -33,6 +33,9 @@ export function receiptProposal(db, today, item, method, cat, note) {
     ...(validPin(item.purchasePin) ? { purchasePin: item.purchasePin } : {}),
     id: uid(),
     sourceId: id,
+    receiptTime: time,
+    ...(item.mpesaBalance != null ? { mpesaAfter: item.mpesaBalance } : {}),
+    ...(item.savingsBalance != null ? { ziidiAfter: item.savingsBalance } : {}),
     link,
     day,
     method,
@@ -40,7 +43,9 @@ export function receiptProposal(db, today, item, method, cat, note) {
     note: note.trim(),
   };
   if (savings) {
-    const existing = wallets.find((w) => w.name.toLowerCase() === "ziidi");
+    const existing =
+      wallets.find((w) => w.id === db.mobileLedger?.ziidi && !w.archived) ||
+      wallets.find((w) => w.name.toLowerCase() === "ziidi");
     const ziidi = existing?.name || "Ziidi";
     if (ziidi === method) return fail("Choose the account connected to Ziidi.");
     const deposit = kind === "invest";

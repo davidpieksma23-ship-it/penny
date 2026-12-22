@@ -5,6 +5,9 @@ class ReceiptTest {
   var f=TransactionParser.draft("MPESA","ABCD123456 Confirmed. Fuliza M-PESA amount is Ksh 47.89. Access Fee charged Ksh 0.48. Total Fuliza M-PESA outstanding amount is Ksh48.37 due on 16/01/27. To check daily charges, Dial *334#",2);
   var z=TransactionParser.draft("ZIIDI","You have successfully invested Ksh. 13,000.00 of transaction code ABC1234567. Your ZIIDI balance is Ksh. 24,000.88",3);
   var w=TransactionParser.draft("ZIIDI","You have successfully withdrawn Ksh. 1,177.00 of transaction code ABC1234568. Your ZIIDI balance is Ksh. 11,000.88.",4);
+  assert p.direct&&p.mpesaBalance.equals("0.00")&&z.direct&&w.direct;
+  assert DraftNotice.balances(0,1200.50,false).equals("M-PESA balance KES 0.00 · Ziidi balance KES 1,200.50");
+  assert DraftNotice.balances(20,40,true).isEmpty();
   assert p.fee.equals("13.00")&&p.amount.equals("800.00")&&p.time>1&&p.party.equals("John Example");
   assert !p.reference.isEmpty()&&p.reference.equals(f.reference)&&f.fee.equals("0.48")&&f.due.equals("16/01/27")&&f.outstanding.equals("48.37");
   assert z.kind.equals("invest")&&z.amount.equals("13000.00")&&z.savingsBalance.equals("24000.88")&&z.reference.equals("ABC1234567");
@@ -17,6 +20,7 @@ class ReceiptTest {
   assert latest.channel.equals("Send Money");
   String promo=" New M-PESA balance is Ksh2,434.44. Invest & earn daily interest with ZIIDI on https://example.com";
   var received=TransactionParser.draft("MPESA","UU12345678 Confirmed.You have received Ksh1.00 from LUCY NG’ANG’A 0759***318 on 21/12/26 at 12:56 PM"+promo,1);
+  assert received.mpesaBalance.equals("2434.44")&&received.direct;
   assert received.kind.equals("income")&&received.party.equals("Lucy Ng’ang’a")&&received.provider.equals("M-PESA")&&received.channel.equals("Money received")&&received.amount.equals("1.00");
   assert TransactionParser.repairsWithdrawal(received)&&!TransactionParser.repairsWithdrawal(w);
   var person=TransactionParser.draft("MPESA","UU12345078 Confirmed.You have received Ksh1.00 from ZIIDI 0759***318 on 21/12/26 at 12:56 PM. Successfully withdrawn Ksh20 from ZIIDI",1);

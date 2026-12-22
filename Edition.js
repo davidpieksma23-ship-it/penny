@@ -300,24 +300,29 @@ function Safe() {
         }
       />
       {f ? (
-        <Summary f={f} money={money} />
+        <Summary f={f} money={money} manage />
       ) : (
         <T>
           Confirm your account balance and set a payday to see your daily guide.
         </T>
       )}
       {f && (
-        <Row title="Review bills and subscriptions" press={() => go("Bills")} />
+        <Action
+          icon={I.Calculator}
+          title="Simulate purchase"
+          press={() => go("Simulation")}
+        />
       )}
       <Row
-        title={f ? "Manage savings and reserves" : "Accounts and reserves"}
+        icon={I.ShieldCheck}
+        title={f ? "Manage savings & reserves" : "Accounts and reserves"}
         press={() => go("Wallets", { reserves: !!f })}
       />
       {!f && (
         <Action title="Set payday" press={() => go("Income", { edit: true })} />
       )}
-      {f && <Action title="Simulate purchase" press={() => go("Simulation")} />}
-      <Link
+      <Row
+        icon={I.TrendingUp}
         title={f?.flexible ? "Cash forecast" : "Payday forecast"}
         press={() => go("Forecast")}
       />

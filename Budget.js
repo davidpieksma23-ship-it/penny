@@ -31,6 +31,8 @@ import {
   PlusCircle,
   ShoppingCart,
   CalendarDays,
+  Bell,
+  Repeat,
   ArrowRight,
   Ellipsis,
   Pencil,
@@ -1160,7 +1162,7 @@ export function Details() {
 export function Bills() {
   const [account, payFrom] = useState(0),
     [view, changeView] = useState(0);
-  const { db, L, m, now, choose, money, save, go, p, nav } = useApp(),
+  const { db, L, m, now, today, choose, money, save, go, p, nav } = useApp(),
     [step, next] = useState(1),
     [message, report] = useState(""),
     [calendar, showCalendar] = useState(false),
@@ -1244,6 +1246,7 @@ export function Bills() {
         }
       />
       <Row
+        icon={Bell}
         title="Bill reminders"
         value={draft.silent ? "Off" : "Use phone settings"}
         press={() => set({ ...draft, silent: !draft.silent })}
@@ -1360,17 +1363,65 @@ export function Bills() {
     report(draft.name + " marked paid.");
     close();
   }
+  const payments = L.rows.filter((t) => t.bill);
+  const nextBill = L.pending.find((b) => stamp(m, b.day) >= today);
+  const late = L.pending.filter((b) => stamp(m, b.day) < today);
   return (
     <Shell title="Bills & subscriptions">
-      <Month />
+      <View style={[s.split, { flexWrap: "wrap" }]}>
+        <Month />
+        <Link
+          icon={CalendarDays}
+          title={calendar ? "Hide calendar" : "Calendar"}
+          press={() => showCalendar(!calendar)}
+        />
+      </View>
       <Tint tone={0}>
-        <H size={23}>
-          {money(L.due)} due · {L.pending.length} unpaid
-        </H>
-        <T>
-          Scheduled bills reduce Safe to spend when due in your plan. Mark paid
-          once to record the expense against your account.
-        </T>
+        <View style={s.row}>
+          <View style={s.fill}>
+            <T b size={17}>
+              Left to pay
+            </T>
+            <Figure size={35}>{money(L.due, true)}</Figure>
+          </View>
+          {db.showPenny !== false && <Print id="calendarCat" max={70} />}
+        </View>
+        <View
+          style={[
+            s.split,
+            {
+              flexWrap: "wrap",
+              backgroundColor: "#fff9ed",
+              borderRadius: 14,
+              padding: 11,
+            },
+          ]}
+        >
+          <T b size={15}>
+            {L.pending.length} unpaid
+          </T>
+          <T b size={15}>
+            {money(sum(payments.map((t) => t.amount)))} paid
+          </T>
+        </View>
+        {late.length > 0 && (
+          <T b size={15} c={red}>
+            {late.length} overdue · {money(sum(late.map((b) => b.price)))}
+          </T>
+        )}
+        {nextBill ? (
+          <T size={15}>
+            Next · {nextBill.name} · {short(stamp(m, nextBill.day))}
+          </T>
+        ) : (
+          !late.length && (
+            <T size={15}>
+              {payments.length
+                ? "All caught up for this month."
+                : "Add a bill or subscription to track its due date."}
+            </T>
+          )
+        )}
         <Action
           title="Add bill"
           icon={Plus}
@@ -1391,10 +1442,6 @@ export function Bills() {
           schedule and payment history.
         </T>
       )}
-      <Link
-        title={calendar ? "Hide calendar" : "Show due dates on calendar"}
-        press={() => showCalendar(!calendar)}
-      />
       {calendar && (
         <Calendar
           m={m}
@@ -1421,16 +1468,23 @@ export function Bills() {
                 press={() => set({ ...b, price: String(b.price) })}
               />
             ))}
-          <H size={19}>Unpaid in {monthName(m)}</H>
-          {!L.pending.length && <T>No unpaid bills for this month.</T>}
+          {!!L.pending.length && (
+            <T size={14} c={gray}>
+              Bills due during your plan reduce Safe to spend. Tap a bill to
+              record its payment.
+            </T>
+          )}
           {L.pending.map((b) => (
             <Row
               key={b.id + (b.occurrence || "")}
               icon={billIcon(b)}
               title={b.name}
               sub={
-                (b.day < L.until ? "Overdue · " : "Due ") +
-                short(stamp(m, b.day))
+                (stamp(m, b.day) < today
+                  ? "Overdue · "
+                  : stamp(m, b.day) === today
+                    ? "Today · "
+                    : "Due ") + short(stamp(m, b.day))
               }
               box
               value={money(b.price, true)}
@@ -1441,20 +1495,16 @@ export function Bills() {
       )}
       {view !== 0 && (
         <>
-          {!L.rows.some((t) => t.bill) && (
-            <T>No payments recorded for this month.</T>
-          )}
-          {L.rows.some((t) => t.bill) && (
+          {!payments.length && <T>No payments recorded for this month.</T>}
+          {!!payments.length && (
             <Section
               title={"Paid in " + monthName(m)}
               press={() => go("Activity", { i: 3 })}
             />
           )}
-          {L.rows
-            .filter((t) => t.bill)
-            .map((t) => (
-              <Transaction key={t.id} t={t} />
-            ))}
+          {payments.map((t) => (
+            <Transaction key={t.id} t={t} />
+          ))}
         </>
       )}
       <H size={20}>Schedules and reminders</H>
@@ -1478,11 +1528,24 @@ export function Bills() {
       )}
       <Tiles
         items={[
-          ["Before payday", "Reserved payments", () => go("Upcoming")],
-          ["Subscriptions", "Manage renewals", () => go("Subscriptions")],
+          [
+            db.frequency === "No fixed income"
+              ? "In your plan"
+              : "Before payday",
+            "Reserved payments",
+            () => go("Upcoming"),
+            CalendarDays,
+          ],
+          [
+            "Subscriptions",
+            "Manage renewals",
+            () => go("Subscriptions"),
+            Repeat,
+          ],
         ]}
       />
       <Row
+        icon={Bell}
         title="Bill reminders"
         sub={db.remind ? "Phone alerts on" : "Phone alerts off"}
         press={() => go("Preferences", { reminders: true })}

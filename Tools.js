@@ -48,6 +48,8 @@ import {
   Wallet,
   Coins,
   CalendarDays,
+  Clock3,
+  MessageSquareText,
   PiggyBank,
   User,
   Globe,
@@ -144,6 +146,8 @@ function Toggle({ title, value, set }) {
 export function Preferences() {
   const { db, save, demo, go, p } = useApp(),
     [error, warn] = useState("");
+  const mobile = !demo && Platform.OS !== "web";
+  const [channel, switchChannel] = useState(0);
   const pref = (key, fallback) => ({
     value: db[key] ?? fallback,
     set: (v) => save({ [key]: v }),
@@ -201,31 +205,67 @@ export function Preferences() {
           />
         </>
       )}
-      {p.reminders && (
-        <Tint tone={2}>
-          <T b>In-app notifications</T>
-          {["Category usage", "Upcoming bills in Penny", "Monthly plan"].map(
-            (title, i) => (
-              <Toggle
-                key={title}
-                title={title}
-                value={db.alerts[i]}
-                set={(v) =>
-                  save({
-                    alerts: db.alerts.map((a, j) => (j === i ? v : a)),
-                    read: false,
-                  })
-                }
-              />
-            ),
-          )}
-        </Tint>
+      {p.reminders && mobile && (
+        <Chips
+          items={["On my phone", "In Penny"]}
+          index={channel}
+          change={switchChannel}
+        />
       )}
-      {p.reminders && !demo && Platform.OS !== "web" && (
+      {p.reminders && (!mobile || channel === 1) && (
         <>
-          <Banner title="Phone reminders" tone={2} art="calendarCat" />
-          <Tint tone={3}>
+          <Banner
+            title="Notification inbox"
+            hint="Choose which updates you want to see."
+            tone={2}
+            art="calendarCat"
+          />
+          <Tint tone={4}>
+            {["Category usage", "Upcoming bills", "Monthly plan"].map(
+              (title, i) => (
+                <Toggle
+                  key={title}
+                  title={title}
+                  value={db.alerts[i]}
+                  set={(v) =>
+                    save({
+                      alerts: db.alerts.map((a, j) => (j === i ? v : a)),
+                      read: false,
+                    })
+                  }
+                />
+              ),
+            )}
+          </Tint>
+        </>
+      )}
+      {p.reminders && mobile && channel === 0 && (
+        <>
+          <Tint tone={0}>
+            <View style={s.row}>
+              <View style={s.fill}>
+                <T b size={19}>
+                  Your schedule
+                </T>
+                <T size={14}>Choose when phone alerts arrive.</T>
+              </View>
+              {db.showPenny !== false && <Print id="calendarCat" max={58} />}
+            </View>
+            <Select
+              icon={Clock3}
+              label="Reminder time"
+              items={["8:00", "9:00", "12:00", "17:00", "19:00"]}
+              value={(db.hour ?? 9) + ":00"}
+              set={(v) => save({ hour: parseInt(v) })}
+            />
+          </Tint>
+          <Tint tone={2}>
             <BillAlerts />
+          </Tint>
+          <Tint tone={3} style={{ gap: 2 }}>
+            <T b size={18}>
+              Budget & check-ins
+            </T>
             {Object.entries({
               healthPing: "Budget warnings and wins",
               payPing: "Expected payday",
@@ -248,32 +288,23 @@ export function Preferences() {
                 }}
               />
             ))}
-            {(db.remind ||
-              db.healthPing ||
-              db.payPing ||
-              db.wishPing ||
-              db.weekPing) && (
-              <Select
-                label="Reminder time"
-                items={["8:00", "9:00", "12:00", "17:00", "19:00"]}
-                value={(db.hour ?? 9) + ":00"}
-                set={(v) => save({ hour: parseInt(v) })}
-              />
-            )}
           </Tint>
           <Notice text={error} />
           {Platform.OS === "android" && (
-            <Action
-              light
+            <Row
+              icon={MessageSquareText}
+              sub="Payment drafts and location"
               title="Transaction alerts"
               press={() => go("Advisor", { tab: "alerts" })}
             />
           )}
         </>
       )}
-      <T size={14} c={gray}>
-        Your device’s Reduce Motion setting always takes priority.
-      </T>
+      {!p.reminders && (
+        <T size={14} c={gray}>
+          Your device’s Reduce Motion setting always takes priority.
+        </T>
+      )}
     </Shell>
   );
 }

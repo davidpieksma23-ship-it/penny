@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { View, Switch, Platform, Linking } from "react-native";
-import { T, Action, s, useApp, gray } from "./ui";
+import { T, Link, s, useApp, gray } from "./ui";
 import { permit, testAlert } from "./reminder";
 export function BillAlerts() {
   const { db, save, billStatus, demo, refreshAlerts } = useApp();
@@ -31,8 +31,7 @@ export function BillAlerts() {
         />
       </View>
       <T size={14} c={gray}>
-        The day before and the day a bill is due, at {db.hour ?? 9}:00. Past
-        times are skipped.
+        One day before and on the due date. Past times are skipped.
       </T>
       {db.remind && (
         <T accessibilityLiveRegion="polite" size={14}>
@@ -40,28 +39,28 @@ export function BillAlerts() {
         </T>
       )}
       {!!message && <T accessibilityLiveRegion="polite">{message}</T>}
-      <Action
-        light
-        title="Send test notification"
-        press={async () => {
-          try {
-            await testAlert();
-            refreshAlerts();
-            say("Test sent. Check your notifications.");
-          } catch {
-            say("Couldn’t send a test. Check phone settings.");
+      <View style={[s.split, { flexWrap: "wrap" }]}>
+        <Link
+          title="Send test"
+          press={async () => {
+            try {
+              await testAlert();
+              refreshAlerts();
+              say("Test sent. Check your notifications.");
+            } catch {
+              say("Couldn’t send a test. Check phone settings.");
+            }
+          }}
+        />
+        <Link
+          title="Phone settings"
+          press={() =>
+            Linking.openSettings().catch(() =>
+              say("Open Settings → Apps → Penny."),
+            )
           }
-        }}
-      />
-      <Action
-        light
-        title="Phone notification settings"
-        press={() =>
-          Linking.openSettings().catch(() =>
-            say("Open Settings → Apps → Penny."),
-          )
-        }
-      />
+        />
+      </View>
     </View>
   );
 }

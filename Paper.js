@@ -1,4 +1,11 @@
-import Svg, { ClipPath, Defs, Image as SvgImage, Polygon } from "react-native-svg";
+import Svg, {
+  Circle as SunCircle,
+  Path,
+  ClipPath,
+  Defs,
+  Image as SvgImage,
+  Polygon,
+} from "react-native-svg";
 import { short } from "./data";
 import { artScale } from "./typeScale";
 import React from "react";
@@ -9,8 +16,32 @@ import {
   useWindowDimensions,
   TextInput,
 } from "react-native";
-import { ChevronRight, Circle, CircleDot, Delete } from "lucide-react-native";
-import { useLayoutScale, s, T, ink, Btn, useApp, Shell, Action } from "./ui";
+import {
+  Eye,
+  EyeOff,
+  Wallet,
+  CalendarDays,
+  PiggyBank,
+  Clock3,
+  ShieldCheck,
+  ChevronDown,
+  ChevronUp,
+  ChevronRight,
+  Circle,
+  CircleDot,
+  Delete,
+} from "lucide-react-native";
+import {
+  useLayoutScale,
+  s,
+  T,
+  ink,
+  Btn,
+  Link,
+  useApp,
+  Shell,
+  Action,
+} from "./ui";
 const sheets = [
   require("./assets/Penny-1.png"),
   require("./assets/Penny-2.png"),
@@ -105,14 +136,23 @@ export function Print({ id, label, max = 350 }) {
   // The chart and button in the sprite sheet overlap the ears and paws vertically.
   if (id === "peek") {
     return (
-      <View accessible={!!label} accessibilityLabel={label} accessibilityRole="image">
+      <View
+        accessible={!!label}
+        accessibilityLabel={label}
+        accessibilityRole="image"
+      >
         <Svg width={w * scale} height={h * scale} viewBox="30 588 272 111">
           <Defs>
             <ClipPath id="peekOutline">
               <Polygon points="30,608 112,608 125,592 135,592 157,606 194,606 210,601 222,603 229,608 302,608 302,696 225,696 215,699 108,699 101,696 30,696" />
             </ClipPath>
           </Defs>
-          <SvgImage href={sheets[n - 1]} width={1024} height={1536} clipPath="url(#peekOutline)" />
+          <SvgImage
+            href={sheets[n - 1]}
+            width={1024}
+            height={1536}
+            clipPath="url(#peekOutline)"
+          />
         </Svg>
       </View>
     );
@@ -262,158 +302,252 @@ export function Pad({ value, set, blue = false }) {
     </View>
   );
 }
-export function Summary({ f, money }) {
-  const [details, expand] = React.useState(false);
+function GuideSun({ shortfall }) {
+  return (
+    <Svg width={66} height={66} viewBox="0 0 80 80">
+      {Array.from({ length: 12 }, (_, i) => (
+        <Path
+          key={i}
+          d="M40 3V10"
+          transform={`rotate(${i * 30} 40 40)`}
+          stroke={ink}
+          strokeWidth={3.5}
+          strokeLinecap="round"
+        />
+      ))}
+      <SunCircle
+        cx={40}
+        cy={40}
+        r={24}
+        fill={shortfall ? "#fff3d8" : "#ffb548"}
+        stroke={ink}
+        strokeWidth={3}
+      />
+      {[32, 48].map((x) => (
+        <SunCircle key={x} cx={x} cy={36} r={2.5} fill={ink} />
+      ))}
+      {[26, 54].map((x) => (
+        <SunCircle key={x} cx={x} cy={43} r={3.7} fill="#ff8383" />
+      ))}
+      <Path
+        d={shortfall ? "M35 48Q40 43 45 48" : "M33 45Q40 54 47 45"}
+        fill="none"
+        stroke={ink}
+        strokeWidth={3}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
+export function Summary({ f, money, manage = false }) {
+  const { go, db } = useApp();
+  const [open, toggle] = React.useState(null);
+  const [hidden, hide] = React.useState(!!db?.hidden);
+  const show = (v, full = false) => (hidden ? "••••" : money(v, full));
   const days = f.count === 1 ? "1 day" : f.count + " days";
-  const shortfall = f.free < 0;
+  const gap = f.free < 0;
+  const EyeIcon = hidden ? EyeOff : Eye;
+  const parts = [
+    [
+      "Spendable accounts",
+      f.balances,
+      Wallet,
+      "#ccecff",
+      "Penny starts with the money in accounts you use for spending. Future income only counts once recorded.",
+    ],
+    [
+      "Bills & subscriptions",
+      f.due,
+      CalendarDays,
+      "#ffd4e1",
+      f.flexible
+        ? "Includes overdue bills and unpaid bills due in the next " +
+          days +
+          "."
+        : "Includes overdue bills and unpaid bills due before " +
+          short(f.next.day) +
+          ". Bills due on payday count next time.",
+    ],
+    [
+      "Protected savings",
+      f.savings,
+      PiggyBank,
+      "#d6f3df",
+      "Money you set aside for savings. You can release some in an emergency.",
+    ],
+    [
+      "Pending payments",
+      f.pending,
+      Clock3,
+      "#e9d8ff",
+      "Payments missing from your balance and bills. Remove a hold when it posts or becomes a listed bill.",
+    ],
+    [
+      "Safety buffer",
+      f.buffer,
+      ShieldCheck,
+      "#ffe0bc",
+      "Extra cash you set aside for unexpected costs.",
+    ],
+  ];
   return (
     <>
       <View
         style={{
-          backgroundColor: shortfall ? "#ffd4e1" : "#ffeba1",
+          borderRadius: 24,
+          backgroundColor: gap && !hidden ? "#ffd4e1" : "#ffeba1",
           padding: 16,
-          borderRadius: 20,
-          gap: 6,
+          gap: 9,
         }}
       >
-        <T b size={18}>
-          {shortfall
-            ? "Short by"
-            : f.flexible
-              ? "Left for your cash plan"
-              : "Left to spend before payday"}
-        </T>
-        <Figure size={38}>{money(Math.abs(f.free))}</Figure>
-        <T>
-          {days} including today ·{" "}
-          {f.flexible ? "Plan resets daily" : "Payday " + short(f.next.day)}
-        </T>
-        <T b size={21}>
-          {money(f.perDay, true)} a day
-        </T>
-        <T>
-          {shortfall
-            ? "Cover this gap before spending more."
-            : "Use this as your daily limit. Spending less today leaves more for tomorrow."}
-        </T>
-      </View>
-      <T b size={21}>
-        How it adds up
-      </T>
-      {[
-        [
-          "Spendable accounts",
-          f.balances,
-          "Money available now in accounts you marked for spending. Future pay is excluded.",
-        ],
-        [
-          f.flexible ? "Bills during your plan" : "Unpaid bills before payday",
-          f.due,
-          f.flexible
-            ? "Includes overdue bills and subscriptions due in the next " +
-              days +
-              "."
-            : "Includes overdue bills and subscriptions. Payments due on payday count toward the next cycle.",
-        ],
-        [
-          "Protected savings",
-          f.savings,
-          "Money you chose to keep out of daily spending. Release some in an emergency.",
-        ],
-        [
-          "Pending payments",
-          f.pending,
-          "Temporary holds you entered. Clear each amount when it posts or becomes a listed bill.",
-        ],
-        [
-          "Safety buffer",
-          f.buffer,
-          "Extra money you reserved for unexpected costs.",
-        ],
-      ].map(([label, value, hint], i) => (
+        <View style={s.row}>
+          <View style={s.fill}>
+            <T b size={18}>
+              {gap && !hidden ? "Cash shortfall" : "Your daily guide"}
+            </T>
+            <Figure size={41}>{show(gap ? -f.free : f.perDay, true)}</Figure>
+          </View>
+          <GuideSun shortfall={gap && !hidden} />
+        </View>
         <View
-          key={label}
-          style={[
-            s.split,
-            {
-              flexWrap: "wrap",
-              borderBottomWidth: 1,
-              borderColor: "#dfd7ce",
-              paddingVertical: 6,
-            },
-          ]}
+          style={{
+            backgroundColor: "#fff9ed",
+            paddingHorizontal: 12,
+            paddingVertical: 10,
+            borderRadius: 15,
+            gap: 3,
+          }}
         >
-          <T style={{ flexGrow: 1, flexBasis: 140 }}>{label}</T>
-          <T b>
-            {i > 0 && value > 0 ? "− " : ""}
-            {money(value)}
-          </T>
-          <T size={15} style={{ width: "100%" }}>
-            {hint}
+          <View style={[s.split, { flexWrap: "wrap" }]}>
+            <T b size={16}>
+              {hidden
+                ? "Plan details hidden"
+                : gap
+                  ? show(0, true) + " a day"
+                  : show(f.free, true) + " ÷ " + days}
+            </T>
+            <T size={14}>
+              {f.flexible ? "Rolling plan" : "Payday " + short(f.next.day)}
+            </T>
+          </View>
+          <T size={14}>
+            {gap && !hidden
+              ? "Your bills and reserves exceed your balance. Review them before spending."
+              : f.flexible
+                ? "Each morning, Penny spreads your remaining cash over the next " +
+                  days +
+                  ", including today."
+                : "Penny divides your remaining cash across the days before payday, including today."}
           </T>
         </View>
-      ))}
-      {!!f.bills.length && (
-        <>
-          <Btn
-            label={details ? "Hide bills" : "See included bills"}
-            onPress={() => expand(!details)}
-            expanded={details}
-          >
-            <T
-              b
-              style={{ paddingVertical: 8, textDecorationLine: "underline" }}
+      </View>
+      <View style={s.split}>
+        <T b size={21}>
+          Your breakdown
+        </T>
+        <Btn
+          label={hidden ? "Show amounts" : "Hide amounts"}
+          onPress={() => hide(!hidden)}
+          style={[s.center, { width: 44, height: 44 }]}
+        >
+          <EyeIcon size={21} color={ink} />
+        </Btn>
+      </View>
+      <View style={{ gap: 3 }}>
+        {parts.map(([label, value, Icon, color, hint], i) => {
+          const expanded = open === i;
+          const Chevron = expanded ? ChevronUp : ChevronDown;
+          const amount = (i && value > 0 && !hidden ? "− " : "") + show(value);
+          return (
+            <View
+              key={label}
+              style={{
+                borderBottomWidth: 1,
+                borderColor: "#e7ded1",
+                paddingBottom: 3,
+              }}
             >
-              {details
-                ? "Hide bills"
-                : "See included bills (" + f.bills.length + ")"}
-            </T>
-          </Btn>
-          {details &&
-            f.bills.map((b) => (
-              <View key={b.id + b.date} style={s.split}>
-                <T style={s.fill}>
-                  {b.name} · {short(b.date)}
-                </T>
-                <T b>{money(b.price)}</T>
-              </View>
-            ))}
-        </>
-      )}
+              <Btn
+                label={label + ", " + amount}
+                expanded={expanded}
+                onPress={() => toggle(expanded ? null : i)}
+                style={[s.row, { minHeight: 51, gap: 8 }]}
+              >
+                <View
+                  style={[
+                    s.center,
+                    {
+                      width: 35,
+                      height: 35,
+                      borderRadius: 12,
+                      backgroundColor: color,
+                    },
+                  ]}
+                >
+                  <Icon size={20} color={ink} />
+                </View>
+                <View style={[s.split, s.fill, { flexWrap: "wrap", gap: 4 }]}>
+                  <T size={15} style={{ flexBasis: 112, flexGrow: 1 }}>
+                    {label}
+                  </T>
+                  <T b size={16}>
+                    {amount}
+                  </T>
+                </View>
+                <Chevron color={ink} size={16} />
+              </Btn>
+              {expanded && (
+                <View
+                  style={{ paddingHorizontal: 5, paddingBottom: 8, gap: 8 }}
+                >
+                  <T size={15} c="#544c48">
+                    {hint}
+                  </T>
+                  {i === 1 &&
+                    f.bills.map((b) => (
+                      <View
+                        key={b.id + b.date}
+                        style={[s.split, { flexWrap: "wrap" }]}
+                      >
+                        <T style={{ flexGrow: 1, flexBasis: 125 }}>
+                          {b.name} · {short(b.date)}
+                        </T>
+                        <T b>{show(b.price)}</T>
+                      </View>
+                    ))}
+                  {manage && i < 2 && (
+                    <Link
+                      title={i ? "Review bills" : "View accounts"}
+                      icon={ChevronRight}
+                      press={() => go(i ? "Bills" : "Wallets")}
+                    />
+                  )}
+                </View>
+              )}
+            </View>
+          );
+        })}
+      </View>
       <View
-        style={{
-          backgroundColor: "#ccecff",
-          borderRadius: 18,
-          padding: 15,
-          gap: 6,
-        }}
+        style={[
+          s.split,
+          {
+            backgroundColor: "#d6f3df",
+            padding: 14,
+            borderRadius: 16,
+            flexWrap: "wrap",
+          },
+          gap && !hidden && { backgroundColor: "#ffd4e1" },
+        ]}
       >
-        <T b size={20}>
-          Daily guide
-        </T>
-        <T b size={18}>
-          {shortfall
-            ? money(0) + " a day"
-            : money(f.free) +
-              " ÷ " +
-              days +
-              " = " +
-              money(f.perDay, true) +
-              " a day"}
-        </T>
-        <T>
-          {shortfall
-            ? "Your balance won’t cover everything set aside. Check your bills and reserves before spending."
-            : f.flexible
-              ? "Each day Penny divides your remaining cash across a fresh " +
-                f.count +
-                " days. New income counts only when recorded."
-              : "This spreads what’s left across the days before payday, rounded down to the nearest cent."}
+        <T b>{gap && !hidden ? "Short by" : "Left to spend"}</T>
+        <T b size={19}>
+          {show(Math.abs(f.free), true)}
         </T>
       </View>
-      <T size={15}>
-        Your category limits are a separate plan. Check Budget before making a
-        large purchase.
+      <T size={14} c="#544c48">
+        Your daily guide rounds down. Category limits in Budget still apply.
       </T>
     </>
   );

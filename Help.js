@@ -55,7 +55,7 @@ const faqs = [
   ],
   [
     "Why didn’t Penny detect a payment?",
-    "Search for Transaction alerts in More. Allow notification access and enable incoming SMS for M-PESA if available. Set up automatic recording with your current M-PESA and Ziidi balances. Matching transactions post when Penny is open or next unlocked. Allow Penny to run in the background. After force-stopping Penny, open it again. Check drafts before adding a missed payment manually.",
+    "Search for Transaction alerts in More. Allow notification access and enable incoming SMS for M-PESA if available. Set up automatic recording with your current M-PESA, Ziidi, M-Shwari and KCB M-PESA balances. Matching transactions post when Penny is open or next unlocked. Allow Penny to run in the background. After force-stopping Penny, open it again. Check drafts before adding a missed payment manually.",
     "Budget check-in",
     "Advisor",
   ],

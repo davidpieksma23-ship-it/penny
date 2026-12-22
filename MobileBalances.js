@@ -1,3 +1,4 @@
+import { services, serviceKey } from "./mobileServices.js";
 import React, { useState } from "react";
 import { View } from "react-native";
 import { Wallet, PiggyBank } from "lucide-react-native";
@@ -37,26 +38,32 @@ export function MobileBalances({ device }) {
   const plan = db.mobileLedger;
   const active = plan?.device === device;
   const wallets = db.wallets || [];
-  const defaults = ["M-PESA", "Ziidi"];
-  const names = [/^m[ -]?pesa$/i, /^ziidi$/i].map(
-    (re, i) =>
-      wallets.find((w) => w.id === (i ? plan?.ziidi : plan?.mpesa))?.name ||
-      wallets.find((w) => re.test(w.name.trim()))?.name ||
-      defaults[i],
+  const keys = Object.keys(services);
+  const defaults = Object.values(services);
+  const names = keys.map(
+    (key) =>
+      wallets.find((w) => w.id && w.id === plan?.[key])?.name ||
+      wallets.find((w) => serviceKey(w.name) === key)?.name ||
+      services[key],
+  );
+  const linked = keys.map(
+    (key, i) => i === 0 || !!plan?.[key] || (!plan && key === "ziidi"),
   );
   const live =
     active &&
-    names.every((n, i) =>
-      wallets.some(
-        (w) =>
-          w.name === n && !w.archived && w.id === (i ? plan.ziidi : plan.mpesa),
-      ),
+    keys.every(
+      (key, i) =>
+        !linked[i] ||
+        wallets.some((w) => w.id && w.id === plan[key] && !w.archived),
     );
   function start() {
     warn("");
     edit({
       names,
-      values: ["", ""],
+      linked,
+      values: names.map((n, i) =>
+        live && linked[i] && !db.hidden ? String(major(balance(db, n))) : "",
+      ),
       category: plan?.category ?? -1,
       rows: db.rows,
       wallets: db.wallets,
@@ -65,7 +72,7 @@ export function MobileBalances({ device }) {
   return (
     <Panel tone={0}>
       <T b size={20}>
-        M-PESA & Ziidi
+        M-PESA & savings
       </T>
       <T>
         {live
@@ -73,14 +80,16 @@ export function MobileBalances({ device }) {
           : "Enter your current balances once. Penny can then record matching receipts automatically."}
       </T>
       {live &&
-        names.map((name) => (
-          <View key={name} style={[s.split, { flexWrap: "wrap" }]}>
-            <T b>{name}</T>
-            <T b>
-              {db.hidden ? "••••" : money(major(balance(db, name)), true)}
-            </T>
-          </View>
-        ))}
+        names
+          .filter((_, i) => linked[i])
+          .map((name) => (
+            <View key={name} style={[s.split, { flexWrap: "wrap" }]}>
+              <T b>{name}</T>
+              <T b>
+                {db.hidden ? "••••" : money(major(balance(db, name)), true)}
+              </T>
+            </View>
+          ))}
       <Action
         title={
           !db.confirmed
@@ -103,7 +112,30 @@ export function MobileBalances({ device }) {
             Enter what each account holds right now. Penny adjusts opening
             balances and keeps your history. Older drafts stay separate.
           </T>
+          <T b>Link savings services</T>
+          <View style={s.wrap}>
+            {defaults.map(
+              (label, i) =>
+                i > 0 && (
+                  <Choice
+                    key={label}
+                    title={label}
+                    selected={form.linked[i]}
+                    press={() =>
+                      edit({
+                        ...form,
+                        linked: form.linked.map((on, j) =>
+                          i === j ? !on : on,
+                        ),
+                      })
+                    }
+                  />
+                ),
+            )}
+          </View>
+          <T size={15}>Choose the services you use. Loans stay separate.</T>
           {defaults.map((label, i) => {
+            if (!form.linked[i]) return null;
             const choices = [
               ...new Set([
                 form.names[i],
@@ -112,8 +144,9 @@ export function MobileBalances({ device }) {
               ]),
             ].filter(
               (n) =>
-                n !== form.names[1 - i] &&
-                !wallets.some((w) => w.name === n && w.archived),
+                !form.names.some(
+                  (name, j) => form.linked[j] && i !== j && name === n,
+                ) && !wallets.some((w) => w.name === n && w.archived),
             );
             return (
               <View key={label} style={s.stack}>
@@ -163,9 +196,9 @@ export function MobileBalances({ device }) {
             ))}
           </View>
           <T size={15}>
-            New matching payments, income and Ziidi transfers update your budget
-            when Penny is open or next unlocked. You can edit categories later.
-            This never moves real money.
+            New matching payments, income and savings transfers update your
+            budget when Penny is open or next unlocked. You can edit categories
+            later. This never moves real money.
           </T>
           <Notice text={error} />
           <Action
@@ -179,9 +212,11 @@ export function MobileBalances({ device }) {
               const result = setupMobile(
                 db,
                 device,
-                form.names,
-                form.values,
+                form.names.filter((_, i) => form.linked[i]),
+                form.values.filter((_, i) => form.linked[i]),
                 form.category,
+                Date.now(),
+                keys.filter((_, i) => form.linked[i]),
               );
               if (result.error) return warn(result.error);
               setBusy(true);

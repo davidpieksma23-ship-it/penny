@@ -112,7 +112,9 @@ class TransactionParser {
    while(starts.find())last=starts.start();
    text=text.substring(last);
    // Classify only the transfer, never marketing following the reported balance.
-   String transaction=text.split("(?i)\\b(?:new |your )?m[- ]?pesa balance\\b|\\btransaction cost\\b",2)[0];
+   // Keep KCB M-PESA balance distinct from the mobile wallet balance.
+   text=text.replaceAll("(?i)\\bKCB[- ]?M[- ]?PESA\\b","KCBMPESA");
+   String transaction=text.split("(?i)\\b(?:new |your )?(?:m[- ]?pesa|(?:m[- ]?shwari|kcbmpesa)(?: savings)?(?: account)?) balance\\b|\\btransaction cost\\b",2)[0];
    Draft d=new Draft();
    d.time=timestamp;
    d.currency="KES";
@@ -128,7 +130,28 @@ class TransactionParser {
    boolean received=parsed!=null&&parsed.endsWith("|true")&&transaction.toLowerCase(Locale.ROOT).contains("received");
    String fuliza=received?"":money("Fuliza M-PESA amount is",text);
    String savings=received?"":money("successfully (?:invested|withdrawn)",transaction);
-   if(!fuliza.isEmpty()){
+   boolean bankSender=sender.trim().matches("(?i)m[- ]?shwari|kcb[- ]?m[- ]?pesa");
+   Matcher amount=AMOUNT.matcher(transaction);
+   boolean hasAmount=amount.find();
+   String tail=hasAmount?transaction.substring(amount.end()).trim():"";
+   String bank="(?:m[- ]?shwari|kcbmpesa)";
+   String account="(?:your )?("+bank+")(?: savings)?(?: account)?";
+   String cash="(?:your )?m[- ]?pesa(?: account)?";
+   String end="(?=$|[.,]| on \\d| at \\d| of transaction code | ref[: ])";
+   String verbs="^(?:has been |was )?(?:successfully )?(?:(?:received|withdrawn|sent|transferred|deposited|paid) )?";
+   String out=capture(verbs+"(?:from "+cash+" )?(?:to|into) "+account+end,tail);
+   String in=capture(verbs+"from "+account+"(?: to "+cash+")?"+end,tail);
+   String service=in.isEmpty()?out:in;
+   boolean special=transaction.matches("(?i).*\\b(?:loan\\w*|repay\\w*|lock\\w*|fixed|credit facility)\\b.*");
+   if(!service.isEmpty() && !special && (parsed!=null || transaction.matches("(?i).*\\b(?:withdrawn|deposited|transferred)\\b.*")) &&
+       amount.group(1).matches("(?i)KSHS?|KES") && (bankSender||sender.trim().matches("(?i)M[- ]?PESA"))){
+     boolean kcb=service.equalsIgnoreCase("KCBMPESA");
+     d.provider=kcb?"KCB M-PESA":"M-Shwari";
+     d.amount=amount.group(2).replace(",","");
+     d.kind=in.isEmpty()?"invest":"withdraw";
+     d.savingsBalance=money("\\b"+(kcb?"kcbmpesa":"m[- ]?shwari")+"(?: savings)?(?: account)? balance(?: is)?",text);
+     d.direct=!d.reference.isEmpty()&&(!bankSender||kcb==sender.toUpperCase(Locale.ROOT).startsWith("KCB"));
+   }else if(!fuliza.isEmpty()){
      d.amount=fuliza;
      d.kind="fuliza";
      d.provider="Fuliza";
@@ -142,6 +165,7 @@ class TransactionParser {
      d.provider="Ziidi";
      d.savingsBalance=money("ziidi balance(?: is)?",text);
    }else{
+     if(bankSender||transaction.matches("(?i).*\\b"+bank+"\\b.*"))d.direct=false;
      String result=parsed;
      if(result==null)return null;
      String[] parts=result.split("[|]");
@@ -165,7 +189,7 @@ class TransactionParser {
      java.text.SimpleDateFormat format=new java.text.SimpleDateFormat("d/M/yy 'at' h:mm a",Locale.US);
      format.setLenient(false);
      format.setTimeZone(java.util.TimeZone.getTimeZone("Africa/Nairobi"));
-     if(d.provider.equals("M-PESA"))d.time=format.parse(date).getTime();
+     if(d.provider.equals("M-PESA")||d.provider.equals("M-Shwari")||d.provider.equals("KCB M-PESA"))d.time=format.parse(date).getTime();
    }catch(Exception ignored){}
    return Double.parseDouble(d.amount)>0?d:null;
  }

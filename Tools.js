@@ -481,7 +481,7 @@ export function Wallets() {
         ))}
       {Platform.OS === "android" && db.currency === "KES" && !demo && (
         <Row
-          title="M-PESA & Ziidi"
+          title="M-PESA & savings"
           icon={MessageSquareText}
           sub="Balance tracking and transaction alerts"
           press={() => go("Advisor", { tab: "alerts" })}

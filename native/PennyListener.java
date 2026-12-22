@@ -95,7 +95,7 @@ public class PennyListener extends NotificationListenerService {
      PendingIntent review=PendingIntent.getActivity(context,NOTICE,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
      DraftNotice text=new DraftNotice(row.optString("kind"),row.optString("currency"),row.getDouble("amount"),
        row.optString("provider"),row.optString("channel"),row.optString("party"),row.optDouble("fee",0),p.getBoolean("privatePreview",false));
-     String amounts=DraftNotice.balances(row.optDouble("mpesaBalance",-1),row.optDouble("savingsBalance",-1),p.getBoolean("privatePreview",false));
+     String amounts=DraftNotice.balances(row.optDouble("mpesaBalance",-1),row.optDouble("savingsBalance",-1),p.getBoolean("privatePreview",false),row.optString("provider"));
      int icon=android.R.drawable.ic_dialog_info;
      Notification redacted=builder(context).setSmallIcon(icon).setContentTitle("Transaction detected")
        .setContentText("Unlock to review your draft in Penny.").setContentIntent(review).build();
@@ -131,7 +131,7 @@ public class PennyListener extends NotificationListenerService {
  for(int i=0;i<list.length();i++){
    JSONObject old=list.getJSONObject(i);
    if(!id.equals(old.optString("id")))continue;
-   if(old.optDouble("amount")!=Double.parseDouble(d.amount)||!d.currency.equals(old.optString("currency"))){
+   if((("invest".equals(d.kind)||"withdraw".equals(d.kind))&&!d.provider.equals(old.optString("provider")))||old.optDouble("amount")!=Double.parseDouble(d.amount)||!d.currency.equals(old.optString("currency"))){
      old.put("conflict",true);p.edit().putString("queue",list.toString()).apply();return null;
    }
    // Repair an unedited legacy draft only on a matching, fuller receipt. Keep its pin and ID.

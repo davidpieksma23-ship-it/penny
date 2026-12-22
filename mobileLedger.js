@@ -1,3 +1,4 @@
+import { services, serviceKey } from "./mobileServices.js";
 import { balance, cents, insufficientFunds, reconcile } from "./wallet.js";
 import { valid, iso } from "./data.js";
 import { receiptProposal } from "./receiptLogic.js";
@@ -9,6 +10,7 @@ export function setupMobile(
   values,
   category,
   now = Date.now(),
+  keys = ["mpesa", "ziidi"],
 ) {
   if (!device || db.currency !== "KES" || !db.confirmed)
     return { error: "Confirm your KES accounts first." };
@@ -18,16 +20,22 @@ export function setupMobile(
     category >= db.names.length - 1
   )
     return { error: "Choose a category for automatic expenses." };
-  if (accounts.length !== 2 || accounts[0] === accounts[1])
-    return { error: "Choose two different accounts." };
+  if (
+    keys[0] !== "mpesa" ||
+    keys.length !== accounts.length ||
+    new Set(keys).size !== keys.length ||
+    keys.some((k) => !Object.keys(services).includes(k)) ||
+    new Set(accounts).size !== accounts.length
+  )
+    return { error: "Choose a different account for each service." };
   let wallets = db.wallets;
   const ids = [];
   for (const [index, name] of accounts.entries()) {
     const old = wallets.find((w) => w.name === name);
-    if (old?.archived || (!old && name !== ["M-PESA", "Ziidi"][index]))
+    if (old?.archived || (!old && name !== services[keys[index]]))
       return { error: "Choose an active account." };
     if (!valid(values[index], true))
-      return { error: "Enter both current balances, including zero." };
+      return { error: "Enter each current balance, including zero." };
     if (cents(+values[index]) < (old?.held || 0))
       return { error: name + " has more protected savings than its balance." };
     wallets = reconcile(
@@ -45,8 +53,7 @@ export function setupMobile(
       accounts: [...new Set([...db.accounts, ...accounts])],
       mobileLedger: {
         device,
-        mpesa: ids[0],
-        ziidi: ids[1],
+        ...Object.fromEntries(keys.map((key, i) => [key, ids[i]])),
         category,
         since: now,
       },
@@ -64,9 +71,12 @@ export function checkReceipt(db, item, device, now = Date.now()) {
   )
     return {};
   const wallet = (id) => db.wallets.find((w) => w.id === id && !w.archived);
+  const move = ["withdraw", "invest"].includes(item.kind);
+  const key = serviceKey(item.provider);
+  if (move && (!key || key === "mpesa")) return {};
   const cash = wallet(plan.mpesa),
-    fund = wallet(plan.ziidi);
-  if (!cash || !fund || cash === fund)
+    fund = move && plan[key] ? wallet(plan[key]) : null;
+  if (!cash || (move && (!fund || cash === fund)))
     return { reason: "Check your linked accounts in Transaction alerts." };
   if (item.conflict)
     return { reason: "The messages disagree. Check the original receipt." };
@@ -95,21 +105,19 @@ export function checkReceipt(db, item, device, now = Date.now()) {
         r.receiptTime > item.time &&
         (r.method === cash.name ||
           r.to === cash.name ||
-          r.method === fund.name ||
-          r.to === fund.name),
+          (fund && (r.method === fund.name || r.to === fund.name))),
     )
   )
     return {
       reason:
         "A newer receipt is already recorded. Check Activity before adding this one.",
     };
-  const move = ["withdraw", "invest"].includes(item.kind);
   if (
-    move
-      ? item.provider !== "Ziidi"
-      : item.provider !== "M-PESA" ||
-        !["income", "expense"].includes(item.kind) ||
-        item.channel === "Pochi la Biashara"
+    !move &&
+    (item.savingsBalance != null ||
+      item.provider !== "M-PESA" ||
+      !["income", "expense"].includes(item.kind) ||
+      item.channel === "Pochi la Biashara")
   )
     return {};
   const reports = [

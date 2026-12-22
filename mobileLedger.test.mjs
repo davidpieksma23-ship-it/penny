@@ -134,3 +134,55 @@ test("delayed receipts never replay over a newer receipt", () => {
   };
   assert.equal(processInbox(recent, state(paid), now), null);
 });
+test("M-Shwari and KCB use separate savings wallets without requiring Ziidi", () => {
+  const setup = setupMobile(
+    base,
+    "phone",
+    ["M-PESA", "M-Shwari", "KCB M-PESA"],
+    ["1000", "300", "500"],
+    1,
+    since,
+    ["mpesa", "mshwari", "kcb"],
+  );
+  const linked = { ...base, ...setup.change };
+  const deposit = {
+    ...paid,
+    provider: "M-Shwari",
+    kind: "invest",
+    amount: 100,
+    fee: 0,
+    savingsBalance: 400,
+    mpesaBalance: 900,
+  };
+  const withdrawal = {
+    ...receipt,
+    provider: "KCB M-PESA",
+    kind: "withdraw",
+    amount: 200,
+    savingsBalance: 300,
+    mpesaBalance: 1100,
+  };
+  const next = {
+    ...linked,
+    ...processInbox(
+      linked,
+      {
+        enabled: true,
+        device: "phone",
+        queue: JSON.stringify([withdrawal, deposit, deposit]),
+      },
+      now,
+    ),
+  };
+  assert.equal(next.rows.length, 2);
+  assert.equal(next.rows[0].savingsProvider, "KCB M-PESA");
+  assert.equal(next.rows[0].savingsAfter, 300);
+  assert.equal(balance(next, "M-PESA"), 110000);
+  assert.equal(balance(next, "M-Shwari"), 40000);
+  assert.equal(balance(next, "KCB M-PESA"), 30000);
+  assert.ok(!checkReceipt(db, deposit, "phone", now).change);
+  assert.ok(
+    !checkReceipt(linked, { ...deposit, savingsBalance: 400.01 }, "phone", now)
+      .change,
+  );
+});

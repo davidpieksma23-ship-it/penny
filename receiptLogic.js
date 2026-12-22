@@ -1,3 +1,4 @@
+import { services, serviceKey } from "./mobileServices.js";
 import { validPin } from "./replayLogic.js";
 import { iso, uid, round, pad } from "./data.js";
 import { cents, major } from "./wallet.js";
@@ -8,6 +9,9 @@ export function receiptProposal(db, today, item, method, cat, note) {
   const day = iso(new Date(time));
   const wallets = db.wallets || [];
   const savings = kind === "invest" || kind === "withdraw";
+  const key = serviceKey(item.provider || "Ziidi");
+  if (savings && (!key || key === "mpesa"))
+    return fail("Check the savings provider.");
   const credit = kind === "fuliza";
   const income = kind === "income" || item.income;
   if (!id || db.rows.some((r) => r.sourceId === id))
@@ -35,7 +39,11 @@ export function receiptProposal(db, today, item, method, cat, note) {
     sourceId: id,
     receiptTime: time,
     ...(item.mpesaBalance != null ? { mpesaAfter: item.mpesaBalance } : {}),
-    ...(item.savingsBalance != null ? { ziidiAfter: item.savingsBalance } : {}),
+    ...(item.savingsBalance != null
+      ? key === "ziidi"
+        ? { ziidiAfter: item.savingsBalance }
+        : { savingsAfter: item.savingsBalance, savingsProvider: services[key] }
+      : {}),
     link,
     day,
     method,
@@ -43,29 +51,32 @@ export function receiptProposal(db, today, item, method, cat, note) {
     note: note.trim(),
   };
   if (savings) {
+    const linked = db.mobileLedger?.[key];
     const existing =
-      wallets.find((w) => w.id === db.mobileLedger?.ziidi && !w.archived) ||
-      wallets.find((w) => w.name.toLowerCase() === "ziidi");
-    const ziidi = existing?.name || "Ziidi";
-    if (ziidi === method) return fail("Choose the account connected to Ziidi.");
+      wallets.find((w) => linked && w.id === linked) ||
+      wallets.find((w) => serviceKey(w.name) === key);
+    if (existing?.archived) return fail("Restore the savings account first.");
+    const fund = existing?.name || services[key];
+    if (fund === method)
+      return fail("Choose the account connected to " + services[key] + ".");
     const deposit = kind === "invest";
     if (!existing) {
       const opening =
         item.savingsBalance == null
           ? 0
           : cents(item.savingsBalance) + (deposit ? -1 : 1) * cents(amount);
-      if (opening < 0) return fail("Check the reported Ziidi balance.");
+      if (opening < 0) return fail("Check the reported savings balance.");
       change.wallets = [
         ...wallets,
-        { name: ziidi, opening, kind: "Savings", spendable: false, id: uid() },
+        { name: fund, opening, kind: "Savings", spendable: false, id: uid() },
       ];
-      change.accounts = [...new Set([...db.accounts, ziidi])];
+      change.accounts = [...new Set([...db.accounts, fund])];
       lines.push(
-        "Create Ziidi savings wallet · opening " + money(major(opening)),
+        "Create " + fund + " savings wallet · opening " + money(major(opening)),
       );
     }
-    const from = deposit ? method : ziidi,
-      to = deposit ? ziidi : method;
+    const from = deposit ? method : fund,
+      to = deposit ? fund : method;
     rows.push({ ...row, cat: -2, method: from, to, name: "Transfer to " + to });
     lines.push(from + " → " + to + " · " + money(amount));
   } else if (credit) {

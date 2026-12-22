@@ -1,6 +1,18 @@
 package com.paytin.budget;
 class ReceiptTest {
  public static void main(String[] args) {
+  var sh=TransactionParser.draft("MPESA","ABC1234567 Confirmed.Ksh100.00 sent to M-Shwari account on 21/12/26 at 12:56 PM. New M-PESA balance is Ksh900.00. Transaction cost, Ksh0.00.",1);
+  assert sh.direct&&sh.kind.equals("invest")&&sh.provider.equals("M-Shwari")&&sh.mpesaBalance.equals("900.00");
+  var kc=TransactionParser.draft("KCBMPESA","ABC1234568 Confirmed. You have transferred Ksh200 from your KCB M-PESA account to M-PESA. New KCB M-PESA balance is Ksh300.00. New M-PESA balance is Ksh1,100.",2);
+  assert kc.direct&&kc.kind.equals("withdraw")&&kc.savingsBalance.equals("300.00")&&kc.mpesaBalance.equals("1100");
+  var deposit=TransactionParser.draft("M-SHWARI","ABC1234569 Confirmed. You have transferred Ksh100 from M-PESA to your M-Shwari account. New M-Shwari savings account balance is Ksh500.",2);
+  assert deposit.direct&&deposit.kind.equals("invest")&&deposit.savingsBalance.equals("500");
+  var receivedBank=TransactionParser.draft("MPESA","ABC1234567 Confirmed.You have received Ksh100 from KCB M-PESA. New M-PESA balance is Ksh900.",1);
+  assert receivedBank.direct&&receivedBank.kind.equals("withdraw");
+  var loan=TransactionParser.draft("MPESA","ABC1234567 Confirmed.You have received Ksh100 from KCB M-PESA loan. New M-PESA balance is Ksh900.",1);
+  assert !loan.direct&&!loan.kind.equals("withdraw");
+  var ad=TransactionParser.draft("MPESA","ABC1234567 Confirmed.You have received Ksh100 from ALICE. New M-PESA balance is Ksh900. Save with M-Shwari.",1);
+  assert ad.direct&&ad.kind.equals("income");
   var p=TransactionParser.draft("MPESA","ABCD123456 Confirmed. Ksh800.00 sent to JOHN EXAMPLE 0700000000 on 17/12/26 at 7:52 PM. New M-PESA balance is Ksh0.00. Transaction cost, Ksh13.00.",1);
   var f=TransactionParser.draft("MPESA","ABCD123456 Confirmed. Fuliza M-PESA amount is Ksh 47.89. Access Fee charged Ksh 0.48. Total Fuliza M-PESA outstanding amount is Ksh48.37 due on 16/01/27. To check daily charges, Dial *334#",2);
   var z=TransactionParser.draft("ZIIDI","You have successfully invested Ksh. 13,000.00 of transaction code ABC1234567. Your ZIIDI balance is Ksh. 24,000.88",3);

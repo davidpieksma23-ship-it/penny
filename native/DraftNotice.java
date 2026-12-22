@@ -7,11 +7,12 @@ import java.util.Locale;
 // Build notifications only from parsed fields. Never include SMS text or pins.
 final class DraftNotice {
  final String title, body, expanded;
- static String balances(double mpesa,double ziidi,boolean masked){
+ static String balances(double mpesa,double savings,boolean masked){return balances(mpesa,savings,masked,"Ziidi");}
+ static String balances(double mpesa,double savings,boolean masked,String provider){
    if(masked)return "";
    DecimalFormat fmt=new DecimalFormat("#,##0.00",DecimalFormatSymbols.getInstance(Locale.US));
    String text=mpesa>=0?"M-PESA balance KES "+fmt.format(mpesa):"";
-   if(ziidi>=0)text+=(text.isEmpty()?"":" · ")+"Ziidi balance KES "+fmt.format(ziidi);
+   if(savings>=0)text+=(text.isEmpty()?"":" · ")+provider+" balance KES "+fmt.format(savings);
    return text;
  }
  DraftNotice(String kind,String currency,double amount,String provider,String channel,String party,double fee,boolean privatePreview){
@@ -21,8 +22,8 @@ final class DraftNotice {
      case "expense":
        action="Send Money".equals(channel)?"Money sent":"Withdrawal".equals(channel)?"Cash withdrawn":"Payment";
        direction="Withdrawal".equals(channel)?"At ":"To ";break;
-     case "invest": action="Ziidi investment";break;
-     case "withdraw": action="Ziidi withdrawal";break;
+     case "invest": action=provider+("Ziidi".equals(provider)?" investment":" deposit");break;
+     case "withdraw": action=provider+" withdrawal";break;
      case "fuliza": action="Fuliza credit";break;
      default: action="Transaction";
    }

@@ -1,3 +1,4 @@
+import { serviceKey } from "./mobileServices.js";
 import React, { useState } from "react";
 import {
   DeviceEventEmitter,
@@ -121,8 +122,14 @@ export function Receipt({
     savings = kind === "invest" || kind === "withdraw",
     incoming = income || kind === "withdraw" || credit;
   const methods = (db.wallets || [])
-    .map((w) => w.name)
-    .filter((n) => !savings || n.toLowerCase() !== "ziidi");
+    .filter(
+      (w) =>
+        !w.archived &&
+        (!savings ||
+          (serviceKey(w.name) !== serviceKey(provider) &&
+            (!w.id || w.id !== db.mobileLedger?.[serviceKey(provider)]))),
+    )
+    .map((w) => w.name);
   const linked =
     item.link && db.rows.find((t) => t.link === item.link && t.cat >= 0);
   const [method, setMethod] = useState(
@@ -132,7 +139,11 @@ export function Receipt({
           ?.name) ||
       methods.find((n) => provider !== "Bank" && /^m[- ]?pesa$/i.test(n)) ||
       (methods.length === 1 &&
-      !(/^ziidi$/i.test(methods[0]) && provider === "M-PESA")
+      !(
+        serviceKey(methods[0]) &&
+        serviceKey(methods[0]) !== "mpesa" &&
+        provider === "M-PESA"
+      )
         ? methods[0]
         : ""),
   );
@@ -152,7 +163,9 @@ export function Receipt({
     : savings
       ? incoming
         ? "Withdrawal"
-        : "Investment"
+        : provider === "Ziidi"
+          ? "Investment"
+          : "Deposit"
       : income
         ? "Money received"
         : "Money sent";
@@ -287,7 +300,7 @@ export function Receipt({
           </>
         ) : savings ? (
           line(
-            "Ziidi balance",
+            provider + " balance",
             item.savingsBalance == null
               ? "Not reported"
               : money(item.savingsBalance),

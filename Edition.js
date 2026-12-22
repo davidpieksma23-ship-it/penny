@@ -385,7 +385,7 @@ function Budget() {
               Weekly guide · {money(major(cash.guide), true)}
             </T>
             <T>
-              Spendable money after bills and reserves, spread over{" "}
+              Spendable money after bills due now and reserves, spread over{" "}
               {db.coverageWeeks || 4} weeks. Record payments when they arrive to
               update this guide.
             </T>

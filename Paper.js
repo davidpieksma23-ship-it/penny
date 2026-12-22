@@ -358,16 +358,10 @@ export function Summary({ f, money, manage = false }) {
     ],
     [
       "Bills & subscriptions",
-      f.due,
+      f.dueNow,
       CalendarDays,
       "#ffd4e1",
-      f.flexible
-        ? "Includes overdue bills and unpaid bills due in the next " +
-          days +
-          "."
-        : "Includes overdue bills and unpaid bills due before " +
-          short(f.next.day) +
-          ". Bills due on payday count next time.",
+      "Only unpaid bills and subscriptions due today or overdue count here. Future payments count from their due date.",
     ],
     [
       "Protected savings",
@@ -505,7 +499,7 @@ export function Summary({ f, money, manage = false }) {
                     {hint}
                   </T>
                   {i === 1 &&
-                    f.bills.map((b) => (
+                    f.dueBills.map((b) => (
                       <View
                         key={b.id + b.date}
                         style={[s.split, { flexWrap: "wrap" }]}

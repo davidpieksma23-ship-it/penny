@@ -405,7 +405,7 @@ function FlexibleWeek({ cash }) {
           {cash.daysLeft === 1 ? "day" : "days"} left
         </T>
         <Figure size={34}>{money(major(cash.available), true)}</Figure>
-        <T>Available after bills and reserves. Keep some for later weeks.</T>
+        <T>Available after bills due now and reserves. Keep some for later weeks.</T>
       </Panel>
       <T b size={20}>
         Suggested for the remaining days · {money(major(cash.suggested), true)}
@@ -780,7 +780,7 @@ function Upcoming() {
           ))}
           <View style={s.row}>
             <T b style={s.fill}>
-              Already reserved in your budget.
+              Each payment reduces Safe to spend on its due date.
             </T>
             <Reveal>
               <Print id="calendarCat" max={120} />

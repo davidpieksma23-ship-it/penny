@@ -134,8 +134,7 @@ export function Coach() {
         set={plan}
       />
       <T c={gray}>
-        Include groceries or transport still to buy. Leave out bills already
-        reserved. This plan is a simulation.
+        Include groceries or transport still to buy. Include future bills. Leave out bills due today or overdue. This plan is a simulation.
       </T>
       {!recovery ? (
         <T>Enter zero or a positive amount.</T>

@@ -380,12 +380,16 @@ export function forecast(db, today, purchase = 0, cash = null) {
     (b) => b.date < next.day,
   );
   const due = sum(bills.map((b) => b.price));
+  // Keep the full schedule for forecasts. Only unpaid occurrences through
+  // today reduce spendable cash. Paid occurrences already affect the wallet.
+  const dueBills = bills.filter((b) => b.date <= today);
+  const dueNow = sum(dueBills.map((b) => b.price));
   const accounts = totals(db);
   if (!db.confirmed || !accounts) return null;
   const available = cash === null ? accounts.spendable : cents(cash);
   const protectedMinor =
     (db.protectedMinor ?? 0) + (db.pendingMinor ?? 0) + (db.bufferMinor ?? 0);
-  const freeMinor = available - cents(due) - protectedMinor - cents(purchase);
+  const freeMinor = available - cents(dueNow) - protectedMinor - cents(purchase);
   const perDay = major(Math.floor(Math.max(0, freeMinor) / count));
   return {
     next,
@@ -393,6 +397,8 @@ export function forecast(db, today, purchase = 0, cash = null) {
     count,
     bills,
     due,
+    dueNow,
+    dueBills,
     balances: major(available),
     protected: major(protectedMinor),
     savings: major(db.protectedMinor ?? 0),
@@ -431,7 +437,7 @@ export function guidance(db, today, f = forecast(db, today)) {
   if (soon && dayIndex(soon.date) - dayIndex(today) <= 3)
     return {
       mood: "calm",
-      text: `${soon.name} ${soon.date < today ? "was due" : soon.date === today ? "is due today" : "is due"}${soon.date === today ? "" : " " + short(soon.date)}. I’ve set aside ${money(soon.price)} in your forecast.`,
+      text: `${soon.name} ${soon.date < today ? "was due" : soon.date === today ? "is due today" : "is due"}${soon.date === today ? "" : " " + short(soon.date)}. ${money(soon.price)} ${soon.date > today ? 'will reduce Safe to spend on its due date' : 'is included in today’s deductions'}.`,
       action: "Bills",
     };
   const goal = db.goals.find((g) => saved(g) < g.target);

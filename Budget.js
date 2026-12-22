@@ -1490,8 +1490,8 @@ export function Bills() {
             ))}
           {!!L.pending.length && (
             <T size={14} c={gray}>
-              Bills due during your plan reduce Safe to spend. Tap a bill to
-              record its payment.
+              Bills and subscriptions reduce Safe to spend on their due date.
+              Mark paid to record the expense once.
             </T>
           )}
           {L.pending.map((b) => (
@@ -1552,7 +1552,7 @@ export function Bills() {
             db.frequency === "No fixed income"
               ? "In your plan"
               : "Before payday",
-            "Reserved payments",
+            "Scheduled payments",
             () => go("Upcoming"),
             CalendarDays,
           ],

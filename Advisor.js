@@ -11,7 +11,10 @@ import { Linking, NativeModules, AppState } from "react-native";
 import { T, Shell, Field, Row, Action, Link, Sheet, useApp, gray } from "./ui";
 import { Select } from "./Setup";
 import { review, propose, applyProposal } from "./budgetActions";
-import { iso } from "./data";
+import { Figure, Print } from "./Paper";
+import { View } from "react-native";
+import { Bar, Section, s } from "./ui";
+import { iso, monthName, short, upcoming } from "./data";
 import { permit } from "./reminder";
 const bridge = NativeModules.PennyMessages;
 function useInbox(opened) {
@@ -112,7 +115,7 @@ function CheckIn({ requested }) {
   const { tab, opened } = useApp().p;
   const [examples, expand] = useState(false);
   const { db, today, money, go, save, demo } = useApp(),
-    { l, f, title, tight, fast, gaps, plan } = review(db, today);
+    { l, f, tight, fast, gaps } = review(db, today);
   const [p, set] = useState(null),
     [country, edit] = useState(db.country || ""),
     [command, type] = useState(""),
@@ -250,7 +253,8 @@ function CheckIn({ requested }) {
         lines: [],
       },
     );
-  const category = l.used.reduce((a, v, i) => (v > l.used[a] ? i : a), 0);
+  const show = (value) => (db.hidden ? "••••" : money(value, true));
+  const nextBill = !tab && upcoming(db, today, 2).find((b) => b.date > today);
   if (item && (opened || selected))
     return (
       <Receipt
@@ -291,38 +295,132 @@ function CheckIn({ requested }) {
       )}
       {!tab && (
         <>
-          <Panel>
-            <T b size={22}>
-              {title}
-            </T>
-            <T>
-              {db.nickname || db.name}, you’ve spent {money(l.spent)} of{" "}
-              {money(l.budget)} this month.{" "}
-              {l.used[category] > 0
-                ? db.names[category] +
-                  " accounts for the most at " +
-                  money(l.used[category]) +
-                  "."
-                : ""}
+          <Panel tone={f?.free < 0 && !db.hidden ? 1 : 0}>
+            {f ? (
+              <>
+                <View style={s.row}>
+                  <View style={s.fill}>
+                    <T b size={17}>
+                      {f.free < 0 && !db.hidden
+                        ? "Short today"
+                        : "Safe to spend"}
+                    </T>
+                    <Figure size={34}>{show(Math.abs(f.free))}</Figure>
+                  </View>
+                  {db.showPenny !== false && (
+                    <Print id="calendarCat" max={74} />
+                  )}
+                </View>
+                <Row
+                  small
+                  title={
+                    f.free < 0 && !db.hidden
+                      ? "Review deductions"
+                      : "Daily guide"
+                  }
+                  value={f.free < 0 && !db.hidden ? undefined : show(f.perDay)}
+                  press={() => go("Safe")}
+                  style={{
+                    backgroundColor: "#fff9ed",
+                    paddingHorizontal: 12,
+                    borderRadius: 14,
+                  }}
+                />
+              </>
+            ) : (
+              <Row
+                small
+                title="Confirm account balances"
+                sub="See how much is safe to spend"
+                press={() => go("Wallets")}
+              />
+            )}
+          </Panel>
+          <Panel tone={2} style={{ gap: 8 }}>
+            <Row
+              small
+              style={{ paddingHorizontal: 11, borderRadius: 14 }}
+              title="Due today or overdue"
+              value={f ? show(f.dueNow) : undefined}
+              sub="Bills & subscriptions"
+              press={() => go("Bills")}
+            />
+            {nextBill && (
+              <Row
+                small
+                style={{ paddingHorizontal: 11, borderRadius: 14 }}
+                title={nextBill.name}
+                sub={"Next · " + short(nextBill.date)}
+                value={show(nextBill.price)}
+                press={() =>
+                  go("Bills", {
+                    billId: nextBill.id,
+                    period: nextBill.date.slice(0, 7),
+                    occurrence: nextBill.occurrence,
+                  })
+                }
+              />
+            )}
+            <T size={14}>
+              Future bills reduce Safe to spend on their due date.
             </T>
           </Panel>
-          <Panel tone={2}>
-            <T>
-              {!f
-                ? "Confirm pay and balances before planning ahead."
-                : f.free < 0
-                  ? "You’re short " +
-                    money(-f.free) +
-                    " for this plan. Stop optional purchases and cover bills first."
-                  : tight || fast
-                    ? "Pause optional purchases. Keep daily spending under " +
-                      money(f.perDay) +
-                      " during this plan."
-                    : "Keep it up. Your daily guide is " +
-                      money(f.perDay) +
-                      " during this plan."}
+          <Section
+            title={monthName(today.slice(0, 7)) + " spending"}
+            action="Budget"
+            press={() => go("Budget")}
+          />
+          <Panel tone={3}>
+            <T b size={24}>
+              {show(l.spent)} spent
             </T>
+            {l.budget > 0 ? (
+              <>
+                {!db.hidden && <Bar value={l.spent / l.budget} />}
+                <T size={15}>{show(l.budget)} monthly budget</T>
+              </>
+            ) : (
+              <T size={15}>
+                No monthly budget set. You can still track spending.
+              </T>
+            )}
           </Panel>
+          {l.used
+            .map((v, i) => ({ v, i }))
+            .sort((a, b) => b.v - a.v)
+            .map(({ v, i }) => {
+              const limit = l.limits[i];
+              return (
+                <Row
+                  small
+                  key={i}
+                  title={db.names[i]}
+                  value={show(v)}
+                  sub={
+                    limit > 0
+                      ? db.hidden
+                        ? "Limit hidden"
+                        : show(Math.abs(limit - v)) +
+                          (v > limit ? " over limit" : " left")
+                      : "No limit set"
+                  }
+                  press={() => go("Category", { i })}
+                >
+                  {limit > 0 && !db.hidden && (
+                    <View style={{ marginTop: 6 }}>
+                      <Bar value={v / limit} />
+                    </View>
+                  )}
+                </Row>
+              );
+            })}
+          {l.budget > 0 && (gaps.some(Boolean) || fast || f?.free < 0) && (
+            <Action
+              title="Review a rebalanced plan"
+              press={() => preview("rebalance my plan")}
+            />
+          )}
+          <Section title="Planning & alerts" />
           <Tiles
             items={[
               [
@@ -351,28 +449,6 @@ function CheckIn({ requested }) {
                 : []),
             ]}
           />
-          {l.used.map((v, i) => (
-            <Row
-              small
-              press={() => go("Category", { i })}
-              key={i}
-              title={db.names[i]}
-              sub={
-                money(v) +
-                " of " +
-                money(l.limits[i]) +
-                (gaps[i]
-                  ? " · needs " + money(gaps[i] / 100) + " including bills"
-                  : "")
-              }
-            />
-          ))}
-          {(gaps.some(Boolean) || fast || f?.free < 0) && (
-            <Action
-              title="Review a rebalanced plan"
-              press={() => preview("rebalance my plan")}
-            />
-          )}
           <Action light title="Ask Penny" press={() => go("Companion")} />
         </>
       )}

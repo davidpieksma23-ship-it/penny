@@ -119,8 +119,8 @@ function Safe() {
             />
             <Line
               Icon={CalendarDays}
-              label="Unpaid bills"
-              value={"−" + money(f.due)}
+              label="Due today or overdue"
+              value={"−" + money(f.dueNow)}
             />
             <Line
               Icon={ShieldCheck}
@@ -144,7 +144,7 @@ function Safe() {
             press={() => go("Projection")}
           />
           <T c={gray}>
-            Based on recorded balances and unpaid bills in your plan. Count each
+            Future bills only reduce Safe to spend on their due date. Count each
             payment once and clear pending amounts in Accounts when they post.
             Expected pay is excluded.
           </T>
@@ -153,7 +153,7 @@ function Safe() {
               key={b.id + b.date}
               title={b.name}
               value={money(b.price)}
-              sub={short(b.date)}
+              sub={short(b.date) + (b.date > today ? " · Upcoming" : " · Included")}
               press={() =>
                 go("Bills", {
                   billId: b.id,

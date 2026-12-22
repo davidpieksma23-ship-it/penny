@@ -71,7 +71,7 @@ export function monthFromCash(db, today) {
   if (!f?.flexible) return null;
   // Protect the entire month's unpaid bills even with a one-week horizon.
   const included = new Set(
-    f.bills.filter((b) => b.date.startsWith(m)).map((b) => b.id),
+    f.dueBills.filter((b) => b.date.startsWith(m)).map((b) => b.id),
   );
   const outstanding = l.pending
     .filter((b) => !included.has(b.id))

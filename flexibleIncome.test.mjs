@@ -46,9 +46,9 @@ test("cash planning uses the selected weeks without a salary or future deposit",
   const f = forecast(db, today);
   assert.deepEqual(
     [f.count, f.next.day, f.due, f.free, f.perDay],
-    [28, "2027-01-17", 300, 2800, 100],
+    [28, "2027-01-17", 300, 3100, 110.71],
   );
-  assert.equal(cashWeek(db, today).guide, 70000);
+  assert.equal(cashWeek(db, today).guide, 77497);
   db.coverageWeeks = 2;
   assert.equal(forecast(db, today).due, 0);
   assert.equal(forecast(db, today).count, 14);
@@ -58,7 +58,7 @@ test("recorded income changes the guide, monthly estimates do not, saved weekly 
   const db = make();
   db.base[0] = 90000;
   const w = cashWeek(db, today);
-  assert.equal(w.guide, 70000);
+  assert.equal(w.guide, 77497);
   db.weekPlan = { start: today, amounts: w.amounts };
   db.rows = [
     {
@@ -71,7 +71,7 @@ test("recorded income changes the guide, monthly estimates do not, saved weekly 
     },
   ];
   const revised = cashWeek(db, today);
-  assert.equal(revised.guide, 140000);
+  assert.equal(revised.guide, 147497);
   assert.deepEqual(revised.amounts, w.amounts);
   assert.equal(cashWeek(db, "2026-12-27").active, false);
 });
@@ -90,7 +90,7 @@ test("zero cash is allowed and a recorded expense reduces the guide only once", 
     },
   ];
   const w = cashWeek(positive, today);
-  assert.equal(w.guide, 63000);
+  assert.equal(w.guide, 70497);
   assert.equal(w.amounts.reduce((a, b) => a + b, 0) - w.spent.total, w.guide);
 });
 
@@ -109,18 +109,18 @@ test("freelancers may leave money unassigned and cannot fund targets from anothe
     },
   ];
   const cash = cashWeek(db, today);
-  assert.equal(cash.available, 270000);
+  assert.equal(cash.available, 300000);
   const targets = splitCash(cash, 50001);
   assert.deepEqual(weeklyFunding(cash, targets), {
     unused: 50001,
-    unassigned: 219999,
+    unassigned: 249999,
   });
-  assert.equal(weeklyFunding(cash, [270001, 0, 0, 0, 0]).unassigned, -1);
+  assert.equal(weeklyFunding(cash, [300001, 0, 0, 0, 0]).unassigned, -1);
   assert.equal(weeklyFunding(cash, splitCash(cash, 0)).unused, 0);
   db.weekPlan = { start: "2026-12-18", amounts: targets };
   const editing = cashWeek(db, today);
   assert.equal(editing.daysLeft, 5);
-  assert.equal(editing.suggested, Math.floor(270000 / 28) * 5);
+  assert.equal(editing.suggested, Math.floor(300000 / 28) * 5);
 });
 test("monthly refresh protects bills beyond a short guide and counts existing purchases once", () => {
   const db = make();

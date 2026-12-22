@@ -108,17 +108,17 @@ test("weekly and fortnightly schedules keep their anchor and cent totals", () =>
   assert.equal(forecast(db, "2026-12-29").count, 14);
   assert.equal(forecast(db, "2026-12-29").next.day, "2027-01-12");
 });
-test("payday guidance reserves bills and savings without writing hypothetical purchases", () => {
+test("payday guidance separates future bills from savings without writing hypothetical purchases", () => {
   const db = example(),
     f = forecast(db, today);
-  assert.deepEqual([f.count, f.due, f.free, f.perDay], [19, 250, 670, 35.26]);
-  assert.equal(forecast(db, today, 30, 300).free, -580);
+  assert.deepEqual([f.count, f.due, f.free, f.perDay], [19, 250, 920, 48.42]);
+  assert.equal(forecast(db, today, 30, 300).free, -330);
   assert.equal(guidance(db, today).action, "Bills");
   db.payday = 17;
   const after = forecast(db, "2026-12-18");
   assert.equal(after.due, 310);
-  assert.equal(after.free, 610);
-  assert.equal(guidance(db, today, forecast(db, today, 900)).mood, "concerned");
+  assert.equal(after.free, 750);
+  assert.equal(guidance(db, today, forecast(db, today, 930)).mood, "concerned");
   assert.equal(ledger(db, m, today).remaining, 920);
 });
 import { balance, encode, decode, totals, reconcile } from "./wallet.js";
@@ -133,7 +133,7 @@ test("cash, transfers, refunds and protected money reconcile in cents", () => {
     amount: 11.11,
   });
   assert.equal(balance(db, "Cash"), 10889);
-  assert.equal(forecast(db, today).free, 670);
+  assert.equal(forecast(db, today).free, 920);
   assert.equal(ledger(db, m, today).income, 0);
   db.rows.push({
     day: today,
@@ -144,7 +144,7 @@ test("cash, transfers, refunds and protected money reconcile in cents", () => {
   });
   assert.equal(ledger(db, m, today).spent, 1670);
   db.rows.push({ day: today, cat: 3, method: "Cash", amount: 60, bill: "b0" });
-  assert.equal(forecast(db, today).free, 680);
+  assert.equal(forecast(db, today).free, 870);
   db.wallets = reconcile(db, "Cash", -20);
   assert.equal(balance(db, "Cash"), -2000);
   assert.deepEqual(decode(encode(db)), db);
@@ -272,7 +272,7 @@ test("optional bills, subscription payments and emergency releases count once", 
   const budget = ledger(db,m,today).budget;
   db.bills.push({id:"music", name:"Music", price:200, day:17, start:m, subscription:true});
   const f = forecast(db,today);
-  assert.deepEqual([f.due,f.free,f.count,f.perDay],[200,180,13,13.84]);
+  assert.deepEqual([f.due,f.free,f.count,f.perDay],[200,380,13,29.23]);
   db.rows.push({id:"p",bill:"music",day:today,amount:200,method:"Cash",cat:3});
   assert.equal(ledger(db,m,today).budget,budget);
   assert.equal(ledger(db,m,today).spent,200);
@@ -281,4 +281,28 @@ test("optional bills, subscription payments and emergency releases count once", 
   assert.equal(releaseSavings(db,"200").protectedMinor,0);
   const next=forecast({...db,...releaseSavings(db,"50")},today);
   assert.deepEqual([next.balances,next.savings,next.free],[380,150,230]);
+});
+
+test("first-of-month payments only affect cash from the due date, once", () => {
+  for (const frequency of ["Monthly", "No fixed income"]) {
+    const db = {
+      ...example(), frequency, payday: 10, confirmedFrom: "2026-12",
+      rows: [], protectedMinor: 0,
+      wallets: [{ name: "Cash", opening: 100000, spendable: true }],
+      bills: [
+        { id: "rent", name: "Rent", start: "2027-01", day: 1, price: 900 },
+        { id: "music", name: "Music", start: "2027-01", day: 1, price: 200.25, subscription: true },
+      ],
+    };
+    const before = forecast(db, "2026-12-31");
+    assert.deepEqual([before.due, before.dueNow, before.free], [1100.25, 0, 1000]);
+    for (const date of ["2027-01-01", "2027-01-02", "2027-01-31"]) {
+      const due = forecast(db, date);
+      assert.deepEqual([due.balances, due.dueNow, due.free], [1000, 1100.25, -100.25]);
+    }
+    db.rows.push({ day: "2027-01-02", bill: "rent", period: "2027-01", amount: 900, method: "Cash", cat: 3 });
+    const paid = forecast(db, "2027-01-02");
+    assert.deepEqual([paid.balances, paid.dueNow, paid.free], [100, 200.25, -100.25]);
+    assert.equal(forecast(db, "2027-02-01").dueNow, 1300.5);
+  }
 });

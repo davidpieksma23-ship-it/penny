@@ -32,8 +32,8 @@ test("confirmed funding excludes transfers, forecasts and future income, never d
 test("cash stress, recovery and purchase estimates do not change the budget", () => {
   const db = example(),
     copy = structuredClone(db);
-  assert.equal(forecast(db, today, 700).free, -30);
-  assert.equal(forecast(db, today, 700).perDay, 0);
+  assert.equal(forecast(db, today, 950).free, -30);
+  assert.equal(forecast(db, today, 950).perDay, 0);
   assert.ok(stress(db, today, 14, 1500).gap > stress(db, today, 0, 1500).gap);
   recovery(db, m, today);
   assert.deepEqual(db, copy);
@@ -69,7 +69,7 @@ test("asset values use cents and invalid cloud records cannot reach planning scr
 test("pending and buffer are included once, without posting transactions or changing net worth", () => {
   const db = example(true);
   const adjusted = { ...db, pendingMinor: 5030, bufferMinor: 11000 };
-  assert.equal(forecast(adjusted, today).free, 509.7);
+  assert.equal(forecast(adjusted, today).free, 759.7);
   assert.deepEqual(worth(db), worth(adjusted));
   assert.ok(isBudget(adjusted));
   assert.equal(isBudget({ ...db, bufferMinor: -100 }), false);

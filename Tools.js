@@ -730,7 +730,7 @@ export function Forecast() {
               {valid(amount) && (
                 <Row title="Test purchase" value={money(-Number(amount))} />
               )}
-              {f.bills.map((b) => (
+              {f.dueBills.map((b) => (
                 <Row
                   key={b.id + b.date}
                   title={b.name}
@@ -747,9 +747,7 @@ export function Forecast() {
                 />
               ))}
               <T c={gray}>
-                {f.flexible
-                  ? "Includes bills in this period. No future income is assumed."
-                  : "Expected income and bills due on payday are excluded."}
+                Only unpaid bills due today or overdue count here. Future income is excluded.
               </T>
               <Action
                 title="Edit pay schedule"
@@ -957,7 +955,7 @@ export function Companion() {
       yearEnd: intent.yearEnd,
       days: f.count,
       protected: f.protected,
-      bills: f.due,
+      bills: f.dueNow,
       spent: l.spent,
       budget: l.budget,
       currency: db.currency,

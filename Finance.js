@@ -243,7 +243,7 @@ export function Dashboard({ navigate, hide, toggle, open, expand }) {
         <View style={s.panel}>
           {[
             ["Spendable balances", f.balances],
-            ["Unpaid before payday", -f.due],
+            ["Due today or overdue", -f.dueNow],
             ["Protected savings", -f.protected],
             ["Available", f.free],
           ].map(([label, n]) => (

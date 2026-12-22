@@ -27,7 +27,7 @@ public class PennyListener extends NotificationListenerService {
  String title=String.valueOf(e.getCharSequence(Notification.EXTRA_TITLE,""));
  boolean sms=pkg.equals(android.provider.Telephony.Sms.getDefaultSmsPackage(this));
  android.os.Parcelable[] messages=e.getParcelableArray(Notification.EXTRA_MESSAGES);
- String added=null;
+
  if(messages!=null&&messages.length>0){
    for(int i=0;i<messages.length;i++){
      if(!(messages[i] instanceof android.os.Bundle))continue;
@@ -39,44 +39,71 @@ public class PennyListener extends NotificationListenerService {
        from=String.valueOf(((Person)msg.getParcelable("sender_person")).getName());
      if(!TransactionParser.supported(pkg,from,sms))from=title;
      if(TransactionParser.supported(pkg,from,sms)){
-       String found=receive(this,from,String.valueOf(msg.getCharSequence("text","")),time);
-       if(found!=null)added=found;
+       receive(this,from,String.valueOf(msg.getCharSequence("text","")),time);
+
      }
    }
  }
  if(TransactionParser.supported(pkg,title,sms)){
    CharSequence[] lines=e.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
    if(lines!=null)for(CharSequence line:lines){
-     String found=receive(this,title,String.valueOf(line),s.getPostTime());
-     if(found!=null)added=found;
+     receive(this,title,String.valueOf(line),s.getPostTime());
+
    }
    if(messages==null||messages.length==0){
-   String expanded=receive(this,title,String.valueOf(e.getCharSequence(Notification.EXTRA_BIG_TEXT,e.getCharSequence(Notification.EXTRA_TEXT,""))),s.getPostTime());
-   if(expanded!=null)added=expanded;
+   receive(this,title,String.valueOf(e.getCharSequence(Notification.EXTRA_BIG_TEXT,e.getCharSequence(Notification.EXTRA_TEXT,""))),s.getPostTime());
+
  }
  }
- if(added!=null)notifyDraft(this,added);
+
  }catch(Exception ignored){}
  }
  static String receive(Context context,String sender,String body,long time)throws Exception{
    String latest=null;
    for(String text:TransactionParser.confirmations(body)){
      String id=enqueue(context,prefs(context),sender,text,time);
-     if(id!=null)latest=id;
+     if(id!=null){latest=id;notifyDraft(context,id);}
    }
    return latest;
  }
- static void notifyDraft(Context context,String added){
- try{
- try{PennyMessagesPackage.signal(added);}catch(Exception ignored){}
- NotificationManager manager=context.getSystemService(NotificationManager.class);
- if(android.os.Build.VERSION.SDK_INT>=26)manager.createNotificationChannel(new NotificationChannel("drafts","Transaction review",4));
- Intent open=context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
- if(open==null)return;
- open.setAction(Intent.ACTION_VIEW).setData(android.net.Uri.parse("com.paytin.budget://transaction-review").buildUpon().appendQueryParameter("receipt",added).build()).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
- Notification.Builder b=android.os.Build.VERSION.SDK_INT>=26?new Notification.Builder(context,"drafts"):new Notification.Builder(context);
- manager.notify(7601,b.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("A little note from Penny 💌").setContentText("I saved a draft for you. Tap to check it together.").setPriority(Notification.PRIORITY_HIGH).setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).setContentIntent(PendingIntent.getActivity(context,7601,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE)).build());
- }catch(Exception ignored){}
+ static final int NOTICE=7601;
+ static void clearNotices(Context c){
+   NotificationManager manager=c.getSystemService(NotificationManager.class);
+   for(StatusBarNotification shown:manager.getActiveNotifications()){
+     if(shown.getId()==NOTICE)manager.cancel(shown.getTag(),NOTICE);
+   }
+ }
+ static Notification.Builder builder(Context context){
+   return android.os.Build.VERSION.SDK_INT>=26?new Notification.Builder(context,"drafts"):new Notification.Builder(context);
+ }
+ static synchronized void notifyDraft(Context context,String added){
+   try{
+     SharedPreferences p=prefs(context);
+     JSONArray queue=new JSONArray(p.getString("queue","[]"));
+     JSONObject row=null;
+     for(int i=queue.length()-1;i>=0;i--){
+       JSONObject entry=queue.getJSONObject(i);
+       if(added.equals(entry.optString("id"))){row=entry;break;}
+     }
+     if(row==null)return;
+     try{PennyMessagesPackage.signal(added);}catch(Exception ignored){}
+     NotificationManager manager=context.getSystemService(NotificationManager.class);
+     if(android.os.Build.VERSION.SDK_INT>=26)manager.createNotificationChannel(new NotificationChannel("drafts","Transaction review",4));
+     Intent open=context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+     if(open==null)return;
+     open.setAction(Intent.ACTION_VIEW).setData(android.net.Uri.parse("com.paytin.budget://transaction-review").buildUpon().appendQueryParameter("receipt",added).build()).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+     PendingIntent review=PendingIntent.getActivity(context,NOTICE,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+     DraftNotice text=new DraftNotice(row.optString("kind"),row.optString("currency"),row.getDouble("amount"),
+       row.optString("provider"),row.optString("channel"),row.optString("party"),row.optDouble("fee",0),p.getBoolean("privatePreview",false));
+     int icon=android.R.drawable.ic_dialog_info;
+     Notification redacted=builder(context).setSmallIcon(icon).setContentTitle("Transaction detected")
+       .setContentText("Unlock to review your draft in Penny.").setContentIntent(review).build();
+     Notification.Builder b=builder(context).setSmallIcon(icon).setContentTitle(text.title).setContentText(text.body)
+       .setStyle(new Notification.BigTextStyle().bigText(text.expanded))
+       .setPriority(Notification.PRIORITY_HIGH).setVisibility(Notification.VISIBILITY_PRIVATE)
+       .setPublicVersion(redacted).setAutoCancel(true).setContentIntent(review);
+     manager.notify(added,NOTICE,b.build());
+   }catch(Exception ignored){}
  }
 
  static String digest(String value)throws Exception{

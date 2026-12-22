@@ -23,6 +23,14 @@ class ReceiptTest {
   assert person.kind.equals("income")&&person.provider.equals("M-PESA")&&person.channel.equals("Money received")&&person.amount.equals("1.00");
   var genuine=TransactionParser.draft("MPESA","UU12345670 Confirmed.You have received Ksh90 from ZIIDI MMF on 21/12/26 at 12:56 PM"+promo,1);
   assert genuine.kind.equals("withdraw")&&genuine.provider.equals("Ziidi");
+  var preview=new DraftNotice(received.kind,received.currency,Double.parseDouble(received.amount),received.provider,received.channel,received.party,0,false);
+  assert preview.title.equals("Money received · KES 1.00")&&preview.body.startsWith("From Lucy")&&!preview.expanded.contains("318");
+  var payment=new DraftNotice("expense","KES",2000,"M-PESA","Send Money","Alex",13,false);
+  assert payment.title.equals("Money sent · KES 2,000.00")&&payment.body.startsWith("To Alex")&&payment.expanded.contains("Fee KES 13.00");
+  var masked=new DraftNotice("expense","KES",2000,"M-PESA","Send Money","Alex",13,true);
+  assert !masked.title.contains("KES")&&!masked.body.contains("Alex")&&!masked.expanded.contains("Alex")&&!masked.expanded.contains("KES");
+  var unknown=new DraftNotice("expense","KES",27,"M-PESA","PayBill","",0,false);
+  assert unknown.body.startsWith("M-PESA · PayBill");
   var sent=TransactionParser.draft("MPESA",ten+promo,1);
   assert sent.kind.equals("expense")&&sent.party.equals("Lucy Ng'ang'a")&&sent.channel.equals("Send Money");
   var store=TransactionParser.draft("MPESA","UU12345677 Confirmed.Ksh90 paid to ZIIDI CAFE on 21/12/26 at 1:00 PM"+promo,1);

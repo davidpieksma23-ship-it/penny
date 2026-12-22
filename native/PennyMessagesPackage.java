@@ -59,21 +59,31 @@ public class PennyMessagesPackage implements ReactPackage {
  }
  @ReactMethod public void clearDrafts(Promise promise){
  synchronized(PennyListener.class){prefs.edit().clear().apply();}
- ctx.getSystemService(android.app.NotificationManager.class).cancel(7601);
+ PennyListener.clearNotices(ctx);
  promise.resolve(true);
  }
  @ReactMethod public void configure(boolean on,Promise promise){
  try{
  if(on)prefs.edit().putBoolean("on",true).putLong("since",prefs.getLong("since",System.currentTimeMillis())).apply();
- else {synchronized(PennyListener.class){prefs.edit().clear().apply();}ctx.getSystemService(android.app.NotificationManager.class).cancel(7601);}
+ else {synchronized(PennyListener.class){prefs.edit().clear().apply();}PennyListener.clearNotices(ctx);}
  ctx.startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
  promise.resolve(true);
  }catch(Exception e){promise.reject("settings",e);}
+ }
+ @ReactMethod public void privatePreview(boolean enabled,Promise promise){
+   try{
+     synchronized(PennyListener.class){
+       prefs.edit().putBoolean("privatePreview",enabled).apply();
+       if(enabled)PennyListener.clearNotices(ctx);
+     }
+     promise.resolve(true);
+   }catch(Exception e){promise.reject("preview",e);}
  }
  @ReactMethod public void status(Promise promise){
  String access=android.provider.Settings.Secure.getString(ctx.getContentResolver(),"enabled_notification_listeners");
  WritableMap m=Arguments.createMap();
  m.putBoolean("sms",prefs.getBoolean("sms",false)&&ctx.checkSelfPermission("android.permission.RECEIVE_SMS")==0);
+ m.putBoolean("privatePreview",prefs.getBoolean("privatePreview",false));
  m.putBoolean("precise",PennyPin.precise(ctx));
  if(android.os.Build.VERSION.SDK_INT>=28)m.putBoolean("services",ctx.getSystemService(android.location.LocationManager.class).isLocationEnabled());
  m.putBoolean("pins",prefs.getBoolean("pins",false)&&PennyPin.granted(ctx));
@@ -115,6 +125,7 @@ public class PennyMessagesPackage implements ReactPackage {
  JSONArray list=new JSONArray(prefs.getString("queue","[]"));
  for(int i=list.length()-1;i>=0;i--)if(list.getJSONObject(i).getString("id").equals(id))list.remove(i);
  prefs.edit().putString("queue",list.toString()).apply();}
+ ctx.getSystemService(android.app.NotificationManager.class).cancel(id,PennyListener.NOTICE);
  promise.resolve(true);
  }catch(Exception e){promise.reject("draft",e);}
  }

@@ -28,7 +28,7 @@ public final class PennySms extends BroadcastReceiver {
          PendingResult work=goAsync();
          new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(work::finish,8500);
        }
-       PennyListener.notifyDraft(context,id);
+
      }
    }catch(Exception ignored){}
  }

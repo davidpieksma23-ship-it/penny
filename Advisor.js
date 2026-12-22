@@ -127,6 +127,7 @@ function CheckIn({ requested }) {
     detected,
     unmatched,
     canNotify,
+    privatePreview,
     sms,
     pins,
     precise,
@@ -510,6 +511,31 @@ function CheckIn({ requested }) {
               )}
               {enabled && (
                 <>
+                  <Panel tone={4}>
+                    <T b>Transaction previews</T>
+                    <T>
+                      {privatePreview
+                        ? "Alerts show the transaction type without the amount or name."
+                        : "Alerts show the amount and the sender or recipient when available. Your phone controls lock-screen visibility."}
+                    </T>
+                    <Action
+                      light
+                      title={
+                        privatePreview
+                          ? "Show amounts and names"
+                          : "Hide amounts and names"
+                      }
+                      press={async () => {
+                        try {
+                          await bridge.privatePreview(!privatePreview);
+                          DeviceEventEmitter.emit("PennyTransaction");
+                          tell("");
+                        } catch {
+                          tell("Couldn’t update preview settings.");
+                        }
+                      }}
+                    />
+                  </Panel>
                   <Panel tone={0}>
                     <T b>M-PESA SMS · {sms ? "On" : "Off"}</T>
                     <T>

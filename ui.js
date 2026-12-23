@@ -1,3 +1,4 @@
+import { themes } from "./palettes";
 import { pendingRollover } from "./rolloverLogic";
 import { CategoryArt, fallbackIcon } from "./CategoryArt";
 import { compactPhone, typeSize } from "./typeScale";
@@ -63,21 +64,22 @@ import { short, asDate, stamp, days, monthName, shift, pad } from "./data";
 export const Context = createContext(null),
   useApp = () => useContext(Context);
 export let ink, mint, lime, white, gray, line, red, green, pale, cover, s;
-let last;
-export function theme(dark) {
-  if (dark === last) return;
-  last = dark;
+export let palette, colors;
+export function theme(next) {
+  if (next === palette) return;
+  palette = next;
+  colors = next.colors;
   [ink, mint, lime, white, gray, line, red, green, pale, cover] = [
-    "#100d0b",
-    "#fcf5ec",
-    "#ffda32",
-    "#fcf5ec",
+    next.ink,
+    next.paper,
+    next.colors[0],
+    next.paper,
     "#544c48",
     "#292420",
     "#a2372b",
     "#2549ad",
-    "#ede3ff",
-    "#ffbe99",
+    next.id === "original" ? "#ede3ff" : next.tones[3],
+    next.colors[3],
   ];
   s = StyleSheet.create({
     row: { flexDirection: "row", alignItems: "center", gap: 10 },
@@ -142,7 +144,7 @@ export function theme(dark) {
     rule: { height: 1, backgroundColor: line },
   });
 }
-theme(false);
+theme(themes[0]);
 // Keep body text independent of screen size. Only display type and spacing adapt.
 export function useLayoutScale() {
   const { width, height } = useWindowDimensions();
@@ -253,7 +255,7 @@ export function Action({
       onPress={press}
       style={[
         s.pill,
-        { backgroundColor: "#ff711f" },
+        { backgroundColor: palette.accent },
         light && { backgroundColor: white, borderWidth: 1, borderColor: ink },
         style,
       ]}
@@ -270,7 +272,7 @@ export function Action({
     </Btn>
   );
 }
-export function Link({ title, press, icon: Icon, targetRef }) {
+export function Link({ title, press, icon: Icon, targetRef, color = ink }) {
   return (
     <Btn
       label={title}
@@ -279,7 +281,7 @@ export function Link({ title, press, icon: Icon, targetRef }) {
       style={[s.row, { minHeight: 44, gap: 5 }]}
     >
       {Icon && <Icon color={ink} size={20} />}
-      <T b size={15}>
+      <T b size={15} c={color}>
         {title}
       </T>
     </Btn>
@@ -580,8 +582,8 @@ export function Chips({ items, index, change, dark = false }) {
                   ? dark
                     ? ink
                     : items[0] === "Weekly"
-                      ? "#dcafff"
-                      : "#ff711f"
+                      ? palette.colors[4]
+                      : palette.accent
                   : white,
             },
           ]}
@@ -813,7 +815,7 @@ export function Shell({
       <Btn label="Profile" onPress={() => go("Settings")}>
         <Avatar size={36} />
       </Btn>
-      <T b size={28}>
+      <T b size={28} c={palette.heading}>
         PENNY
       </T>
     </View>
@@ -827,7 +829,7 @@ export function Shell({
     />
   );
   return (
-    <View style={{ flex: 1, backgroundColor: mint }}>
+    <View style={{ flex: 1, backgroundColor: palette.canvas }}>
       <SafeAreaView style={s.fill} edges={["left", "right", "top"]}>
         <KeyboardAvoidingView
           style={s.main}
@@ -844,11 +846,15 @@ export function Shell({
               {left}
               {!top &&
                 (brand ? (
-                  <T b size={26}>
+                  <T b size={26} c={palette.heading}>
                     PENNY
                   </T>
                 ) : (
-                  <H size={21} style={{ flexShrink: 1, textAlign: "center" }}>
+                  <H
+                    size={21}
+                    c={palette.heading}
+                    style={{ flexShrink: 1, textAlign: "center" }}
+                  >
                     {title}
                   </H>
                 ))}
@@ -874,12 +880,21 @@ export function Shell({
                     />
                   )}
                 </Btn>
+              ) : right && palette.dark ? (
+                <View style={{ backgroundColor: white, borderRadius: 20 }}>
+                  {right}
+                </View>
               ) : (
                 right || <View style={{ width: 46 }} />
               )}
             </Animated.View>
           )}
           <Animated.ScrollView
+            style={
+              palette.dark && !top
+                ? { backgroundColor: mint, borderRadius: 20 }
+                : undefined
+            }
             ref={scrollRef || tourScroll}
             onContentSizeChange={
               scrollRef
@@ -916,7 +931,9 @@ export function Shell({
           )}
           <SafeAreaView
             edges={["bottom"]}
-            style={{ backgroundColor: footerColor || "transparent" }}
+            style={{
+              backgroundColor: footerColor || (footer ? mint : "transparent"),
+            }}
           >
             {footer && (
               <View
@@ -933,6 +950,7 @@ export function Shell({
             {!setup && (
               <>
                 <NavigationBar
+                  palette={palette}
                   quick={() => showQuick(true)}
                   moreRef={moreRef}
                   addRef={addRef}

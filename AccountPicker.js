@@ -1,3 +1,4 @@
+import { palette } from "./ui";
 import { Pocket } from "./MoneyMotion";
 import React, { useState } from "react";
 import { View } from "react-native";
@@ -98,8 +99,19 @@ export function Choices({ value, close, select, names, title }) {
           padding: 12,
           borderRadius: 19,
           borderWidth: 1.5,
-          borderColor: selected ? "#fb701e" : "#e8dfd2",
-          backgroundColor: selected ? "#ffead6" : "#fffdf7",
+          borderColor: selected
+            ? palette.id === "original"
+              ? "#fb701e"
+              : palette.accent
+            : "#e8dfd2",
+          backgroundColor:
+            palette.id === "original"
+              ? selected
+                ? "#ffead6"
+                : "#fffdf7"
+              : selected
+                ? palette.tones[3]
+                : palette.paper,
         }}
       >
         <View
@@ -109,7 +121,12 @@ export function Choices({ value, close, select, names, title }) {
               width: 42,
               height: 42,
               borderRadius: 14,
-              backgroundColor: all ? "#ffda45" : colors[index % colors.length],
+              backgroundColor:
+                palette.id === "original"
+                  ? all
+                    ? "#ffda45"
+                    : colors[index % colors.length]
+                  : palette.tones[all ? 0 : index % 5],
             },
           ]}
         >
@@ -144,8 +161,8 @@ export function Choices({ value, close, select, names, title }) {
               height: 23,
               borderRadius: 12,
               borderWidth: 1.5,
-              borderColor: selected ? "#ff711f" : "#bdb2a4",
-              backgroundColor: selected ? "#ff711f" : "transparent",
+              borderColor: selected ? palette.accent : "#bdb2a4",
+              backgroundColor: selected ? palette.accent : "transparent",
             },
           ]}
         >

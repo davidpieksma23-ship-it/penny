@@ -1057,7 +1057,7 @@ function SaveFirst() {
   );
 }
 export function Reminders() {
-  const { db, today, go, save } = useApp(),
+  const { db, today, go, save, appearance } = useApp(),
     g = db.goals.find(
       (g) =>
         g.schedule?.includes(today) &&
@@ -1067,7 +1067,7 @@ export function Reminders() {
   return (
     <>
       {db.reviewSubs?.date <= today && (
-        <Link
+        <Link color={appearance.heading}
           title="Review subscriptions"
           press={() => {
             save({ reviewSubs: null });
@@ -1076,7 +1076,7 @@ export function Reminders() {
         />
       )}
       {g && (
-        <Link
+        <Link color={appearance.heading}
           title={"Check in · " + g.name}
           press={() => go("CheckIn", { id: g.id })}
         />

@@ -126,7 +126,7 @@ export const groups = [
       ],
       ["Back up or restore", "Backup", "backup export"],
       ["Preferences", "Preferences", "personality haptics"],
-      ["Open settings", "Settings", "profile privacy", { detail: true }],
+      ["Open settings", "Settings", "profile privacy appearance theme colours colors", { detail: true }],
       ["Get help", "Help", "faq support"],
       [
         "Data & help",

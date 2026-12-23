@@ -1,3 +1,4 @@
+import { palette } from "./ui";
 import React from "react";
 import { View } from "react-native";
 import { Btn, Shell, T, useApp } from "./ui";
@@ -41,7 +42,7 @@ export function Legal() {
     <Shell setup title={doc.title}>
       <View
         style={{
-          backgroundColor: privacy ? "#ccecff" : "#ffeba1",
+          backgroundColor: privacy ? palette.tones[2] : palette.tones[0],
           padding: 18,
           borderRadius: 22,
           gap: 8,

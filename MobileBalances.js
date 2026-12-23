@@ -1,3 +1,4 @@
+import { palette } from "./ui";
 import { services, serviceKey } from "./mobileServices.js";
 import React, { useState } from "react";
 import { View } from "react-native";
@@ -19,7 +20,7 @@ function Choice({ title, selected, press }) {
           borderRadius: 14,
           minHeight: 44,
           paddingHorizontal: 12,
-          backgroundColor: selected ? "#ffeba1" : "#e9d8ff",
+          backgroundColor: selected ? palette.tones[0] : palette.tones[3],
         },
       ]}
     >

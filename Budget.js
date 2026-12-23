@@ -1,3 +1,4 @@
+import { palette } from "./ui";
 import { AccountPicker } from "./AccountPicker";
 import { QuickAdd } from "./ui";
 import { Place } from "./Replay";
@@ -123,7 +124,7 @@ export function Chart({ rows }) {
     data = weekly(rows, L.until),
     max = Math.max(...data.map((w) => w.total), 1);
   return (
-    <View style={[s.panel, { backgroundColor: "#ccecff" }]}>
+    <View style={[s.panel, { backgroundColor: palette.tones[2] }]}>
       <H size={20}>Weekly spending</H>
       <View style={s.split}>
         {data.map(({ start, end, total }) => (

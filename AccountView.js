@@ -1,3 +1,4 @@
+import { palette } from "./ui";
 import { Pocket } from "./MoneyMotion";
 import React, { useState } from "react";
 import { View } from "react-native";
@@ -270,7 +271,7 @@ export function AccountView() {
           {sheet === "Options" && (
             <Row
               icon={Pencil}
-              style={menu("#ccecff")}
+              style={menu(palette.tones[2])}
               title="Edit or reconcile account"
               sub="Update details or correct the balance"
               press={() => {
@@ -283,7 +284,7 @@ export function AccountView() {
             <>
               <Row
                 icon={ShieldCheck}
-                style={menu("#d6f3df")}
+                style={menu(palette.tones[4])}
                 title="Protect money"
                 sub="Keep money out of Safe to spend"
                 press={() => open("Protect")}
@@ -291,7 +292,7 @@ export function AccountView() {
               {unassigned > 0 && (
                 <Row
                   icon={PiggyBank}
-                  style={menu("#e9d8ff")}
+                  style={menu(palette.tones[3])}
                   title="Assign existing savings"
                   value={money(major(unassigned))}
                   press={() => open("Assign")}
@@ -300,7 +301,7 @@ export function AccountView() {
               {held > 0 && (
                 <Row
                   icon={Unlock}
-                  style={menu("#ffeba1")}
+                  style={menu(palette.tones[0])}
                   title="Release savings"
                   sub="Make protected money available again"
                   press={() => open("Release")}
@@ -312,7 +313,7 @@ export function AccountView() {
             <>
               <Row
                 icon={FileDown}
-                style={menu("#e9d8ff")}
+                style={menu(palette.tones[3])}
                 title="Export statement"
                 sub="Share transactions as a CSV file"
                 press={() => {

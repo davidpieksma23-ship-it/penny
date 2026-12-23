@@ -1,3 +1,5 @@
+import { ReceiptCat } from "./ReceiptCat";
+import { palette } from "./ui";
 import { ReviewLink } from "./Advisor";
 import { Arrive } from "./Motion";
 import { pendingRollover } from "./rolloverLogic";
@@ -99,12 +101,18 @@ function Home() {
             <Btn label="Ask Penny" onPress={() => open("Companion")}>
               <View style={s.split}>
                 <View style={s.fill}>
-                  <H size={24}>Hi, {db.nickname || db.name || "Friend"}!</H>
-                  <T>Ask Penny →</T>
+                  <H size={24} c={palette.heading}>
+                    Hi, {db.nickname || db.name || "Friend"}!
+                  </H>
+                  <T c={palette.heading}>Ask Penny →</T>
                 </View>
                 {db.showPenny !== false && (
                   <Arrive kind="pop" skip={tour} delay={180}>
-                    <Print id="peek" max={115} />
+                    {palette.id === "original" ? (
+                      <Print id="peek" max={115} />
+                    ) : (
+                      <ReceiptCat size={compact ? 56 : 68} />
+                    )}
                   </Arrive>
                 )}
               </View>
@@ -113,7 +121,7 @@ function Home() {
           <Arrive skip={tour} delay={70}>
             <View
               style={{
-                backgroundColor: "#ffeba1",
+                backgroundColor: palette.tones[0],
                 padding: 16,
                 borderRadius: 22,
                 gap: 5,
@@ -173,15 +181,21 @@ function Home() {
             kind="slide"
             style={{
               padding: 12,
-              backgroundColor: "#e9d8ff",
+              backgroundColor: palette.tones[3],
               borderRadius: 20,
             }}
           >
             <Pace />
           </Arrive>
-          {!demo && !!syncStatus && <T size={14}>{syncStatus}</T>}
+          {!demo && !!syncStatus && (
+            <T size={14} c={palette.heading}>
+              {syncStatus}
+            </T>
+          )}
           <ReviewLink />
-          <H size={21}>Quick actions</H>
+          <H size={21} c={palette.heading}>
+            Quick actions
+          </H>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
             {homeActions.map(([key, title, route], i) => {
               const Icon = [
@@ -202,10 +216,10 @@ function Home() {
                     borderRadius: 18,
                     gap: 5,
                     backgroundColor: [
-                      "#ffeba1",
-                      "#ccecff",
-                      "#ffd4e1",
-                      "#e9d8ff",
+                      palette.tones[0],
+                      palette.tones[2],
+                      palette.tones[1],
+                      palette.tones[3],
                     ][i],
                   }}
                 >
@@ -250,7 +264,9 @@ function Home() {
             ))}
           <Alerts />
           <Reminders />
-          <H size={20}>Recent activity</H>
+          <H size={20} c={palette.heading}>
+            Recent activity
+          </H>
           {[...db.rows]
             .sort((a, b) => b.day.localeCompare(a.day))
             .slice(0, 3)
@@ -268,7 +284,9 @@ function Home() {
                 press={() => go("Details", { id: t.id })}
               />
             ))}
-          {!db.rows.length && <T>Tap Add to record your first transaction.</T>}
+          {!db.rows.length && (
+            <T c={palette.heading}>Tap Add to record your first transaction.</T>
+          )}
         </Shell>
       </View>
       {tour && (
@@ -351,7 +369,7 @@ function Budget() {
         <View
           style={{
             padding: 15,
-            backgroundColor: "#ffeba1",
+            backgroundColor: palette.tones[0],
             gap: 7,
             borderRadius: 20,
           }}
@@ -375,7 +393,7 @@ function Budget() {
         <>
           <View
             style={{
-              backgroundColor: "#ccecff",
+              backgroundColor: palette.tones[2],
               padding: 16,
               borderRadius: 20,
               gap: 8,
@@ -465,11 +483,11 @@ function Budget() {
                 padding: 9,
                 borderRadius: 16,
                 backgroundColor: [
-                  "#ffd4e1",
-                  "#ffeba1",
-                  "#ccecff",
-                  "#e9d8ff",
-                  "#d6f3df",
+                  palette.tones[1],
+                  palette.tones[0],
+                  palette.tones[2],
+                  palette.tones[3],
+                  palette.tones[4],
                 ][i % 5],
               },
             ]}
@@ -600,7 +618,7 @@ function Goals() {
             gap: compact ? 7 : 14,
             borderWidth: 2,
             borderRadius: 25,
-            backgroundColor: "#e9d8ff",
+            backgroundColor: palette.tones[3],
           }}
         >
           <View style={s.row}>

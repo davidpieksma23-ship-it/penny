@@ -1,3 +1,4 @@
+import { palette } from "./ui";
 import Svg, {
   Circle as SunCircle,
   Path,
@@ -54,16 +55,8 @@ const sheets = [
   require("./assets/Penny-depth-3.png"),
   require("./assets/Penny-depth-4.png"),
 ];
-export const colors = [
-  "#ffda32",
-  "#ff8fb8",
-  "#80d7ff",
-  "#ffbe99",
-  "#dcafff",
-  "#ff711f",
-  "#2457ef",
-  "#fcf5ec",
-];
+import { colors } from "./ui";
+export { colors };
 // Artwork coordinates in half-resolution points. Clip only fixed illustrations and lettering.
 const art = {
   myweek: [7, 270, 34, 170, 52],
@@ -353,28 +346,28 @@ export function Summary({ f, money, manage = false }) {
       "Spendable accounts",
       f.balances,
       Wallet,
-      "#ccecff",
+      palette.tones[2],
       "Penny starts with the money in accounts you use for spending. Future income only counts once recorded.",
     ],
     [
       "Bills & subscriptions",
       f.dueNow,
       CalendarDays,
-      "#ffd4e1",
+      palette.tones[1],
       "Only unpaid bills and subscriptions due today or overdue count here. Future payments count from their due date.",
     ],
     [
       "Protected savings",
       f.savings,
       PiggyBank,
-      "#d6f3df",
+      palette.tones[4],
       "Money you set aside for savings. You can release some in an emergency.",
     ],
     [
       "Pending payments",
       f.pending,
       Clock3,
-      "#e9d8ff",
+      palette.tones[3],
       "Payments missing from your balance and bills. Remove a hold when it posts or becomes a listed bill.",
     ],
     [
@@ -390,7 +383,7 @@ export function Summary({ f, money, manage = false }) {
       <View
         style={{
           borderRadius: 24,
-          backgroundColor: gap && !hidden ? "#ffd4e1" : "#ffeba1",
+          backgroundColor: gap && !hidden ? palette.tones[1] : palette.tones[0],
           padding: 16,
           gap: 9,
         }}
@@ -527,12 +520,12 @@ export function Summary({ f, money, manage = false }) {
         style={[
           s.split,
           {
-            backgroundColor: "#d6f3df",
+            backgroundColor: palette.tones[4],
             padding: 14,
             borderRadius: 16,
             flexWrap: "wrap",
           },
-          gap && !hidden && { backgroundColor: "#ffd4e1" },
+          gap && !hidden && { backgroundColor: palette.tones[1] },
         ]}
       >
         <T b>{gap && !hidden ? "Short by" : "Left to spend"}</T>

@@ -1,3 +1,4 @@
+import { palette } from "./ui";
 import { monthFromCash } from "./depthLogic";
 import { LegalLinks } from "./LegalScreens";
 import { resizePlan } from "./categories";
@@ -383,7 +384,7 @@ export function Income() {
       />
       {flexible ? (
         <>
-          <Panel color="#ccecff">
+          <Panel color={palette.tones[2]}>
             <T b c="#161419">
               No income estimate or payday needed
             </T>

@@ -1,3 +1,4 @@
+import { palette } from "./ui";
 import { AccountPicker } from "./AccountPicker";
 import { Chips } from "./ui";
 import { WhatsAppChat } from "./WhatsAppChat";
@@ -492,7 +493,7 @@ function MapPanel({ rows, index, active, progress }) {
             onPress={() => go("Details", { id: item.id })}
             style={{
               ...between,
-              backgroundColor: "#ffeba1",
+              backgroundColor: palette.tones[0],
               padding: 12,
               borderRadius: 18,
             }}

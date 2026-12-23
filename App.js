@@ -1,3 +1,4 @@
+import { resolveTheme } from "./palettes";
 import { processInbox } from "./mobileLedger";
 import { Launch } from "./Launch";
 import { SavingsJar } from "./MoneyMotion";
@@ -335,6 +336,17 @@ function BudgetApp() {
       await persist("budget", encode(value));
     },
   );
+  const [appearance, setAppearance] = useState(null);
+  useEffect(() => {
+    get("appearance")
+      .then(resolveTheme)
+      .catch(() => resolveTheme())
+      .then(setAppearance);
+  }, []);
+  function chooseTheme(next) {
+    setAppearance(next);
+    persist("appearance", next.id);
+  }
   const [widgetFigures, showWidgets] = useState(false);
   useEffect(() => {
     get("widgetFigures")
@@ -443,7 +455,7 @@ function BudgetApp() {
   useEffect(() => {
     month(now);
   }, [now]);
-  theme(dark);
+  theme(appearance || resolveTheme());
   const currentBudget = useRef(db);
   currentBudget.current = db;
   // Native capture queues receipts while closed. Only the unlocked budget writes the ledger.
@@ -635,10 +647,10 @@ function BudgetApp() {
         <T>{error || "Unable to load fonts."}</T>
       </View>
     );
-  if (!launched || !fonts || user === undefined)
+  if (!appearance || !launched || !fonts || user === undefined)
     return (
       <Launch
-        ready={fonts && user !== undefined}
+        ready={!!appearance && fonts && user !== undefined}
         still={user?.still}
         finish={setLaunched}
       />
@@ -646,7 +658,9 @@ function BudgetApp() {
   return (
     <GestureHandlerRootView style={s.fill}>
       <SafeAreaProvider>
-        <StatusBar barStyle={dark ? "light-content" : "dark-content"} />
+        <StatusBar
+          barStyle={appearance.dark ? "light-content" : "dark-content"}
+        />
         <Context.Provider
           value={{
             tour,
@@ -657,6 +671,8 @@ function BudgetApp() {
             },
             billStatus,
             refreshAlerts,
+            appearance,
+            chooseTheme,
             widgetFigures,
             toggleWidgets: async () => {
               await put("widgetFigures", !widgetFigures);
@@ -749,7 +765,9 @@ function BudgetApp() {
                     paddingHorizontal: 18,
                     paddingVertical: 12,
                     borderRadius: 22,
-                    backgroundColor: receipt.detail ? "#ffeba1" : "#c9edbc",
+                    backgroundColor: receipt.detail
+                      ? appearance.tones[0]
+                      : "#c9edbc",
                   }}
                 >
                   <T b accessibilityLiveRegion="polite">

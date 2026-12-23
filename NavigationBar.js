@@ -8,6 +8,7 @@ import {
   LayoutGrid,
 } from "lucide-react-native";
 export function NavigationBar({
+  palette,
   active,
   switchTab,
   addRef,
@@ -20,6 +21,8 @@ export function NavigationBar({
       style={{
         flexDirection: "row",
         borderTopWidth: 1,
+        borderTopColor: palette.id === "original" ? "black" : palette.chart,
+        backgroundColor: palette.canvas,
         marginHorizontal: 16,
         paddingVertical: 2,
       }}
@@ -61,19 +64,32 @@ export function NavigationBar({
                 borderRadius: 24,
                 backgroundColor:
                   i === 2
-                    ? "#ff711f"
+                    ? palette.accent
                     : active === name || (active === "Settings" && i === 4)
-                      ? "#ffdfb5"
+                      ? palette.selected
                       : "transparent",
               }}
             >
-              <Icon size={22} color={i === 2 ? "white" : "black"} />
+              <Icon
+                size={22}
+                color={
+                  palette.id === "original"
+                    ? i === 2
+                      ? "white"
+                      : "black"
+                    : i === 2 ||
+                        name === active ||
+                        (active === "Settings" && i === 4)
+                      ? palette.ink
+                      : palette.heading
+                }
+              />
             </View>
             <Text
               style={{
                 fontFamily: "Body",
                 fontSize: 12,
-                color: "#211911",
+                color: palette.id === "original" ? "#211911" : palette.heading,
                 textAlign: "center",
               }}
             >

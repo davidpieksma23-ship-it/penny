@@ -1,3 +1,4 @@
+import { palette } from "./ui";
 import { Pocket } from "./MoneyMotion";
 import { assigned } from "./wallet";
 import { intent as navigateIntent } from "./navigation";
@@ -1131,7 +1132,7 @@ export function Companion() {
                   <Btn
                     onPress={() => type(prompt)}
                     style={{
-                      backgroundColor: i ? "#ffd4e1" : "#d6f3df",
+                      backgroundColor: i ? palette.tones[1] : palette.tones[4],
                       padding: 13,
                       borderRadius: 18,
                       minHeight: 85,

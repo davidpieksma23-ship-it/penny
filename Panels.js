@@ -3,8 +3,8 @@ import { View } from "react-native";
 import { T, H, Btn, s, useApp } from "./ui";
 import { Print } from "./Paper";
 import { ChevronRight } from "lucide-react-native";
-const tones = ["#ffeba1", "#ffd4e1", "#ccecff", "#e9d8ff", "#d6f3df"];
 export function Panel({ tone = 0, children, style }) {
+  const { tones } = useApp().appearance;
   return (
     <View
       style={[

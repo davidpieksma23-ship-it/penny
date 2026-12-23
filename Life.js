@@ -1,3 +1,4 @@
+import { palette } from "./ui";
 import { Banner } from "./Panels";
 import { skies } from "./skies";
 import React, { useState } from "react";
@@ -300,7 +301,7 @@ export function Timeline() {
             <View
               style={[
                 s.panel,
-                { backgroundColor: "#e9d8ff", borderRadius: 20, padding: 14 },
+                { backgroundColor: palette.tones[3], borderRadius: 20, padding: 14 },
               ]}
             >
               <T>

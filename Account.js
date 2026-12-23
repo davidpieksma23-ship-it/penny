@@ -1,3 +1,4 @@
+import { palette } from "./ui";
 import { LegalLinks } from "./LegalScreens";
 import { Penny } from "./Penny";
 import { DeleteAccount } from "./DeleteAccount";
@@ -696,7 +697,7 @@ export function Auth() {
                 height: 174,
                 borderRadius: 87,
                 overflow: "hidden",
-                backgroundColor: "#ffeba1",
+                backgroundColor: palette.tones[0],
                 justifyContent: "center",
               }}
             >

@@ -1,3 +1,4 @@
+import { Appearance } from "./Appearance";
 import React from "react";
 import { View, Switch, StyleSheet } from "react-native";
 import {
@@ -226,7 +227,7 @@ export function DataHelp({ onExport }) {
   );
 }
 export function ProfileHome() {
-  const { db, go } = useApp();
+  const { db, go, appearance } = useApp();
   const show = (page) => go("Settings", { page });
   const tiles = [
     ["Account & privacy", ShieldCheck, "Backups and sync"],
@@ -239,7 +240,12 @@ export function ProfileHome() {
       <Btn
         label="Edit profile"
         onPress={() => show("Edit profile")}
-        style={grid.header}
+        style={[
+          grid.header,
+          appearance.id !== "original" && {
+            backgroundColor: appearance.tones[0],
+          },
+        ]}
       >
         <Avatar size={56} />
         <View style={s.fill}>
@@ -255,6 +261,7 @@ export function ProfileHome() {
         </View>
         <ReceiptCat size={82} />
       </Btn>
+      <Appearance />
       <SettingsGrid
         main
         items={tiles.map(([title, icon, value]) => [
@@ -291,14 +298,11 @@ const grid = StyleSheet.create({
   },
 });
 export function SettingsGrid({ items, main = false }) {
-  const colors = [
-    "#b8e5ff",
-    "#c9edbc",
-    "#ffc7d7",
-    "#e4ccff",
-    "#ffd2ac",
-    "#ffe79b",
-  ];
+  const { appearance } = useApp();
+  const colors =
+    appearance.id !== "original"
+      ? appearance.tones
+      : ["#b8e5ff", "#c9edbc", "#ffc7d7", "#e4ccff", "#ffd2ac", "#ffe79b"];
   return (
     <View style={grid.container}>
       {items.map(([title, Icon, press, value], i) => (

@@ -412,7 +412,11 @@ function BudgetApp() {
     if (!user || Platform.OS === "web") return;
     let live = true;
     reportBills("");
-    reminders(remindersFor(user, date), user.hour ?? 9)
+    reminders(
+      remindersFor(user, date),
+      user.hour ?? 9,
+      user.reminderMinute ?? 0,
+    )
       .then((status) => {
         if (live) reportBills(status);
       })
@@ -443,6 +447,7 @@ function BudgetApp() {
     user?.weekPing,
     user?.wishPing,
     user?.hour,
+    user?.reminderMinute,
     user?.bills,
     user?.rows,
     user?.wishes,

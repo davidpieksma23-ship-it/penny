@@ -94,6 +94,8 @@ export function isBudget(db) {
         amount(db.challenge.target) &&
         db.challenge.target > 0)) &&
     (db.threshold == null || [50, 75, 80, 90, 100].includes(db.threshold)) &&
+    (db.reminderMinute == null ||
+      (Number.isInteger(db.reminderMinute) && db.reminderMinute >= 0 && db.reminderMinute < 60)) &&
     (db.hour == null ||
       (Number.isInteger(db.hour) && db.hour >= 0 && db.hour < 24)) &&
     (!db.memories ||

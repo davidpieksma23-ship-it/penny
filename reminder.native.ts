@@ -33,7 +33,7 @@ export async function testAlert() {
 }
 type Reminder = { date: string; body: string; bill?: boolean };
 let queue = Promise.resolve("");
-export function reminders(list: Reminder[], hour: number) {
+export function reminders(list: Reminder[], hour: number, minute = 0) {
   queue = queue
     .catch(() => "")
     .then(async () => {
@@ -46,7 +46,7 @@ export function reminders(list: Reminder[], hour: number) {
       let count = 0;
       for (const { date, body, bill } of list) {
         const at = new Date(date + "T00:00:00");
-        at.setHours(hour);
+        at.setHours(hour, minute);
         if (at.getTime() <= Date.now()) continue;
         if (count >= 60) break;
         const id = await N.scheduleNotificationAsync({

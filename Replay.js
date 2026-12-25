@@ -1,3 +1,4 @@
+import { TimeField } from "./TimeField";
 import { palette } from "./ui";
 import { AccountPicker } from "./AccountPicker";
 import { Chips } from "./ui";
@@ -134,12 +135,7 @@ export function Place({ t }) {
           }
         />
       )}
-      <Field
-        label="Transaction time · HH:mm"
-        value={time}
-        set={set}
-        maxLength={5}
-      />
+      <TimeField label="Transaction time" value={time} set={set} optional />
       <T b>{validPin(pin) ? pin.join(", ") : "No place pinned"}</T>
       <Link
         title={busy ? "Finding location…" : "Use my current location"}

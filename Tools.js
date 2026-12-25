@@ -1,3 +1,4 @@
+import { TimeField } from "./TimeField";
 import { chatPlan } from "./chatPlan";
 import { palette } from "./ui";
 import { Pocket } from "./MoneyMotion";
@@ -50,7 +51,6 @@ import {
   Wallet,
   Coins,
   CalendarDays,
-  Clock3,
   MessageSquareText,
   PiggyBank,
   User,
@@ -253,12 +253,15 @@ export function Preferences() {
               </View>
               {db.showPenny !== false && <Print id="calendarCat" max={58} />}
             </View>
-            <Select
-              icon={Clock3}
+            <TimeField
               label="Reminder time"
-              items={["8:00", "9:00", "12:00", "17:00", "19:00"]}
-              value={(db.hour ?? 9) + ":00"}
-              set={(v) => save({ hour: parseInt(v) })}
+              value={[db.hour ?? 9, db.reminderMinute ?? 0]
+                .map((n) => String(n).padStart(2, "0"))
+                .join(":")}
+              set={(v) => {
+                const [hour, reminderMinute] = v.split(":").map(Number);
+                save({ hour, reminderMinute });
+              }}
             />
           </Tint>
           <Tint tone={2}>

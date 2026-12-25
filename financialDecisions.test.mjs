@@ -4,6 +4,7 @@ import { example, forecast, paychecks } from "./data.js";
 import {
   funding,
   approveFunding,
+  applySplit,
   stress,
   worth,
   recovery,
@@ -73,4 +74,35 @@ test("pending and buffer are included once, without posting transactions or chan
   assert.deepEqual(worth(db), worth(adjusted));
   assert.ok(isBudget(adjusted));
   assert.equal(isBudget({ ...db, bufferMinor: -100 }), false);
+});
+test("smart rule protects once with explicit approval and leaves account totals alone", () => {
+  const db = example();
+  db.suggestPercent = 10;
+  db.rows.push(
+    { id: "pay", cat: -1, amount: 500, method: "Debit card", day: today },
+    {
+      id: "refund",
+      cat: -1,
+      refund: true,
+      amount: 200,
+      method: "Debit card",
+      day: today,
+    },
+  );
+  const a = funding(db, m, today, 10),
+    id = db.wallets[1].id;
+  assert.equal(a.savings, 50);
+  const before = forecast(db, today);
+  assert.equal(applySplit(db, today, a, "missing"), null);
+  assert.equal(applySplit({ ...db, bufferMinor: 999999 }, today, a, id), null);
+  assert.equal(applySplit({ ...db, suggestPercent: 0 }, today, a, id), null);
+  const next = { ...db, ...applySplit(db, today, a, id) };
+  assert.equal(next.wallets[1].held, 5000);
+  assert.equal(forecast(next, today).free, before.free - 50);
+  assert.equal(forecast(next, today).balances, before.balances);
+  assert.equal(applySplit(next, today, a, id), null);
+  assert.equal(funding(next, m, today, 10).savings, 0);
+  const skip = applySplit(db, today, funding(db, m, today, 0), null, true);
+  assert.equal(skip.protectedMinor, undefined);
+  assert.equal(skip.allocations.pay.savings, 0);
 });

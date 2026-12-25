@@ -60,7 +60,6 @@ Design and interaction notes for this milestone. Browser checks cover responsive
 | Envelopes and calendar | Distinguished scheduled pay from actual transactions. Split entries explain independent editing before saving. |
 | Money memories and scenes | Added a clear backup disclosure and unlock hints. Tap reactions respect reduced motion. |
 | Household | Disclosed email visibility, separated shared purchases and restricted member management to owners. |
-| Currency and region | Kept the pair, rate date and source on screen with a review step before recording a purchase. |
 | Account sync | Required identical snapshots before opt-in and paused conflicting edits. |
 | Android widgets | Defaulted to a private launcher prompt. App lock and hidden balances suppress figures. |
 | Spending changes | Added period labels, selectable chart bars, refund signs and category details that reconcile with net spending. Kept the recurring-cost simulation separate from cancellations. |

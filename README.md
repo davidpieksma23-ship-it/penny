@@ -74,7 +74,7 @@ Email codes expire in ten minutes. Passwords are salted and hashed with scrypt. 
 - **Budget → Envelopes and calendar** shows planned and actual events. Rollover applies to unused spending allocations from the activation month. It never increases income. Subscription suggestions need three similar monthly charges.
 - **Add** supports a two-category split into independently editable entries. On native devices you can scan a receipt, select a photo or dictate an English expense. Review the draft before saving. Speech recognition can use an online device service. The Android scanner uses bundled Latin text recognition.
 - **Money memories** links journal entries to purchases. Check-ins and memories unlock scenes. Personality affects tap reactions.
-- **Settings → Currency and region** converts a purchase into the primary currency using a manual rate or a dated Frankfurter reference rate. Regional resources follow the primary currency.
+- **Budget settings → Smart rules** suggests savings on unallocated income this month. Approving a split protects the suggested amount in the selected account inside Penny.
 - Android launchers can add Daily guide and Until payday widgets. Amounts are hidden by default. Enable figures on this device in Settings and open Penny to refresh. A launcher can retain a rendered snapshot. Avoid enabling figures on a shared phone.
 
 Sending a message submits the question, budget summary and up to six recent completed exchanges in the same thread to the online provider. Replies are text only. Saved chats are part of the cloud budget. Keep private details out of questions and attachments.
@@ -110,7 +110,6 @@ that path. Verify both new and returning accounts on a device.
 Screen review
 - Sign in and registration showed infrastructure choices. Both now use the same outlined social buttons under the primary email action.
 - Account & sync exposed the endpoint. The email identifies the account.
-- Profile repeated account and currency entries. One grouped list separates budget currency from exchange rates.
 - Privacy led back to Profile. It opens the dedicated controls directly.
 
 ### Chat and profile (3.2.6)

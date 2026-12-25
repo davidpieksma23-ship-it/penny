@@ -65,11 +65,11 @@ import {
   uid,
   ledger,
 } from "./data";
-import { major, cents } from "./wallet";
+import { major, cents, balance } from "./wallet";
 import { later, outlook, recap } from "./projections";
 import {
   funding,
-  approveFunding,
+  applySplit,
   recovery,
   stress,
   worth,
@@ -153,7 +153,9 @@ function Safe() {
               key={b.id + b.date}
               title={b.name}
               value={money(b.price)}
-              sub={short(b.date) + (b.date > today ? " · Upcoming" : " · Included")}
+              sub={
+                short(b.date) + (b.date > today ? " · Upcoming" : " · Included")
+              }
               press={() =>
                 go("Bills", {
                   billId: b.id,
@@ -461,49 +463,136 @@ function Recovery() {
   );
 }
 function Payday() {
-  const { db, today, m, money, go, save } = useApp(),
-    [review, set] = useState(false);
-  const percent = db.suggestPercent || 0,
-    a = funding(db, m, today, percent);
+  const { db, today, now, money, go, save, choose } = useApp(),
+    [selected, select] = useState(null),
+    [skip, setSkip] = useState(false),
+    [review, setReview] = useState(null),
+    percent = db.suggestPercent || 0,
+    a = funding(db, now, today, skip ? 0 : percent),
+    wallets = (db.wallets || []).filter((w) => w.spendable && !w.archived),
+    wallet = wallets.find((w) => w.id === selected),
+    free = forecast(db, today)?.free ?? 0,
+    key = JSON.stringify([a, selected, skip, percent]),
+    ready = review === key,
+    available = (w) => major(balance(db, w.name) - (w.held || 0)),
+    canSave =
+      !a.savings ||
+      (wallet && available(wallet) >= a.savings && free >= a.savings);
   return (
-    <Shell brand>
-      <Print id="payday" label="Payday split" max={290} />
-      <Strip color={2} title="Income" value={money(a.received)} />
-      {a.already > 0 && (
-        <Line label="Already allocated" value={money(a.already)} />
-      )}
-      {a.left > 0 && (
+    <Shell title="Payday split">
+      <Banner
+        tone={0}
+        title={money(a.left) + " to split"}
+        hint={
+          money(a.received) +
+          " income this month · " +
+          money(a.already) +
+          " already allocated"
+        }
+      />
+      {a.left > 0 ? (
         <Panel>
-          <Strip color={1} title="Bills" value={money(a.bills)} />
-          <Strip color={4} title="Savings" value={money(a.savings)} />
+          <Strip color={1} title="Upcoming bills" value={money(a.bills)} />
+          <Strip
+            color={4}
+            title={skip ? "Savings skipped" : "Savings · " + percent + "%"}
+            value={money(a.savings)}
+          />
           <Strip color={3} title="Everyday" value={money(a.other)} />
-          {review && (
-            <T>
-              Record this split for the income listed below. This tracks
-              assignments only. To protect cash, update Accounts.
-            </T>
+          {a.savings > 0 && (
+            <>
+              <T>
+                Choose where the savings already sit. Penny protects{" "}
+                {money(a.savings)} there and reduces Safe to spend by the same
+                amount. No money leaves your account.
+              </T>
+              {wallets.length ? (
+                <Row
+                  title="Protect in"
+                  value={wallet?.name || "Choose account"}
+                  press={() =>
+                    choose(
+                      "Protect savings in",
+                      wallets.map((w) => w.name + " · " + money(available(w))),
+                      wallets.indexOf(wallet),
+                      (i) => select(wallets[i].id),
+                    )
+                  }
+                />
+              ) : (
+                <T>Add a spending account first.</T>
+              )}
+              {free < a.savings ? (
+                <T>
+                  Only {money(Math.max(0, free))} is safe to spend. Lower the
+                  rule or wait for more income.
+                </T>
+              ) : wallet && available(wallet) < a.savings ? (
+                <T>
+                  This account has too little available. Choose another account.
+                </T>
+              ) : null}
+            </>
+          )}
+          <T>
+            Bills and everyday amounts are planning estimates. Confirming marks
+            this income as allocated.
+          </T>
+          {percent > 0 && (
+            <Row
+              title={skip ? "Include savings" : "Skip savings for this split"}
+              press={() => {
+                setSkip(!skip);
+                setReview(null);
+              }}
+            />
           )}
           <Action
-            title={review ? "Confirm allocation" : "Set split"}
+            disabled={!canSave}
+            title={
+              !ready
+                ? "Review split"
+                : a.savings
+                  ? "Protect " + money(a.savings) + " in " + wallet?.name
+                  : "Confirm without savings"
+            }
             press={() => {
-              if (review) save({ allocations: approveFunding(db, a) });
-              set(!review);
+              if (!ready) return setReview(key);
+              save((current) => applySplit(current, today, a, selected, skip));
+              setReview(null);
+              setSkip(false);
+              select(null);
             }}
           />
         </Panel>
+      ) : (
+        <T>
+          {a.received
+            ? "All recorded income this month has been allocated."
+            : "Record income to see a split."}
+        </T>
       )}
+      <Row
+        title="Smart rules"
+        value={percent ? percent + "%" : "Off"}
+        press={() => go("Rules")}
+      />
+      <Row title="Accounts" press={() => go("Wallets")} />
       <Action
         title="Record income"
         light
         press={() => go("Entry", { income: true })}
       />
-      <Row title="Smart rules" press={() => go("Rules")} />
-      <Row title="Accounts" press={() => go("Wallets")} />
       {a.income.map((t) => (
         <Row
           key={t.id}
           title={t.name}
-          sub={short(t.day)}
+          sub={
+            short(t.day) +
+            (db.allocations?.[t.id]?.total >= cents(t.amount)
+              ? " · Allocated"
+              : "")
+          }
           value={money(t.amount)}
           press={() => go("Details", { id: t.id })}
         />
@@ -512,68 +601,81 @@ function Payday() {
   );
 }
 function Rules() {
-  const { db, save, m, today, money } = useApp(),
-    [percent, set] = useState(String(db.suggestPercent ?? 10)),
-    [preview, show] = useState(false),
-    [done, mark] = useState(false);
-  const ok = /^\d{1,3}$/.test(percent) && +percent <= 100;
+  const { db, save, now, today, money, go } = useApp(),
+    [on, toggle] = useState(!!db.suggestPercent),
+    [percent, set] = useState(String(db.suggestPercent || 10)),
+    ok = !on || (/^[1-9]\d{0,2}$/.test(percent) && +percent <= 100),
+    rate = on && ok ? +percent : 0,
+    a = funding(db, now, today, rate),
+    changed = rate !== (db.suggestPercent || 0);
   return (
-    <Shell brand>
-      <Print id="rules" label="Savings rule" max={300} />
-      <Strip
-        title={
-          "Suggest " + (ok ? percent : "—") + "% of your paycheck for savings."
-        }
+    <Shell title="Smart rules">
+      <Banner
+        tone={0}
+        title="Savings rule"
+        hint="When you record income, Penny suggests saving a share of this month’s unallocated income. Transfers and refunds don’t count."
       />
-      {ok && (
-        <Banner
-          tone={3}
-          title="Example"
-          hint={
-            money((50000 * Number(percent)) / 100) +
-            " suggested from " +
-            money(50000) +
-            ". You confirm each time."
-          }
-        />
-      )}
-      <Strip color={7} title="Turn on this rule">
+      <Strip color={7} title="Suggest savings">
         <Switch
           trackColor={{ true: paint[6] }}
-          value={ok && +percent > 0}
-          onValueChange={(v) => {
-            set(v ? "10" : "0");
-            show(false);
-            mark(false);
-          }}
+          value={on}
+          onValueChange={toggle}
         />
       </Strip>
-      <Field
-        label="Suggest saving (%)"
-        value={percent}
-        keyboardType="number-pad"
-        set={(v) => {
-          set(v);
-          show(false);
-          mark(false);
-        }}
-      />
-      <Line label="Ask before applying" value="Always" Icon={ShieldCheck} />
-      {preview && (
-        <T>
-          Set aside {money(funding(db, m, today, +percent).savings)} from
-          unassigned income this month. Confirm each suggestion in Payday. Zero
-          disables the rule.
-        </T>
+      {on && (
+        <>
+          <Field
+            label="Save (%)"
+            value={percent}
+            keyboardType="number-pad"
+            set={set}
+          />
+          {!ok ? (
+            <T>Enter a whole percentage from 1 to 100.</T>
+          ) : (
+            <Banner
+              tone={3}
+              title={a.left ? money(a.savings) + " suggested" : "Example"}
+              hint={
+                a.left
+                  ? rate + "% of " + money(a.left) + " unallocated this month."
+                  : money(1000) +
+                    " income would suggest " +
+                    money(rate * 10) +
+                    " in savings."
+              }
+            />
+          )}
+        </>
       )}
-      <Action
-        title={done ? "Rule saved" : preview ? "Save rule" : "Preview rule"}
-        disabled={!ok || done}
-        press={() => {
-          if (!preview) return show(true);
-          save({ suggestPercent: +percent });
-          mark(true);
-        }}
+      <T>
+        Review the suggestion on Home or in Payday. After you confirm, Penny
+        protects the amount in your chosen account. Turning this off leaves
+        existing savings protected.
+      </T>
+      {changed || !ok ? (
+        <Action
+          title={on ? "Save rule" : "Turn off rule"}
+          disabled={!ok}
+          press={() => save({ suggestPercent: rate })}
+        />
+      ) : (
+        <Line
+          label="Saved rule"
+          value={on ? rate + "%" : "Off"}
+          Icon={ShieldCheck}
+        />
+      )}
+      {!changed && on && ok && (
+        <Action
+          title={a.left ? "Review payday split" : "Open Payday"}
+          press={() => go("Payday")}
+        />
+      )}
+      <Row
+        title="Protected savings"
+        value={money(major(db.protectedMinor || 0))}
+        press={() => go("Wallets")}
       />
     </Shell>
   );
@@ -615,11 +717,6 @@ function Worth() {
                 ],
               })
             }
-          />
-          <Row
-            title="Currency & exchange rates"
-            value={db.currency}
-            press={() => go("Region")}
           />
           <Row title="Loans" press={() => go("Debts")} />
           <T>Include only assets and debts outside your accounts.</T>

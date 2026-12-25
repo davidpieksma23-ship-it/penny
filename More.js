@@ -950,10 +950,14 @@ export function Settings() {
             ),
           db.currency,
         ],
-        ["Exchange rates", Coins, () => go("Region")],
         ["Categories", Folder, () => edit("Categories")],
 
-        ["Smart rules", SlidersHorizontal, () => go("Rules")],
+        [
+          "Smart rules",
+          SlidersHorizontal,
+          () => go("Rules"),
+          db.suggestPercent ? db.suggestPercent + "% savings" : "Off",
+        ],
       ],
     ],
   ];

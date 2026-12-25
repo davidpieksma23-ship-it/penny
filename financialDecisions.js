@@ -1,5 +1,5 @@
 import { sum, forecast, ledger, shift, stamp, round } from "./data.js";
-import { cents, major, totals } from "./wallet.js";
+import { cents, major, totals, reserveChange } from "./wallet.js";
 import { later } from "./projections.js";
 
 // Never apply an estimate to the ledger.
@@ -48,7 +48,9 @@ export function recovery(db, m, today) {
 }
 export function funding(db, m, today, percent) {
   const l = ledger(db, m, today);
-  const income = l.rows.filter((t) => t.day <= today && t.cat === -1 && !t.to);
+  const income = l.rows.filter(
+    (t) => t.day <= today && t.cat === -1 && !t.to && !t.refund,
+  );
   const received = sum(income.map((t) => t.amount));
   const already = sum(
     income.map((t) =>
@@ -102,4 +104,21 @@ export function worth(db) {
     debts: major(debts),
     net: major(assets - debts),
   };
+}
+
+// The preview and final write must cover the same income and rule.
+export function applySplit(db, today, preview, walletId, skip = false) {
+  const a = funding(
+    db,
+    today.slice(0, 7),
+    today,
+    skip ? 0 : db.suggestPercent || 0,
+  );
+  if (!a.left || JSON.stringify(a) !== JSON.stringify(preview)) return null;
+  const allocations = approveFunding(db, a);
+  if (!a.savings) return { allocations };
+  const free = forecast(db, today)?.free;
+  if (free == null || cents(free) < cents(a.savings)) return null;
+  const patch = reserveChange(db, walletId, cents(a.savings), "Protect");
+  return patch ? { ...patch, allocations } : null;
 }

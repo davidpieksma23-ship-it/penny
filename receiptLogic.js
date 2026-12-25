@@ -17,7 +17,7 @@ export function receiptProposal(db, today, item, method, cat, note) {
   if (!id || db.rows.some((r) => r.sourceId === id))
     return fail("Already recorded");
   if (currency !== db.currency)
-    return fail("Convert this amount to your budget currency in Activity.");
+    return fail("Different currency. Enter the amount charged in your budget currency manually.");
   if (!wallets.some((w) => w.name === method))
     return fail("Choose an account.");
   if (

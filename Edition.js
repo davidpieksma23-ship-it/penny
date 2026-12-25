@@ -1,3 +1,4 @@
+import { funding } from "./financialDecisions";
 import { ReceiptCat } from "./ReceiptCat";
 import { palette } from "./ui";
 import { ReviewLink } from "./Advisor";
@@ -78,6 +79,9 @@ function Home() {
       demo,
     } = useApp(),
     f = forecast(db, today);
+  const suggested = db.suggestPercent
+    ? funding(db, now, today, db.suggestPercent).savings
+    : 0;
   function open(route) {
     month(now);
     go(route);
@@ -191,6 +195,13 @@ function Home() {
             <T size={14} c={palette.heading}>
               {syncStatus}
             </T>
+          )}
+          {suggested > 0 && (
+            <Row
+              title={"Protect " + money(suggested) + "?"}
+              sub={db.suggestPercent + "% savings rule · Review split"}
+              press={() => open("Payday")}
+            />
           )}
           <ReviewLink />
           <H size={21} c={palette.heading}>

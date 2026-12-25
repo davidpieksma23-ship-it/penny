@@ -117,10 +117,6 @@ export function isBudget(db) {
         db.journal,
         (j) => j && date(j.date) && text(j.mood) && text(j.note),
       )) &&
-    (!db.rates ||
-      Object.values(db.rates).every(
-        (r) => r && text(r.rate) && date(r.date) && text(r.source),
-      )) &&
     text(db.name) &&
     text(db.email) &&
     /^[A-Z]{3}$/.test(db.currency) &&

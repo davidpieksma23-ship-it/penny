@@ -25,7 +25,6 @@ import { Backup } from "./Backup";
 import { Reflection } from "./Reflection";
 import { remindersFor } from "./routines";
 import { Trends } from "./Trends";
-import { Region } from "./Region";
 import { updateWidgets } from "./Widget";
 import { Household } from "./Household";
 import { useSync } from "./sync";
@@ -112,7 +111,6 @@ const pages = {
   Reflection,
   Backup,
   Household,
-  Region,
   Memories,
   Envelopes,
   Rollover,

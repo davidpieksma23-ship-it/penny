@@ -33,7 +33,7 @@ export const documents = {
       ],
       [
         "Sharing and optional services",
-        "Household members can see details you share, such as shared expenses. If you authorize Google Drive, Penny can save and retrieve a separate budget backup in its app data folder. Currency lookups send currency codes to Frankfurter. Icon searches may contact Iconify. Network providers may receive IP addresses and request details. Exported CSV and JSON files are unencrypted.",
+        "Household members can see details you share, such as shared expenses. If you authorize Google Drive, Penny can save and retrieve a separate budget backup in its app data folder. Icon searches may contact Iconify. Network providers may receive IP addresses and request details. Exported CSV and JSON files are unencrypted.",
       ],
       [
         "Why information is processed",
@@ -73,7 +73,7 @@ export const documents = {
       ],
       [
         "Estimates and AI",
-        "Daily guides, reminders, exchange rates, savings suggestions and forecasts depend on your records and assumptions. AI can make mistakes and alerts may arrive late or fail. Check balances, payment dates and calculations independently. Penny does not provide personalized investment, tax or legal advice.",
+        "Daily guides, reminders, savings suggestions and forecasts depend on your records and assumptions. AI can make mistakes and alerts may arrive late or fail. Check balances, payment dates and calculations independently. Penny does not provide personalized investment, tax or legal advice.",
       ],
       [
         "Your data and sharing",

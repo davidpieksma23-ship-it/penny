@@ -150,3 +150,37 @@ export function linkedDebts(db, rows) {
   });
   return changed ? next : db.debts;
 }
+
+// Older setups could record a separate balance as an unassigned cash hold.
+// Require an explicit choice, never infer ownership from matching amounts.
+export function separateHold(db, amount, name, existingId) {
+  const held = assigned(db);
+  if (
+    !Number.isSafeInteger(amount) ||
+    amount <= 0 ||
+    amount !== db.protectedMinor - held
+  )
+    return null;
+  const patch = { protectedMinor: held };
+  if (existingId) {
+    const w = db.wallets.find((w) => w.id === existingId);
+    if (!w || w.archived || w.spendable || balance(db, w.name) < amount)
+      return null;
+    return patch;
+  }
+  const label = name.trim();
+  if (
+    !label ||
+    [...db.accounts, ...db.wallets.map((w) => w.name)].some(
+      (n) => n.toLowerCase() === label.toLowerCase(),
+    ) ||
+    db.wallets.some((w) => w.id === "wallet-" + label) ||
+    db.rows.some((t) => t.method === label || t.to === label)
+  )
+    return null;
+  return {
+    ...patch,
+    accounts: [...db.accounts, label],
+    wallets: reconcile(db, label, major(amount), false, "Savings"),
+  };
+}

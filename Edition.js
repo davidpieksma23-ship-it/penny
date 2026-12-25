@@ -34,7 +34,7 @@ import {
 } from "./ui";
 import { forecast, monthName, days, saved, stamp, sum, round } from "./data";
 import { cashWeek, weeklyFunding } from "./depthLogic";
-import { major } from "./wallet";
+import { major, balance, cents, separateHold } from "./wallet";
 import { short } from "./data";
 import { later } from "./projections";
 function Progress({ ratio }) {
@@ -135,33 +135,41 @@ function Home() {
             >
               <Btn
                 label={
-                  !db.hidden && f?.free < 0
-                    ? f?.flexible
-                      ? "Cash shortfall"
-                      : "Shortfall before payday"
-                    : "Safe to spend"
+                  !db.hidden && f?.reviewHold
+                    ? "Check savings"
+                    : !db.hidden && f?.free < 0
+                      ? f?.flexible
+                        ? "Cash shortfall"
+                        : "Shortfall before payday"
+                      : "Safe to spend"
                 }
                 onPress={() => open("Safe")}
               >
                 <T b size={24}>
-                  {!db.hidden && f?.free < 0
-                    ? f?.flexible
-                      ? "Cash shortfall"
-                      : "Shortfall before payday"
-                    : "Safe to spend"}
+                  {!db.hidden && f?.reviewHold
+                    ? "Check savings"
+                    : !db.hidden && f?.free < 0
+                      ? f?.flexible
+                        ? "Cash shortfall"
+                        : "Shortfall before payday"
+                      : "Safe to spend"}
                 </T>
                 <Figure size={44}>
                   {db.hidden
                     ? "••••"
                     : f
-                      ? money(Math.abs(f.free))
+                      ? money(f.reviewHold ? f.balances : Math.abs(f.free))
                       : "Set balance"}
                 </Figure>
                 <T style={{ textDecorationLine: "underline" }}>
-                  {f ? "See the breakdown" : "Set up your accounts"}
+                  {f?.reviewHold && !db.hidden
+                    ? "Spending balance · Review savings"
+                    : f
+                      ? "See the breakdown"
+                      : "Set up your accounts"}
                 </T>
               </Btn>
-              {f && !db.hidden && (
+              {f && !db.hidden && !f.reviewHold && (
                 <View style={[s.split, { flexWrap: "wrap" }]}>
                   <Link
                     title={money(f.perDay, true) + " a day"}
@@ -189,7 +197,11 @@ function Home() {
               borderRadius: 20,
             }}
           >
-            <Pace />
+            {f?.reviewHold && !db.hidden ? (
+              <T>Daily guide paused until you check your savings.</T>
+            ) : (
+              <Pace />
+            )}
           </Arrive>
           {!demo && !!syncStatus && (
             <T size={14} c={palette.heading}>
@@ -313,6 +325,89 @@ function Home() {
     </View>
   );
 }
+function SavingsCheck({ f }) {
+  const { db, save, money, go } = useApp();
+  const [name, edit] = useState(""),
+    [choice, select] = useState(null);
+  const amount = cents(f.reviewHold);
+  const existing = db.wallets.filter(
+    (w) => !w.spendable && !w.archived && balance(db, w.name) >= amount,
+  );
+  const wallet = existing.find((w) => w.id === choice);
+  const patch = choice !== null && separateHold(db, amount, name, choice);
+  const after = round(f.free + f.reviewHold);
+  return (
+    <View
+      style={{
+        gap: 12,
+        backgroundColor: palette.tones[0],
+        borderRadius: 20,
+        padding: 16,
+      }}
+    >
+      <H size={21}>Where is {money(f.reviewHold)} saved?</H>
+      <T>
+        Penny is reserving this amount inside {money(f.balances)} of spending
+        money. If you keep it separately, choose its account below. This only
+        corrects Penny’s records.
+      </T>
+      {existing.map((w) => (
+        <Row
+          key={w.id}
+          title={w.name}
+          sub="Already recorded"
+          value={money(major(balance(db, w.name)))}
+          press={() => select(w.id)}
+        />
+      ))}
+      <Row title="Add a separate savings account" press={() => select("")} />
+      {choice === "" && (
+        <Field
+          label="New savings account name"
+          value={name}
+          set={edit}
+          maxLength={50}
+        />
+      )}
+      {choice === "" && name.trim() && !patch && (
+        <T>That name is in use. Check Accounts before adding savings.</T>
+      )}
+      {!!patch && (
+        <>
+          <T>
+            {wallet
+              ? "Keep the existing " + wallet.name + " balance unchanged."
+              : "Add " +
+                name.trim() +
+                " with " +
+                money(f.reviewHold) +
+                " only if it’s missing from Penny."}{" "}
+            Remove the duplicate hold from spending money.
+          </T>
+          <T b>
+            {after >= 0 ? "Safe to spend" : "Remaining shortfall"} ·{" "}
+            {money(Math.abs(after))}
+          </T>
+          <Action
+            title="Confirm correction"
+            press={() =>
+              save((current) =>
+                current === db
+                  ? separateHold(current, amount, name, choice)
+                  : null,
+              )
+            }
+          />
+        </>
+      )}
+      <Link
+        title="Review or edit reserves instead"
+        press={() => go("Wallets", { reserves: true })}
+      />
+    </View>
+  );
+}
+
 function Safe() {
   const { db, today, go, money } = useApp(),
     f = forecast(db, today);
@@ -321,13 +416,16 @@ function Safe() {
       <Print
         id="safe"
         label={
-          !db.hidden && f?.free < 0
-            ? f?.flexible
-              ? "Cash shortfall"
-              : "Shortfall before payday"
-            : "Safe to spend"
+          !db.hidden && f?.reviewHold
+            ? "Check savings"
+            : !db.hidden && f?.free < 0
+              ? f?.flexible
+                ? "Cash shortfall"
+                : "Shortfall before payday"
+              : "Safe to spend"
         }
       />
+      {!!f?.reviewHold && !db.hidden && <SavingsCheck f={f} />}
       {f ? (
         <Summary f={f} money={money} manage />
       ) : (

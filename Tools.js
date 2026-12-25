@@ -631,6 +631,13 @@ export function Wallets() {
             press={() => {
               if (![reserve, pending, buffer].every((v) => valid(v, true)))
                 return warn("Use zero or a positive amount.");
+              if (
+                cents(+reserve) > (db.protectedMinor || 0) &&
+                cents(+reserve) > cents(forecast(db, today)?.balances ?? 0)
+              )
+                return warn(
+                  "Savings inside spending accounts cannot exceed their balance. Add a separate savings account for money held elsewhere.",
+                );
               if (cents(+reserve) < assigned(db))
                 return warn(
                   "Release assigned savings from their account first.",
@@ -862,6 +869,24 @@ export function Companion() {
     const setup = p.setupPlan && !db.confirmed;
     const context = setup ? { ...db, currency: p.currency } : db;
     let plan = !image && !retry && chatPlan(context, today, question, previous);
+    if (
+      !plan &&
+      !image &&
+      f?.reviewHold &&
+      /shortfall|in the red|can i spend|safe to spend|how much.*spend|daily guide|negative balance/i.test(
+        question,
+      )
+    )
+      plan = {
+        answer:
+          "Your spending accounts hold " +
+          money(f.balances) +
+          ". Penny is reserving " +
+          money(f.reviewHold) +
+          " of that for unassigned savings. The " +
+          money(-f.free) +
+          " gap is a budget calculation, not proof of debt. Open Home → Check savings. If that money is separate, select its account and confirm the correction.",
+      };
     if (!plan && question.length > 360) {
       notify(
         "I couldn't organize that message locally. Keep your balances and expenses together, or ask a shorter online question.",

@@ -189,7 +189,7 @@ export function pennyServer(file, origin, send, coach, clerk, speak = elevenVoic
     if (req.method === "GET" && req.url.split("?")[0] === "/health") {
       try {
         await db.check();
-        res.setHeader("X-Penny-Version", "3.3.54");
+        res.setHeader("X-Penny-Version", "3.3.55");
         return reply(200, { ok: true, whatsapp:wa.enabled, chatImages:!!images, guidance:!!coach, primaryProvider:coach?.primaryProvider, textModel:coach?.textModel, vision:!!(images && coach?.visionModel) });
       } catch {
         return fail(503, "Database unavailable or schema missing.");

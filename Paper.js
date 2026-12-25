@@ -391,9 +391,15 @@ export function Summary({ f, money, manage = false }) {
         <View style={s.row}>
           <View style={s.fill}>
             <T b size={18}>
-              {gap && !hidden ? "Cash shortfall" : "Your daily guide"}
+              {f.reviewHold && !hidden
+                ? "Spending balance"
+                : gap && !hidden
+                  ? "Cash shortfall"
+                  : "Your daily guide"}
             </T>
-            <Figure size={41}>{show(gap ? -f.free : f.perDay, true)}</Figure>
+            <Figure size={41}>
+              {show(f.reviewHold ? f.balances : gap ? -f.free : f.perDay, true)}
+            </Figure>
           </View>
           <GuideSun shortfall={gap && !hidden} />
         </View>
@@ -420,7 +426,9 @@ export function Summary({ f, money, manage = false }) {
           </View>
           <T size={14}>
             {gap && !hidden
-              ? "Your bills and reserves exceed your balance. Review them before spending."
+              ? f.reviewHold
+                ? "Check the savings hold above. This difference is not a loan."
+                : "Your bills and reserves exceed your balance. Review them before spending."
               : f.flexible
                 ? "Each morning, Penny spreads your remaining cash over the next " +
                   days +
@@ -528,7 +536,13 @@ export function Summary({ f, money, manage = false }) {
           gap && !hidden && { backgroundColor: palette.tones[1] },
         ]}
       >
-        <T b>{gap && !hidden ? "Short by" : "Left to spend"}</T>
+        <T b>
+          {f.reviewHold && !hidden
+            ? "Reserve gap"
+            : gap && !hidden
+              ? "Short by"
+              : "Left to spend"}
+        </T>
         <T b size={19}>
           {show(Math.abs(f.free), true)}
         </T>

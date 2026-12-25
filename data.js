@@ -401,6 +401,7 @@ export function forecast(db, today, purchase = 0, cash = null) {
     dueBills,
     balances: major(available),
     protected: major(protectedMinor),
+    reviewHold: cash === null && (db.protectedMinor || 0) > Math.max(available, assigned(db)) ? major(db.protectedMinor - assigned(db)) : 0,
     savings: major(db.protectedMinor ?? 0),
     pending: major(db.pendingMinor ?? 0),
     buffer: major(db.bufferMinor ?? 0),

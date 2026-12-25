@@ -106,3 +106,32 @@ test("smart rule protects once with explicit approval and leaves account totals 
   assert.equal(skip.protectedMinor, undefined);
   assert.equal(skip.allocations.pay.savings, 0);
 });
+import { separateHold, totals } from "./wallet.js";
+test("legacy cash hold is corrected only after confirmation, with or without an existing account", () => {
+  const db = {
+    ...example(),
+    rows: [],
+    bills: [],
+    wallets: [
+      { name: "Checking", id: "check", opening: 39288, spendable: true },
+    ],
+    accounts: ["Checking"],
+    protectedMinor: 400000,
+  };
+  const f = forecast(db, today);
+  assert.equal(f.free, -3607.12);
+  assert.equal(f.reviewHold, 4000);
+  const fixed = { ...db, ...separateHold(db, 400000, "Ziidi") };
+  assert.equal(forecast(fixed, today).free, 392.88);
+  assert.equal(totals(fixed).net, 439288);
+  assert.equal(separateHold(fixed, 400000, "Other"), null);
+  const duplicate = { ...fixed, protectedMinor: 400000 };
+  assert.equal(separateHold(duplicate, 400000, "ziidi"), null);
+  const old = {
+    ...duplicate,
+    ...separateHold(duplicate, 400000, "", "wallet-Ziidi"),
+  };
+  assert.equal(totals(old).net, 439288);
+  assert.equal(forecast(old, today).free, 392.88);
+  assert.equal(forecast({ ...old, pendingMinor: 50000 }, today).free, -107.12);
+});

@@ -10,6 +10,9 @@ export function remindersFor(db, today) {
     if (!byDay.has(date)) byDay.set(date, new Set());
     byDay.get(date).add(text);
   }
+  for (const e of db.investmentDates || [])
+    if (e.notify && db.wallets?.some(w => w.id === e.wallet && !w.archived && !w.spendable && w.investment !== false))
+      add(e.date, "A date for your money 💛 Check your investment calendar today.");
   if (db.rollFrom) {
     for(let i=1;i<=6;i++)
       add(shift(today.slice(0,7),i)+"-01","Review last month in Budget → Rollover. Approve savings only after checking balances.");

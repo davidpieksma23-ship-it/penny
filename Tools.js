@@ -1,3 +1,4 @@
+import { portfolio } from "./investments";
 import { TimeField } from "./TimeField";
 import { chatPlan } from "./chatPlan";
 import { palette } from "./ui";
@@ -869,6 +870,26 @@ export function Companion() {
     const setup = p.setupPlan && !db.confirmed;
     const context = setup ? { ...db, currency: p.currency } : db;
     let plan = !image && !retry && chatPlan(context, today, question, previous);
+    if (
+      !image &&
+      !setup &&
+      /\b(my portfolio|my investments|investment income)\b/i.test(question) &&
+      /earn|income|growth|worth|value|performance|summary/i.test(question) &&
+      !plan?.change
+    ) {
+      const a = portfolio(db, today);
+      plan = {
+        answer: a.holdings.length
+          ? "Across your linked investments, the recorded balance is " +
+            money(major(a.end)) +
+            ". Over the last 30 days, recorded income was " +
+            money(major(a.income)) +
+            " and net transfers and other changes were " +
+            money(major(a.flow)) +
+            ". Deposits do not count as earnings. These are ledger amounts, without live market prices."
+          : "Link your holdings in Invest to see your recorded earnings.",
+      };
+    }
     if (
       !plan &&
       !image &&

@@ -72,7 +72,6 @@ export function isBudget(db) {
           a.amount > 0 &&
           a.before - a.amount === a.after,
       )) &&
-    (db.investmentDates == null || list(db.investmentDates, e => entity(e) && text(e.wallet) && date(e.date) && typeof e.notify === "boolean")) &&
     (db.allocations == null ||
       (typeof db.allocations === "object" &&
         !Array.isArray(db.allocations) &&

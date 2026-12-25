@@ -1,4 +1,3 @@
-import { Invest } from "./Invest";
 import { resolveTheme } from "./palettes";
 import { processInbox } from "./mobileLedger";
 import { Launch } from "./Launch";
@@ -96,7 +95,6 @@ import {
 import { depthPages } from "./Depth";
 import { Replay, WhatsApp } from "./Replay";
 const pages = {
-  Invest,
   AccountView,
   Replay,
   WhatsApp,
@@ -432,7 +430,6 @@ function BudgetApp() {
   }, [
     alertRun,
     user?.rollFrom,
-    user?.investmentDates,
     user?.healthPing,
     user?.wallets,
     user?.base,

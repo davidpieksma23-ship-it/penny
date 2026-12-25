@@ -35,11 +35,18 @@ export function totals(db) {
 // Existing screens take decimal amounts. Persist integer minor units at the
 // storage boundary so reading and re-saving cannot accumulate fractional drift.
 function convert(db, unit) {
-  const { rates: retiredRates, ...budget } = db;
+  const { rates: retiredRates, investmentDates: retiredDates, ...budget } = db;
   const convertPlan = (limits) => limits.map(unit);
   const transaction = (t) => ({ ...t, amount: unit(t.amount) });
   return {
     ...budget,
+    ...(db.wallets
+      ? {
+          wallets: db.wallets.map(
+            ({ investment, assetType, ...wallet }) => wallet,
+          ),
+        }
+      : {}),
     base: convertPlan(db.base),
     plans: Object.fromEntries(
       Object.entries(db.plans).map(([k, v]) => [k, convertPlan(v)]),

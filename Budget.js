@@ -799,7 +799,6 @@ export function Entry() {
     ),
     [to, destination] = useState(
       item?.to ||
-        (activeAccounts.includes(p.destination) ? p.destination : undefined) ||
         activeAccounts.find((a) => a !== (p.account || activeAccounts[0])),
     ),
     income = kind === 1,

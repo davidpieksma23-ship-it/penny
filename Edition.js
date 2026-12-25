@@ -101,11 +101,6 @@ function Home() {
           tourScroll={scroll}
           addRef={targets.add}
         >
-          <Chips
-            items={["Budget", "Invest"]}
-            index={0}
-            change={(i) => i && open("Invest")}
-          />
           <Arrive skip={tour}>
             <Btn label="Ask Penny" onPress={() => open("Companion")}>
               <View style={s.split}>

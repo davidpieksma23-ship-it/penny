@@ -1,3 +1,4 @@
+import { spokenPlan } from "./spokenPlan.js";
 import {
   defaults,
   flexibleIncome,
@@ -26,6 +27,12 @@ const command =
 
 // Parse only explicit instructions. No model-generated text can mutate a ledger.
 export function chatPlan(db, today, input, previous) {
+  return (
+    spokenPlan(db, today, input, previous, parsePlan) ??
+    parsePlan(db, today, input, previous)
+  );
+}
+function parsePlan(db, today, input, previous) {
   let text = input
     .trim()
     .replace(/[.!]+$/, "")

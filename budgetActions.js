@@ -313,6 +313,8 @@ export function applyProposal(p, current, today) {
     "goals",
     "wallets",
     "wishes",
+    "weekPlan",
+    "categoryIcons",
     "frequency",
     "confirmed",
     "mobileLedger",

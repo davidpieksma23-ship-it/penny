@@ -96,3 +96,48 @@ test("missing price follow up retains the rest of the plan", () => {
   assert.equal(p.change.wishes[0].price, 60000);
   assert.equal(sum(p.change.plans[month]), 2300);
 });
+const spoken =
+  "I have 4,000 on my CD money market fund 500 on my m-pesa these are my bills water 700 Kenyan shillings rent 5,000 Kenyan shillings internet $3,900 Kenyan shillings and food 2,000 Kenyan shillings other expenses which are miscellaneous or 3,000 Kenyan shillings create a budget for me that will allow me to save more and also uh give me alternatives on how to r";
+test("a dictated KES budget retains costs through currency and fund corrections", () => {
+  const p = ask(spoken);
+  assert.equal(p.change, undefined);
+  assert.match(p.title, /Ziidi/);
+  assert.match(p.title, /14,600/);
+  const retry = ask(
+    "Just remove the symbols and work withbwhat i have shared",
+    fresh,
+    { question: spoken, draft: p.draft },
+  );
+  const answer = ask(
+    "I have 4,000 on my zd z i i d i money market fund I have 500 on my m-pesa",
+    fresh,
+    { draft: retry.draft },
+  );
+  const db = apply(fresh, answer);
+  assert.equal(isBudget(decode(encode(db))), true);
+  assert.equal(forecast(db, today).free, 500);
+  assert.equal(db.protectedMinor, 0);
+  assert.equal(balance(db, "Ziidi"), 400000);
+  assert.equal(balance(db, "M-PESA"), 50000);
+  assert.equal(db.rows.length, 0);
+  assert.equal(db.bills.length, 0);
+  assert.deepEqual(db.plans[month], [5000, 2000, 0, 4600, 0, 3000, 0]);
+  assert.match(answer.answer, /14,100/);
+  assert.match(answer.answer, /10,100/);
+  assert.deepEqual(
+    ask("Ziidi", fresh, { draft: p.draft }).change.plans,
+    db.plans,
+  );
+});
+test("unpunctuated balance statements and KES speech work without a budget request", () => {
+  const p = ask(
+    "I have 4,000 on my zd z i i d i money market fund I have 500 on my m-pesa",
+  );
+  assert.equal(forecast(apply(fresh, p), today).free, 500);
+  assert.equal(
+    ask("I have $500 Kenyan shillings in checking").change.wallets[0].opening,
+    50000,
+  );
+  assert.ok(!ask("I have $500 in checking")?.change);
+  assert.ok(!ask("I have 50 USD in checking, rent 500, make a budget")?.change);
+});

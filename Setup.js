@@ -485,6 +485,8 @@ export function Opening() {
   const [name, setName] = useState("Checking"),
     [cash, setCash] = useState(""),
     [reserve, protect] = useState("0"),
+    [location, setLocation] = useState("Inside this balance"),
+    [fund, setFund] = useState(p.currency === "KES" ? "Ziidi" : "Savings"),
     [pending, hold] = useState(""),
     [includeBills, showBills] = useState(!!p.edit),
     [bill, label] = useState(""),
@@ -493,6 +495,37 @@ export function Opening() {
     [goal, targetName] = useState(""),
     [target, setTarget] = useState(""),
     [error, warn] = useState("");
+  const separate = location === "Separate account" && +reserve > 0;
+  const protectedHere = separate ? 0 : +reserve;
+  const savingsFields = (
+    <>
+      <Select
+        label="Where are your savings?"
+        icon={PiggyBank}
+        items={["Inside this balance", "Separate account"]}
+        value={location}
+        set={setLocation}
+      />
+      {location === "Separate account" ? (
+        <>
+          <Field
+            label="Savings account name"
+            icon={Wallet}
+            value={fund}
+            set={setFund}
+          />
+          <T>
+            These savings stay separate. Penny won’t subtract them from {name}.
+          </T>
+        </>
+      ) : (
+        <T>
+          Only enter savings already included in {name}. For money held
+          elsewhere, choose Separate account.
+        </T>
+      )}
+    </>
+  );
   function next() {
     if (
       !name.trim() ||
@@ -503,6 +536,15 @@ export function Opening() {
       return warn(
         "Enter your balance, even if it’s zero. Optional amounts can be blank or positive.",
       );
+    if (protectedHere > Math.max(0, +cash))
+      return warn(
+        "Savings inside this balance cannot exceed it. Choose Separate account if your savings are elsewhere.",
+      );
+    if (
+      separate &&
+      (!fund.trim() || fund.trim().toLowerCase() === name.trim().toLowerCase())
+    )
+      return warn("Use a different name for your savings account.");
     if (addBill && (bill.trim() || price) && (!valid(price) || !bill.trim()))
       return warn("Enter both the bill name and amount.");
     if (addGoal && (goal.trim() || target) && (!valid(target) || !goal.trim()))
@@ -511,11 +553,17 @@ export function Opening() {
       ...p,
       amount:
         p.frequency === flexibleIncome
-          ? Math.max(0, round(+cash - +reserve - (includeBills ? +pending : 0)))
+          ? Math.max(
+              0,
+              round(+cash - protectedHere - (includeBills ? +pending : 0)),
+            )
           : p.amount,
       primary: name.trim(),
       cash: +cash,
-      protectedMinor: cents(+reserve),
+      protectedMinor: cents(protectedHere),
+      separateSavings: separate
+        ? { name: fund.trim(), amount: +reserve }
+        : null,
       pendingMinor: includeBills ? cents(+pending) : 0,
       bill: addBill ? bill.trim() : "",
       price: +price,
@@ -546,8 +594,14 @@ export function Opening() {
           }}
         >
           <Print id="balance" label="Your balance" />
+          <Field
+            label="Spending account name"
+            icon={Wallet}
+            value={name}
+            set={setName}
+          />
           {[
-            name,
+            "Balance today",
             "Protected savings",
             ...(includeBills
               ? [
@@ -580,10 +634,7 @@ export function Opening() {
               />
             </Strip>
           ))}
-          <T>
-            Only your balance is required. Leave savings blank if you don’t need
-            to set money aside.
-          </T>
+          {savingsFields}
           <Link
             title={
               includeBills
@@ -634,6 +685,7 @@ export function Opening() {
         value={reserve}
         set={protect}
       />
+      {savingsFields}
       <Field
         label="Bills before payday (optional)"
         icon={CalendarDays}
@@ -765,8 +817,18 @@ export function Plan() {
             confirmed: true,
             protectedMinor: p.protectedMinor,
             pendingMinor: p.pendingMinor || 0,
-            accounts: [p.primary],
-            wallets: reconcile(db, p.primary, p.cash),
+            accounts: p.separateSavings
+              ? [p.primary, p.separateSavings.name]
+              : [p.primary],
+            wallets: p.separateSavings
+              ? reconcile(
+                  { ...db, wallets: reconcile(db, p.primary, p.cash) },
+                  p.separateSavings.name,
+                  p.separateSavings.amount,
+                  false,
+                  "Savings",
+                )
+              : reconcile(db, p.primary, p.cash),
             confirmedFrom: now,
             bills: p.bill
               ? [
@@ -842,6 +904,12 @@ export function Plan() {
               title="Weekly guide"
               value={money(round(preview.perDay * 7), true)}
             />
+          )}
+          {!!p.separateSavings && (
+            <T>
+              {p.separateSavings.name} · {money(p.separateSavings.amount)} held
+              separately
+            </T>
           )}
           <MathRows f={preview} money={money} />
         </View>

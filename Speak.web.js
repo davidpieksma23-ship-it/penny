@@ -20,7 +20,7 @@ export function Dictate({ beforeStart, type, notify, busy }) {
           return;
         const recognition = new Voice();
         recognition.onresult = (e) =>
-          type(e.results[0][0].transcript.slice(0, 360));
+          type(e.results[0][0].transcript.slice(0, 3000));
         recognition.onerror = () => notify("Couldn’t hear you. Try typing.");
         recognition.start();
       }}

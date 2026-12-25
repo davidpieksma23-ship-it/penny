@@ -859,6 +859,12 @@ export function Companion() {
     const setup = p.setupPlan && !db.confirmed;
     const context = setup ? { ...db, currency: p.currency } : db;
     let plan = !image && !retry && chatPlan(context, today, question, previous);
+    if (!plan && question.length > 360) {
+      notify(
+        "I couldn't organize that message locally. Keep your balances and expenses together, or ask a shorter online question.",
+      );
+      return;
+    }
     if (setup && plan?.change) {
       plan = plan.change.wallets
         ? {
@@ -869,11 +875,20 @@ export function Companion() {
         : null;
     }
     if (plan || !f) {
-      const answer = plan?.change
-        ? "I prepared a preview. Only approved changes affect your budget."
-        : plan?.title ||
-          "Start with your balances, for example “I have 2000 in Zed and 500 in M-PESA”.";
-      const message = { id, thread, question, answer, date: today };
+      const answer =
+        plan?.answer ||
+        (plan?.change
+          ? "I prepared a preview. Only approved changes affect your budget."
+          : plan?.title ||
+            "Start with your balances, for example “I have 2000 in Zed and 500 in M-PESA”.");
+      const message = {
+        id,
+        thread,
+        question,
+        answer,
+        date: today,
+        ...(!plan?.change && plan?.draft ? { draft: plan.draft } : {}),
+      };
       if (f && db.memory !== false)
         save((current) => ({
           conversations: [message, ...(current.conversations || [])],
@@ -1117,11 +1132,14 @@ export function Companion() {
               editable={!busy}
               value={query}
               onChangeText={type}
-              maxLength={360}
+              multiline
+              maxLength={3000}
+              submitBehavior="submit"
               onSubmitEditing={() => send()}
               placeholder="Ask Penny…"
               placeholderTextColor={gray}
               style={{
+                maxHeight: 128,
                 flex: 1,
                 fontFamily: "Body",
                 color: ink,

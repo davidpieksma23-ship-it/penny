@@ -10,8 +10,16 @@ test("Penny Original remains the default for existing, new and invalid preferenc
     assert.equal(theme.accent, "#ff711f");
     assert.equal(theme.tones[0], "#ffeba1");
   }
-  assert.equal(themes.length, 8);
+  assert.deepEqual(themes.map((t) => t.name), [
+    "Penny Original", "Apricot Cream", "Matcha Milk", "Lavender Fog",
+  ]);
   for (const t of themes) assert.equal(resolveTheme(t.id), t);
+});
+
+test("saved dark theme preferences fall back to Penny Original", () => {
+  for (const id of ["midnight", "aurora", "moonflower", "sunset"]) {
+    assert.equal(resolveTheme(id).id, "original");
+  }
 });
 
 function luminance(hex) {

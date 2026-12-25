@@ -431,6 +431,22 @@ export function Income() {
         </>
       )}
       <Select label="Currency" items={currencies} value={currency} set={code} />
+      {!p.edit && !db.confirmed && (
+        <TextButton
+          title="Set up with Penny Chat"
+          press={() =>
+            go("Companion", {
+              setupPlan: true,
+              currency,
+              profile: Object.fromEntries(
+                ["name", "email", "nickname", "personality", "focus", "country"]
+                  .filter((k) => p[k])
+                  .map((k) => [k, p[k]]),
+              ),
+            })
+          }
+        />
+      )}
       {flexible ? null : freq === "Irregular" ? (
         <Field
           label="Next payday"

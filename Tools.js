@@ -1,3 +1,4 @@
+import { chatPlan } from "./chatPlan";
 import { palette } from "./ui";
 import { Pocket } from "./MoneyMotion";
 import { assigned } from "./wallet";
@@ -748,7 +749,8 @@ export function Forecast() {
                 />
               ))}
               <T c={gray}>
-                Only unpaid bills due today or overdue count here. Future income is excluded.
+                Only unpaid bills due today or overdue count here. Future income
+                is excluded.
               </T>
               <Action
                 title="Edit pay schedule"
@@ -770,7 +772,7 @@ export function Forecast() {
   );
 }
 export function Companion() {
-  const { db, today, go, money, demo, save, nav, p } = useApp(),
+  const { db, today, go, money, demo, save, nav, p, resume, reset } = useApp(),
     f = forecast(db, today);
   const identity = useIdentity();
   const [entry, editEntry] = useState(null);
@@ -837,9 +839,9 @@ export function Companion() {
       retry?.question ||
       query.trim() ||
       (image ? "Help me understand this photo." : "");
-    if (busy || picking || !question || !f) return;
+    if (busy || picking || !question) return;
     const destination = !retry && !image && navigateIntent(db, question);
-    if (destination && /^(open|show|take me|go to)/i.test(question))
+    if (f && destination && /^(open|show|take me|go to)/i.test(question))
       return go(...destination);
     if (demo) {
       notify(
@@ -854,6 +856,37 @@ export function Companion() {
           : messages.length - 1
       ];
     const id = retry?.id || Date.now().toString(36);
+    const setup = p.setupPlan && !db.confirmed;
+    const context = setup ? { ...db, currency: p.currency } : db;
+    let plan = !image && !retry && chatPlan(context, today, question, previous);
+    if (setup && plan?.change) {
+      plan = plan.change.wallets
+        ? {
+            ...plan,
+            db,
+            change: { ...plan.change, ...p.profile, currency: p.currency },
+          }
+        : null;
+    }
+    if (plan || !f) {
+      const answer = plan?.change
+        ? "I prepared a preview. Only approved changes affect your budget."
+        : plan?.title ||
+          "Start with your balances, for example “I have 2000 in Zed and 500 in M-PESA”.";
+      const message = { id, thread, question, answer, date: today };
+      if (f && db.memory !== false)
+        save((current) => ({
+          conversations: [message, ...(current.conversations || [])],
+        }));
+      else keep((rows) => [message, ...rows]);
+      select(thread);
+      type("");
+      notify("");
+      requireLogin(false);
+      priceFor(0);
+      if (plan?.change) previewChange({ ...plan, localQuestion: question });
+      return;
+    }
     const intent = interpret(
       question,
       previous?.question,
@@ -1011,101 +1044,105 @@ export function Companion() {
       title="Ask Penny"
       scrollRef={scrollRef}
       right={
-        <Btn
-          label="Chat menu"
-          disabled={busy}
-          style={s.round}
-          onPress={() => show("Chat menu")}
-        >
-          <Menu color={ink} size={23} />
-        </Btn>
+        f && (
+          <Btn
+            label="Chat menu"
+            disabled={busy}
+            style={s.round}
+            onPress={() => show("Chat menu")}
+          >
+            <Menu color={ink} size={23} />
+          </Btn>
+        )
       }
       setup
       footer={
-        f ? (
-          <>
-            {!!photo && (
-              <View style={s.row}>
-                <Image
-                  source={{ uri: photo }}
-                  style={{ width: 56, height: 56, borderRadius: 10 }}
-                />
-                <View style={s.fill}>
-                  <T size={13}>
-                    Sending stores this photo privately on ImageKit.
-                  </T>
-                  <Link
-                    title="Remove photo"
-                    disabled={busy}
-                    press={() => attach(null)}
-                  />
-                </View>
-              </View>
-            )}
-            {!!query && !photo && navigateIntent(db, query) && (
-              <Link
-                title="Open matching tool"
-                press={() => go(...navigateIntent(db, query))}
+        <>
+          {!!photo && (
+            <View style={s.row}>
+              <Image
+                source={{ uri: photo }}
+                style={{ width: 56, height: 56, borderRadius: 10 }}
               />
-            )}
-            {!messages.length && (
-              <T size={13} c={gray}>
-                Online AI uses your budget summary and recent chat.
-              </T>
-            )}
-            <View
+              <View style={s.fill}>
+                <T size={13}>
+                  Sending stores this photo privately on ImageKit.
+                </T>
+                <Link
+                  title="Remove photo"
+                  disabled={busy}
+                  press={() => attach(null)}
+                />
+              </View>
+            </View>
+          )}
+          {!!f && !!query && !photo && navigateIntent(db, query) && (
+            <Link
+              title="Open matching tool"
+              press={() => go(...navigateIntent(db, query))}
+            />
+          )}
+          {!messages.length && (
+            <T size={13} c={gray}>
+              {f
+                ? "Online AI uses your budget summary and recent chat."
+                : "Start with your current balances in " +
+                  (p.currency || db.currency) +
+                  ". No salary required."}
+            </T>
+          )}
+          <View
+            style={[
+              s.row,
+              {
+                gap: 6,
+                borderWidth: 1,
+                borderColor: "#ab9e8a",
+                padding: 5,
+                borderRadius: 34,
+              },
+            ]}
+          >
+            <Btn
+              label="Attach photo"
+              disabled={!f || busy || picking}
+              onPress={choosePhoto}
+              style={s.round}
+            >
+              <ImagePlus size={22} color={ink} />
+            </Btn>
+            <Dictate type={type} busy={busy} notify={notify} />
+            <TextInput
+              accessibilityLabel="Question"
+              editable={!busy}
+              value={query}
+              onChangeText={type}
+              maxLength={360}
+              onSubmitEditing={() => send()}
+              placeholder="Ask Penny…"
+              placeholderTextColor={gray}
+              style={{
+                flex: 1,
+                fontFamily: "Body",
+                color: ink,
+                minWidth: 0,
+                fontSize: 16,
+                minHeight: 44,
+              }}
+            />
+            <Btn
+              label="Send"
+              disabled={busy || picking || (!query.trim() && !photo)}
+              onPress={() => send()}
               style={[
-                s.row,
-                {
-                  gap: 6,
-                  borderWidth: 1,
-                  borderColor: "#ab9e8a",
-                  padding: 5,
-                  borderRadius: 34,
-                },
+                s.round,
+                { backgroundColor: query.trim() || photo ? paint[6] : white },
               ]}
             >
-              <Btn
-                label="Attach photo"
-                disabled={busy || picking}
-                onPress={choosePhoto}
-                style={s.round}
-              >
-                <ImagePlus size={22} color={ink} />
-              </Btn>
-              <Dictate type={type} busy={busy} notify={notify} />
-              <TextInput
-                accessibilityLabel="Question"
-                editable={!busy}
-                value={query}
-                onChangeText={type}
-                maxLength={360}
-                onSubmitEditing={() => send()}
-                placeholder="Ask Penny…"
-                placeholderTextColor={gray}
-                style={{
-                  flex: 1,
-                  fontFamily: "Body",
-                  color: ink,
-                  minWidth: 0,
-                  fontSize: 16,
-                  minHeight: 44,
-                }}
-              />
-              <Btn
-                label="Send"
-                disabled={busy || picking || (!query.trim() && !photo)}
-                onPress={() => send()}
-                style={[
-                  s.round,
-                  { backgroundColor: query.trim() || photo ? paint[6] : white },
-                ]}
-              >
-                <Send color={query.trim() || photo ? white : gray} size={21} />
-              </Btn>
-            </View>
-          </>
-        ) : null
+              <Send color={query.trim() || photo ? white : gray} size={21} />
+            </Btn>
+          </View>
+        </>
       }
       footerColor={white}
     >
@@ -1118,32 +1155,48 @@ export function Companion() {
             <H size={21}>What’s on your mind?</H>
           </Arrive>
           <Arrive delay={180}>
-            <T c={gray}>Ask about bills, savings or a purchase.</T>
+            <T c={gray}>
+              Tell me your balances, wish list or budget priorities.
+            </T>
           </Arrive>
+          <Row
+            small
+            title="Build a budget with Penny"
+            sub="Try an editable example"
+            press={() =>
+              type(
+                "I have 2000 in Zed and 500 in M-PESA. I need to buy shoes for 300. Make me a budget with 400 for transport and prioritize groceries.",
+              )
+            }
+          />
           <View style={s.row}>
-            {["What can I spend today?", "Which bills are due?"].map(
-              (prompt, i) => (
-                <Arrive
-                  key={prompt}
-                  style={s.fill}
-                  kind="slide"
-                  delay={220 + i * 75}
+            {(f
+              ? ["What can I spend today?", "Which bills are due?"]
+              : [
+                  "I have 2000 in Zed and 500 in M-PESA",
+                  "I have 3000 in Cash. Create a budget and save 20%",
+                ]
+            ).map((prompt, i) => (
+              <Arrive
+                key={prompt}
+                style={s.fill}
+                kind="slide"
+                delay={220 + i * 75}
+              >
+                <Btn
+                  onPress={() => type(prompt)}
+                  style={{
+                    backgroundColor: i ? palette.tones[1] : palette.tones[4],
+                    padding: 13,
+                    borderRadius: 18,
+                    minHeight: 85,
+                    justifyContent: "center",
+                  }}
                 >
-                  <Btn
-                    onPress={() => type(prompt)}
-                    style={{
-                      backgroundColor: i ? palette.tones[1] : palette.tones[4],
-                      padding: 13,
-                      borderRadius: 18,
-                      minHeight: 85,
-                      justifyContent: "center",
-                    }}
-                  >
-                    <T b>{prompt}</T>
-                  </Btn>
-                </Arrive>
-              ),
-            )}
+                  <T b>{prompt}</T>
+                </Btn>
+              </Arrive>
+            ))}
           </View>
         </View>
       )}
@@ -1223,13 +1276,24 @@ export function Companion() {
       <ChatEntry draft={entry} edit={editEntry} preview={previewChange} />
       <Approval
         proposal={proposal}
-        set={previewChange}
-        done={() => notify("Change saved.")}
+        set={(value) => {
+          if (!value && proposal?.localQuestion) type(proposal.localQuestion);
+          previewChange(value);
+        }}
+        done={() => {
+          type("");
+          if (p.setupPlan) {
+            resume(null);
+            reset("Home");
+            return;
+          }
+          notify("Change saved.");
+        }}
       />
       {!busy && !proposal && purchase > 0 && (
         <Purchase key={messages.length} amount={purchase} />
       )}
-      {!f && (
+      {!f && !p.setupPlan && (
         <Action
           title="Confirm pay and balance"
           press={() => go("Income", { edit: true })}

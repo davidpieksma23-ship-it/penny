@@ -402,7 +402,8 @@ function BudgetApp() {
     setDraft(value);
     persist("draft", value);
   }
-  const db = demo ? sample : user || blank(),
+  const [freshBudget] = useState(blank);
+  const db = demo ? sample : user || freshBudget,
     dark = false,
     today = demo ? "2026-12-13" : date,
     now = today.slice(0, 7),

@@ -1,3 +1,12 @@
+import { Figure } from "./Paper";
+import { Image, useWindowDimensions } from "react-native";
+import {
+  ReceiptText,
+  Repeat2,
+  ChevronRight,
+  ChevronDown,
+} from "lucide-react-native";
+import { asDate, occurrences } from "./data";
 import { palette } from "./ui";
 import { Banner } from "./Panels";
 import { skies } from "./skies";
@@ -301,7 +310,11 @@ export function Timeline() {
             <View
               style={[
                 s.panel,
-                { backgroundColor: palette.tones[3], borderRadius: 20, padding: 14 },
+                {
+                  backgroundColor: palette.tones[3],
+                  borderRadius: 20,
+                  padding: 14,
+                },
               ]}
             >
               <T>
@@ -545,112 +558,278 @@ export function Wrapped() {
 export function Briefing() {
   const { today, db, money, go, now, month } = useApp(),
     f = forecast(db, today);
-  const week = recap(db, later(today, -6), today),
-    previous = recap(db, later(today, -13), later(today, -7)),
-    day = recap(db, today, today);
-  const recurring = db.bills.filter(
-    (b) => b.start <= now && (!b.end || b.end > now),
-  );
-  const total = sum(recurring.map((b) => b.price));
+  const { width, fontScale } = useWindowDimensions(),
+    narrow = width / fontScale < 345;
   const [hours, set] = useState(""),
-    [price, cost] = useState("");
+    [price, cost] = useState(""),
+    [expanded, expand] = useState(false),
+    [details, toggle] = useState(false);
+  const week = recap(db, later(today, -6), today),
+    day = recap(db, today, today);
+  const recurring = db.bills
+    .filter((b) => b.frequency !== "Once")
+    .map((b) => {
+      const payments = Array.from(
+        { length: 12 },
+        (_, i) => occurrences(b, shift(now, i)).length,
+      );
+      return {
+        ...b,
+        current: round(payments[0] * b.price),
+        annual: round(sum(payments) * b.price),
+      };
+    })
+    .filter((b) => b.annual > 0);
+  const total = sum(recurring.map((b) => b.current));
   const navigate = (name) => {
     month(now);
     go(name);
   };
+  const show = (v, full = false) => (db.hidden ? "••••" : money(v, full));
+  const hold = !!f?.reviewHold,
+    gap = f?.free < 0;
+  const card = (tone, padding = 14) => ({
+    backgroundColor: palette.tones[tone],
+    padding,
+    borderRadius: 21,
+    gap: 8,
+  });
+  const Chevron = expanded ? ChevronDown : ChevronRight;
+  const minutes =
+    valid(hours) && valid(price) ? Math.round((60 * +price) / +hours) : null;
   return (
     <Shell title="Daily briefing" setup>
-      <H>{short(today)}</H>
-      <T>
-        {db.personality === "Direct"
-          ? "Your numbers"
-          : db.personality === "Playful"
-            ? "Let’s check the money weather."
-            : "Let’s take today one step at a time."}
-      </T>
-      {f && (
-        <View style={s.panel}>
-          <T b>
-            {f.free < 0
-              ? f.flexible
-                ? "Cash shortfall"
-                : "Shortfall before payday"
-              : f.perDay < week.spent / 7
-                ? "Watch your pace"
-                : "Within your recent pace"}
-          </T>
-          <T>
-            {money(f.free, true)} before {short(f.next.day)}.{" "}
-            {money(f.perDay, true)} per day for {f.count} days.
-          </T>
-          {f.free < 0 && (
-            <T>
-              Start by reviewing upcoming bills and protecting essentials. Check
-              due dates before making another purchase.
-            </T>
-          )}
-          <Link title="Review bills" press={() => navigate("Bills")} />
+      <View>
+        <View style={s.row}>
+          <H size={30} style={{ flexShrink: 1 }}>
+            {asDate(today).toLocaleDateString("en-US", {
+              weekday: "long",
+              month: "short",
+              day: "numeric",
+            })}
+          </H>
+          <Sun size={36} color={ink} fill="#ffcf46" />
         </View>
-      )}
-      <Row
-        title="Spent today"
-        value={money(day.spent)}
-        press={() => navigate("Activity")}
-      />
-      <Row
-        title="Past seven days"
-        value={money(week.spent)}
-        sub={"Previous seven days · " + money(previous.spent)}
-      />
-      <T size={14} c={gray}>
-        Recent spending includes recorded bills and refunds. Missing days count
-        as zero.
-      </T>
-      <Section title="Recurring costs" />
-      <T>
-        {money(total)} a month · {money(total * 12)} a year at current rates.
-      </T>
-      {recurring.map((b) => (
-        <Row
-          key={b.id}
-          title={b.name}
-          value={money(b.price * 12) + "/yr"}
-          sub={money(b.price) + " monthly"}
-          press={() => navigate("Bills")}
+        <T>
+          {db.personality === "Direct"
+            ? "Your numbers today"
+            : "Let’s check the money weather."}
+        </T>
+      </View>
+      <View style={card(0, 16)}>
+        <View style={s.row}>
+          <View style={s.fill}>
+            <T b size={19}>
+              {!f || hold
+                ? "Spending balance"
+                : gap
+                  ? "Cash shortfall"
+                  : "Safe to spend"}
+            </T>
+            {f ? (
+              <Figure size={34}>
+                {show(hold ? f.balances : Math.abs(f.free), true)}
+              </Figure>
+            ) : (
+              <T>Confirm your balance to see your daily guide.</T>
+            )}
+          </View>
+          {db.showPenny !== false && (
+            <Image
+              source={require("./assets/briefing.png")}
+              resizeMode="contain"
+              style={{ width: narrow ? 74 : 96, height: narrow ? 74 : 96 }}
+            />
+          )}
+        </View>
+        {f &&
+          !db.hidden &&
+          (hold ? (
+            <>
+              <T b size={21}>
+                Check your savings
+              </T>
+              <T>
+                Penny reserved {money(f.reviewHold)} from this balance. Is it in
+                a separate account?
+              </T>
+              <View
+                style={[
+                  s.split,
+                  {
+                    flexWrap: "wrap",
+                    borderTopWidth: 1,
+                    borderColor: ink,
+                    paddingTop: 10,
+                    marginTop: 5,
+                  },
+                ]}
+              >
+                <T b>Reserve gap</T>
+                <T b size={19}>
+                  {money(-f.free, true)}
+                </T>
+              </View>
+            </>
+          ) : gap ? (
+            <T>
+              Payments due and reserves exceed your spending balance. Review the
+              breakdown before spending.
+            </T>
+          ) : (
+            <>
+              <T b size={19}>
+                {money(f.perDay, true)} a day · {f.count}{" "}
+                {f.count === 1 ? "day" : "days"}
+              </T>
+              <T>
+                {f.perDay < week.spent / 7
+                  ? "Your recent daily average is above your guide."
+                  : "Your recent spending is within your daily guide."}
+              </T>
+            </>
+          ))}
+        <Action
+          title={
+            !f
+              ? "Review accounts →"
+              : hold && !db.hidden
+                ? "Review savings →"
+                : "See the breakdown →"
+          }
+          press={() => navigate(f ? "Safe" : "Wallets")}
         />
-      ))}
-      <Section title="Is it worth my time?" />
-      <Field
-        icon={Coins}
-        label="Hourly pay after tax"
-        number
-        value={hours}
-        set={set}
-      />
-      <Field
-        icon={ShoppingBag}
-        label="Purchase price"
-        number
-        value={price}
-        set={cost}
-      />
-      {valid(hours) && valid(price) && (
-        <H size={22}>{round(+price / +hours)} hours of work</H>
+      </View>
+      <H size={23}>Spending</H>
+      <View style={{ flexDirection: narrow ? "column" : "row", gap: 10 }}>
+        {[
+          [ReceiptText, "Today", day.spent, "Activity"],
+          [CalendarDays, "Last 7 days", week.spent, "Week"],
+        ].map(([Icon, title, amount, route], i) => (
+          <Btn
+            key={title}
+            outer={narrow ? undefined : s.fill}
+            label={title + ", " + show(amount)}
+            onPress={() => navigate(route)}
+            style={[card(i ? 3 : 2, 12), s.row, { flexGrow: 1 }]}
+          >
+            <Icon size={27} color={ink} />
+            <View style={s.fill}>
+              <T b size={15}>
+                {title}
+              </T>
+              <Figure size={23}>{show(amount)}</Figure>
+            </View>
+          </Btn>
+        ))}
+      </View>
+      <Btn
+        label="Recurring costs"
+        expanded={expanded}
+        onPress={() => expand(!expanded)}
+        style={[card(4), s.row]}
+      >
+        <Repeat2 size={30} color={ink} />
+        <View
+          style={[
+            s.fill,
+            { borderLeftWidth: 1, borderColor: ink, paddingLeft: 12 },
+          ]}
+        >
+          <T b size={18}>
+            Recurring costs
+          </T>
+          <T>{show(total)} this month</T>
+        </View>
+        <Chevron size={22} color={ink} />
+      </Btn>
+      {expanded && (
+        <>
+          <T b>
+            {show(sum(recurring.map((b) => b.annual)))} over 12 months from{" "}
+            {monthName(now, true)}
+          </T>
+          {recurring.map((b) => (
+            <Row
+              key={b.id}
+              title={b.name}
+              sub={b.frequency || "Monthly"}
+              value={show(b.current)}
+              press={() => navigate("Bills")}
+            />
+          ))}
+          <Link
+            title="Review bills and subscriptions"
+            press={() => navigate("Bills")}
+          />
+        </>
       )}
-      <Section title="Payday review" />
-      <T>
-        Confirm the amount received, review upcoming commitments, then check
-        your savings target.
-      </T>
-      <Action
-        title="Review income entry"
-        press={() => {
-          month(now);
-          go("Entry", { income: true, name: db.source || "Salary" });
-        }}
-      />
-      <Link title="Review spending limits" press={() => navigate("Budget")} />
-      <Link title="Review goals" press={() => navigate("Goals")} />
+      <View style={s.row}>
+        <Clock size={28} color={ink} />
+        <View style={s.fill}>
+          <H size={22}>Is it worth my time?</H>
+          <T size={14}>See how many hours a purchase costs.</T>
+        </View>
+      </View>
+      <View style={{ flexDirection: narrow ? "column" : "row", gap: 10 }}>
+        {[
+          ["Hourly pay after tax", hours, set],
+          ["Purchase price", price, cost],
+        ].map(([label, value, change]) => (
+          <View key={label} style={narrow ? undefined : s.fill}>
+            <Field
+              label={label}
+              number
+              value={value}
+              set={change}
+              placeholder={db.currency}
+              style={{ paddingHorizontal: 10, borderColor: ink, flexGrow: 1 }}
+            />
+          </View>
+        ))}
+      </View>
+      {minutes !== null ? (
+        <View style={card(2)}>
+          <T b size={19}>
+            {minutes === 0
+              ? "Less than a minute"
+              : [
+                  minutes >= 60 ? Math.floor(minutes / 60) + " hr" : "",
+                  minutes % 60 ? (minutes % 60) + " min" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}{" "}
+            of work
+          </T>
+        </View>
+      ) : (
+        !!hours &&
+        !!price && <T>Enter positive amounts with up to two decimal places.</T>
+      )}
+      <Row
+        title="Payday review"
+        press={() => toggle(!details)}
+        icon={CalendarDays}
+        arrow={false}
+      >
+        <T b>{details ? "−" : "+"}</T>
+      </Row>
+      {details && (
+        <>
+          <Action
+            title="Review income entry"
+            press={() => {
+              month(now);
+              go("Entry", { income: true, name: db.source || "Salary" });
+            }}
+          />
+          <Link
+            title="Review spending limits"
+            press={() => navigate("Budget")}
+          />
+          <Link title="Review goals" press={() => navigate("Goals")} />
+        </>
+      )}
     </Shell>
   );
 }

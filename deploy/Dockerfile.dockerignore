@@ -22,3 +22,5 @@ deploy/*
 !store/
 !store/**
 !templateResearch.mjs
+!rateSource.mjs
+!download.mjs

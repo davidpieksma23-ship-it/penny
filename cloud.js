@@ -32,6 +32,7 @@ export function isBudget(db) {
       )) &&
     (!db.weekPlan ||
       (date(db.weekPlan.start) &&
+        (db.weekPlan.savingMinor == null || (Number.isSafeInteger(db.weekPlan.savingMinor) && db.weekPlan.savingMinor >= 0)) &&
         list(db.weekPlan.amounts, (n) => Number.isSafeInteger(n) && n >= 0))) &&
     (!db.reviewSubs ||
       (date(db.reviewSubs.date) && list(db.reviewSubs.ids, text))) &&
@@ -271,7 +272,7 @@ async function requestOnce(base, action, body, token) {
   const controller = new AbortController();
   const timer = setTimeout(
     () => controller.abort(),
-    action === "delete" ? 90000 : action === "budget" ? 45000 : action === "guidance" ? 40000 : 15000,
+    action === "delete" ? 90000 : action === "budget" ? 45000 : action === "templates" ? 60000 : action === "guidance" ? 40000 : 15000,
   );
   try {
     const res = await fetch(url, {

@@ -21,6 +21,7 @@ export const groups = [
         { edit: true },
       ],
       ["Manage categories and limits", "Budget", "budget plan"],
+      ["Budget templates", "Templates", "AI methods percentage split 50 30 20"],
       ["Move a category limit", "Move", "move money reallocate rebalance"],
       [
         "Set up rollover",

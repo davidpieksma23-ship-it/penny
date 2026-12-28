@@ -21,3 +21,4 @@ deploy/*
 
 !store/
 !store/**
+!templateResearch.mjs

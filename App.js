@@ -1,3 +1,4 @@
+import {Templates} from "./Templates";
 import { resolveTheme } from "./palettes";
 import { processInbox } from "./mobileLedger";
 import { Launch } from "./Launch";
@@ -95,6 +96,7 @@ import {
 import { depthPages } from "./Depth";
 import { Replay, WhatsApp } from "./Replay";
 const pages = {
+  Templates,
   AccountView,
   Replay,
   WhatsApp,

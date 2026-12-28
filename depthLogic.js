@@ -51,13 +51,13 @@ export function cashWeek(db, today) {
 }
 // Money already spent has left the accounts. Only unused category limits
 // need funding. Overspending one category cannot fund another.
-export function weeklyFunding(cash, amounts) {
+export function weeklyFunding(cash, amounts, savingMinor = 0) {
   const unused = amounts.reduce(
     (n, cap, i) =>
       n + Math.max(0, cap - Math.max(0, cash.spent.categories[i] || 0)),
     0,
   );
-  return { unused, unassigned: cash.available - unused };
+  return { unused, unassigned: cash.available - unused - savingMinor };
 }
 export function splitCash(cash, total) {
   return divide(total, cash.spent.categories.length).map(

@@ -33,7 +33,7 @@ import {
   Chips,
 } from "./ui";
 import { forecast, monthName, days, saved, stamp, sum, round } from "./data";
-import { cashWeek, weeklyFunding } from "./depthLogic";
+import { cashWeek, weeklyFunding, week } from "./depthLogic";
 import { major, balance, cents, separateHold } from "./wallet";
 import { short } from "./data";
 import { later } from "./projections";
@@ -459,9 +459,24 @@ function Safe() {
 function Budget() {
   const { db, L, m, now, today, go, money, monthPicker } = useApp(),
     cash = m === now ? cashWeek(db, today) : null,
-    funding = cash ? weeklyFunding(cash, cash.amounts) : null,
+    funding = cash
+      ? weeklyFunding(
+          cash,
+          cash.amounts,
+          cash.active ? db.weekPlan.savingMinor : 0,
+        )
+      : null,
     [adjust, show] = useState(false),
     [mode, set] = useState(cash ? 0 : 1),
+    savedWeek =
+      !mode &&
+      m === now &&
+      db.weekPlan &&
+      db.weekPlan.start <= today &&
+      later(db.weekPlan.start, 6) >= today
+        ? db.weekPlan
+        : null,
+    actual = savedWeek ? week(db, savedWeek.start) : null,
     end = m === now ? today : stamp(m, 31),
     start = later(end, -6);
   return (
@@ -474,6 +489,17 @@ function Budget() {
       />
 
       <Chips items={["Weekly", "Monthly"]} index={mode} change={set} />
+      <Row
+        icon={I.Sparkles}
+        title="Budget templates"
+        sub={
+          !mode && m !== now
+            ? "Generate a monthly plan"
+            : "Generate a split with Penny"
+        }
+        press={() => go("Templates", { weekly: !mode && m === now })}
+        style={{ backgroundColor: palette.tones[3], borderRadius: 18 }}
+      />
       {mode === 1 && (
         <View
           style={{
@@ -491,9 +517,19 @@ function Budget() {
           <T>
             {money(L.spent)} of {money(L.budget)} spent
           </T>
+          {L.reserve > 0 && <T b>Savings target · {money(L.reserve)}</T>}
         </View>
       )}
-      {!cash && !mode && (
+      {savedWeek && !cash && (
+        <T>
+          Saved targets · {short(savedWeek.start)} –{" "}
+          {short(later(savedWeek.start, 6))}
+        </T>
+      )}
+      {!!savedWeek?.savingMinor && (
+        <T b>Weekly savings target · {money(major(savedWeek.savingMinor))}</T>
+      )}
+      {!cash && !mode && !savedWeek && (
         <T>
           {short(start)} – {short(end)} · Seven-day share of monthly limits
         </T>
@@ -542,8 +578,9 @@ function Budget() {
       {L.used.map((v, i) => {
         if (i === db.names.length - 1) return null;
         const Icon = catIcon(i, db.names.length);
-        const amount =
-          cash && !mode
+        const amount = actual
+          ? major(actual.categories[i])
+          : cash && !mode
             ? major(cash.spent.categories[i])
             : mode
               ? v
@@ -555,8 +592,9 @@ function Budget() {
                     )
                     .map((t) => (t.refund ? -t.amount : t.amount)),
                 );
-        const cap =
-          cash && !mode
+        const cap = savedWeek
+          ? major(savedWeek.amounts[i] || 0)
+          : cash && !mode
             ? major(cash.amounts[i] || 0)
             : mode
               ? L.limits[i]
@@ -579,7 +617,7 @@ function Budget() {
                   ? { i }
                   : {
                       i,
-                      start: cash ? cash.start : start,
+                      start: savedWeek?.start || (cash ? cash.start : start),
                       cap,
                       flexible: !!cash,
                     },

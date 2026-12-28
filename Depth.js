@@ -372,7 +372,11 @@ function FlexibleWeek({ cash }) {
     db.names.slice(0, -1).map((_, i) => String(major(cash.amounts[i] || 0))),
   );
   const amounts = values.map((v) => (valid(v, true) ? cents(+v) : 0));
-  const { unused, unassigned } = weeklyFunding(cash, amounts);
+  const { unused, unassigned } = weeklyFunding(
+    cash,
+    amounts,
+    cash.active ? db.weekPlan.savingMinor : 0,
+  );
   const invalid = values.some((v) => v !== "" && !valid(v, true));
   const distribute = (n) =>
     set(splitCash(cash, n).map((v) => String(major(v))));
@@ -383,17 +387,23 @@ function FlexibleWeek({ cash }) {
         invalid
           ? "Enter positive amounts or zero."
           : unassigned < 0
-            ? "Reduce your limits by " +
-              money(major(-unassigned), true) +
-              " to fit your cash."
+            ? money(major(-unassigned), true) +
+              " still needs funding. Saving a target does not add cash."
             : ""
       }
       footer={
         <Action
           title="Save weekly plan"
-          disabled={invalid || unassigned < 0}
+          disabled={invalid}
           press={() => {
-            save({ weekPlan: { start: cash.start, amounts } });
+            save({
+              weekPlan: {
+                ...db.weekPlan,
+                start: cash.start,
+                amounts,
+                savingMinor: cash.active ? db.weekPlan?.savingMinor : undefined,
+              },
+            });
             nav.goBack();
           }}
         />
@@ -405,7 +415,9 @@ function FlexibleWeek({ cash }) {
           {cash.daysLeft === 1 ? "day" : "days"} left
         </T>
         <Figure size={34}>{money(major(cash.available), true)}</Figure>
-        <T>Available after bills due now and reserves. Keep some for later weeks.</T>
+        <T>
+          Available after bills due now and reserves. Keep some for later weeks.
+        </T>
       </Panel>
       <T b size={20}>
         Suggested for the remaining days · {money(major(cash.suggested), true)}
@@ -419,6 +431,9 @@ function FlexibleWeek({ cash }) {
         title="Split the suggestion equally"
         press={() => distribute(cash.suggested)}
       />
+      {!!(cash.active && db.weekPlan.savingMinor) && (
+        <T b>Savings target · {money(major(db.weekPlan.savingMinor))}</T>
+      )}
       <Lines values={values} set={set} spent={cash.spent.categories} />
       <Link title="Clear unspent amounts" press={() => distribute(0)} />
       <Strip
@@ -454,7 +469,10 @@ function ScheduledWeek() {
   const amounts = values.map((v) => (valid(v, true) ? cents(+v) : 0)),
     n = add(amounts),
     spent = week(db, start).total,
-    remaining = cents(f?.free || 0) - Math.max(0, n - spent);
+    remaining =
+      cents(f?.free || 0) -
+      Math.max(0, n - spent) -
+      (p?.start === start ? p.savingMinor || 0 : 0);
   return (
     <Shell
       brand
@@ -463,7 +481,13 @@ function ScheduledWeek() {
           title="Save weekly plan"
           disabled={!n || values.some((v) => !valid(v, true))}
           press={() => {
-            save({ weekPlan: { start, amounts } });
+            save({
+              weekPlan: {
+                start,
+                amounts,
+                savingMinor: p?.start === start ? p.savingMinor : undefined,
+              },
+            });
             nav.goBack();
           }}
         />
@@ -1067,7 +1091,8 @@ export function Reminders() {
   return (
     <>
       {db.reviewSubs?.date <= today && (
-        <Link color={appearance.heading}
+        <Link
+          color={appearance.heading}
           title="Review subscriptions"
           press={() => {
             save({ reviewSubs: null });
@@ -1076,7 +1101,8 @@ export function Reminders() {
         />
       )}
       {g && (
-        <Link color={appearance.heading}
+        <Link
+          color={appearance.heading}
           title={"Check in · " + g.name}
           press={() => go("CheckIn", { id: g.id })}
         />

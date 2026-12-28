@@ -1,8 +1,6 @@
 # Penny
 
-<a href="https://rookieenough.github.io/Orion-Data/app/?id=penny"><img src="https://raw.githubusercontent.com/RookieEnough/Orion-Store/main/assets/orion-badge.png" width="216" alt="Get it on Orion Store"></a>
-
-[Download Penny for Android](https://rookieenough.github.io/Orion-Data/app/?id=penny) · [Screen review](REVIEW.md) · [Visual system](DESIGN.md)
+[Download Penny for Android](https://budget-app-wikg.onrender.com/download) · [Screen review](REVIEW.md) · [Visual system](DESIGN.md)
 
 Penny is a native Expo SDK 54 budget companion. **Get started** opens guest setup. **Try demo** uses an isolated December 2026 budget. Tap the balance for its calculation, Penny for guidance and the profile for settings.
 Open **Penny’s world** from Home to personalise your companion, record a check-in, review spending or explore a purchase. Saved scenarios leave your ledger untouched. In the companion chat, try “Spent 25 on lunch” and review the proposed entry before saving.

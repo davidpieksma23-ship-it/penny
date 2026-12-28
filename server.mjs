@@ -1,9 +1,9 @@
+import {latestDownload} from "./download.mjs";
 import {readRates,ratePrompt,verifyRate} from "./rateSource.mjs";
 import {research,templatePrompt,parsePlans} from "./templateResearch.mjs";
 import {readFileSync} from "node:fs";
 const storeAssets = new Map([
   ["/","index.html","text/html; charset=utf-8"],
-  ["/store/orion.png","orion.png","image/png"],
   ["/store/home.png","home.png","image/png"],
   ["/store/site.css","site.css","text/css"],
   ["/store/motion.js","motion.js","text/javascript"],
@@ -122,6 +122,7 @@ const providerBusy = Symbol("provider busy");
 
 export function pennyServer(file, origin, send, coach, clerk, speak = elevenVoice(process.env), images=chatImages(process.env), lookup=research) {
   const voices = new Map();
+  const download = latestDownload();
   const rateChecks=new Map();
   const templateRequests = new Set();
   const replyCaches = new Map();
@@ -150,7 +151,7 @@ export function pennyServer(file, origin, send, coach, clerk, speak = elevenVoic
     if (req.method === "GET" || req.method === "HEAD") {
       const path = req.url.split("?")[0];
       if (path === "/download" || path === "/download/") {
-        res.writeHead(302, {location:"https://rookieenough.github.io/Orion-Data/app/?id=penny","cache-control":"no-store"});
+        res.writeHead(302, {location:await download(),"cache-control":"no-store"});
         return res.end();
       }
       const asset = storeAssets.get(path);

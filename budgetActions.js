@@ -1,9 +1,8 @@
 import { ledger, forecast, uid, sum, round, days } from "./data.js";
 import { balance, cents, major } from "./wallet.js";
 
-export const codes = "USD EUR GBP KES NGN ZAR GHS INR CAD AUD UGX TZS".split(
-  " ",
-);
+import { currencies as codes } from "./currencies.js";
+export { codes };
 const key = (s) => s.trim().toLowerCase();
 export function review(db, today) {
   const m = today.slice(0, 7),

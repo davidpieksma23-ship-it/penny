@@ -97,7 +97,7 @@ import {
   asDate,
 } from "./data";
 import { Month, Chart, Spark } from "./Budget";
-import { currencies } from "./Setup";
+import { currencies } from "./currencies";
 function Summary({ amount, target, title }) {
   const { money } = useApp();
   return (

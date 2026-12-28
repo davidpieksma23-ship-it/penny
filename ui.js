@@ -602,7 +602,7 @@ export function Chips({ items, index, change, dark = false }) {
     </View>
   );
 }
-export function Sheet({ title, close, children }) {
+export function Sheet({ title, close, children, scroll = true }) {
   const reduce = useMotionOff(),
     safe = useSafeAreaInsets();
   const y = useSharedValue(0);
@@ -683,12 +683,14 @@ export function Sheet({ title, close, children }) {
                 </View>
               </View>
             </GestureDetector>
+            {scroll ? (
             <ScrollView
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={s.stack}
             >
               {children}
             </ScrollView>
+            ) : children}
           </Animated.View>
         </KeyboardAvoidingView>
       </GestureHandlerRootView>

@@ -1,3 +1,5 @@
+import { currencies } from "./currencies";
+import { CurrencyPicker } from "./CurrencyPicker";
 import {RateMonitor} from "./SavingsRate";
 import {Templates} from "./Templates";
 import { resolveTheme } from "./palettes";
@@ -788,7 +790,11 @@ function BudgetApp() {
           {modal &&
             !modal.funds &&
             !locked &&
-            (/^(select |choose |from |to )?account$/i.test(modal.title) &&
+            (modal.items === currencies ? (
+              <Sheet title="Currency" close={() => popup(null)} scroll={false}>
+                <CurrencyPicker selected={modal.selected} pick={pick} settings={modal.title !== "Currency"} />
+              </Sheet>
+            ) : /^(select |choose |from |to )?account$/i.test(modal.title) &&
             modal.items?.length &&
             modal.items.every((n) => db.accounts.includes(n)) ? (
               <Choices

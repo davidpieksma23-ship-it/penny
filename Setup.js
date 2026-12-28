@@ -76,20 +76,7 @@ import {
   fmt,
   round,
 } from "./data";
-export const currencies = [
-  "USD",
-  "EUR",
-  "GBP",
-  "KES",
-  "NGN",
-  "ZAR",
-  "GHS",
-  "INR",
-  "CAD",
-  "AUD",
-  "UGX",
-  "TZS",
-];
+import { currencies } from "./currencies";
 export const frequencies = [
   "Monthly",
   "Twice a month",

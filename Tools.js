@@ -1,3 +1,4 @@
+import {RateFields,earns,rateError} from "./SavingsRate";
 import { TimeField } from "./TimeField";
 import { chatPlan } from "./chatPlan";
 import { palette } from "./ui";
@@ -341,7 +342,9 @@ export function Wallets() {
       return warn(
         "Release the protected amount before excluding or reducing this balance.",
       );
-    const wallets = reconcile(db, name.trim(), +value, spendable, kind);
+    if (earns(editor) && rateError(editor.rate)) return warn(rateError(editor.rate));
+    const wallets = reconcile(db, name.trim(), +value, spendable, kind).map(w =>
+      w.name === name.trim() ? {...w, rate: earns(editor) ? editor.rate : undefined} : w);
     save({ wallets, accounts: wallets.map((w) => w.name) });
     if (p.edit) return nav.goBack();
     edit(null);
@@ -394,6 +397,7 @@ export function Wallets() {
             })
           }
         />
+        {earns(editor) && <RateFields value={editor.rate} set={rate=>edit({...editor,rate})} />}
         <Field
           label="Current balance"
           icon={Coins}
@@ -436,7 +440,7 @@ export function Wallets() {
         .map((w, i) => (
           <Strip
             key={w.id}
-            title={w.name}
+            title={w.rate?.pending != null ? w.name + " · Review rate" : w.name}
             value={hidden ? "••••" : money(major(w.value))}
             color={[2, 4, 1][i % 3]}
             Icon={Wallet}

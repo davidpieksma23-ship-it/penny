@@ -1,3 +1,4 @@
+import {RateMonitor} from "./SavingsRate";
 import {Templates} from "./Templates";
 import { resolveTheme } from "./palettes";
 import { processInbox } from "./mobileLedger";
@@ -63,7 +64,8 @@ import { Auth, Lock, Security } from "./Account";
 import { Wallets, Forecast, Companion, Preferences, ImportCSV } from "./Tools";
 import { Check } from "lucide-react-native";
 import { Context, theme, T, Row, Sheet, s, mint, Calendar } from "./ui";
-import { blank, example, iso, fmt, ledger, shift, monthName } from "./data";
+import { MonthPicker } from "./MonthPicker";
+import { blank, example, iso, fmt, ledger } from "./data";
 import {
   Welcome,
   Personal,
@@ -625,13 +627,8 @@ function BudgetApp() {
     popup({ title, selected, apply, until, calendar: true });
   }
   function monthPicker() {
-    const values = Array.from({ length: 24 }, (_, i) => shift(now, -i));
-    choose(
-      "Choose month",
-      values.map((x) => monthName(x, true)),
-      values.indexOf(m),
-      (i) => month(values[i]),
-    );
+    Keyboard.dismiss();
+    popup({ title: "Choose month", months: true, apply: month });
   }
   function restore() {
     if (undo) {
@@ -719,6 +716,7 @@ function BudgetApp() {
           }}
         >
           {error && <T>{error}</T>}
+          <RateMonitor />
           <NavigationContainer
             ref={navigationRef}
             onReady={() => setReady(true)}
@@ -802,7 +800,9 @@ function BudgetApp() {
               />
             ) : (
               <Sheet title={modal.title} close={() => popup(null)}>
-                {modal.calendar ? (
+                {modal.months ? (
+                  <MonthPicker selected={m} now={now} pick={pick} />
+                ) : modal.calendar ? (
                   <View style={s.panel}>
                     <Calendar
                       m={m}

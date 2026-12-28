@@ -1,3 +1,4 @@
+import {RateCard} from "./SavingsRate";
 import { palette } from "./ui";
 import { Pocket } from "./MoneyMotion";
 import React, { useState } from "react";
@@ -192,6 +193,7 @@ export function AccountView() {
           </Arrive>
         </View>
       </GestureDetector>
+      <RateCard w={w} display={display} />
       {!w.archived && (
         <Tiles
           items={[

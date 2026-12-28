@@ -272,7 +272,7 @@ async function requestOnce(base, action, body, token) {
   const controller = new AbortController();
   const timer = setTimeout(
     () => controller.abort(),
-    action === "delete" ? 90000 : action === "budget" ? 45000 : action === "templates" ? 60000 : action === "guidance" ? 40000 : 15000,
+    action === "delete" ? 90000 : action === "budget" ? 45000 : ["templates","savings-rate"].includes(action) ? 60000 : action === "guidance" ? 40000 : 15000,
   );
   try {
     const res = await fetch(url, {

@@ -1,3 +1,4 @@
+import {RateFields,rateError} from "./SavingsRate";
 import { palette } from "./ui";
 import { monthFromCash } from "./depthLogic";
 import { LegalLinks } from "./LegalScreens";
@@ -495,6 +496,7 @@ export function Opening() {
     [goal, targetName] = useState(""),
     [target, setTarget] = useState(""),
     [error, warn] = useState("");
+  const [rate,setRate] = useState({});
   const separate = location === "Separate account" && +reserve > 0;
   const protectedHere = separate ? 0 : +reserve;
   const savingsFields = (
@@ -514,6 +516,7 @@ export function Opening() {
             value={fund}
             set={setFund}
           />
+          <RateFields value={rate} set={setRate} />
           <T>
             These savings stay separate. Penny won’t subtract them from {name}.
           </T>
@@ -536,6 +539,7 @@ export function Opening() {
       return warn(
         "Enter your balance, even if it’s zero. Optional amounts can be blank or positive.",
       );
+    if (separate && rateError(rate)) return warn(rateError(rate));
     if (protectedHere > Math.max(0, +cash))
       return warn(
         "Savings inside this balance cannot exceed it. Choose Separate account if your savings are elsewhere.",
@@ -562,7 +566,7 @@ export function Opening() {
       cash: +cash,
       protectedMinor: cents(protectedHere),
       separateSavings: separate
-        ? { name: fund.trim(), amount: +reserve }
+        ? { name: fund.trim(), amount: +reserve, rate }
         : null,
       pendingMinor: includeBills ? cents(+pending) : 0,
       bill: addBill ? bill.trim() : "",
@@ -827,7 +831,7 @@ export function Plan() {
                   p.separateSavings.amount,
                   false,
                   "Savings",
-                )
+                ).map(w => w.name === p.separateSavings.name ? {...w,rate:p.separateSavings.rate} : w)
               : reconcile(db, p.primary, p.cash),
             confirmedFrom: now,
             bills: p.bill

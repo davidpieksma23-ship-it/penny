@@ -10,7 +10,7 @@ export const names = [
 export const defaults = [1200, 500, 250, 350, 300, 600];
 export const pad = (n) => String(n).padStart(2, "0");
 export function iso(d = new Date()) {
-  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  return String(d.getFullYear()).padStart(4, "0") + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
 }
 export const asDate = (d) =>
   new Date((d.length === 7 ? d + "-01" : d) + "T12:00:00");
@@ -19,8 +19,11 @@ export const shift = (m, n) => {
   d.setMonth(d.getMonth() + n);
   return iso(d).slice(0, 7);
 };
-export const days = (m) =>
-  new Date(asDate(m).getFullYear(), asDate(m).getMonth() + 1, 0).getDate();
+export const days = (m) => {
+  const date = asDate(m);
+  date.setMonth(date.getMonth() + 1, 0);
+  return date.getDate();
+};
 export const stamp = (m, day) => m + "-" + pad(Math.min(days(m), Number(day)));
 export const monthName = (m, year = false) =>
   asDate(m).toLocaleDateString("en-US", {

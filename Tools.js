@@ -1097,7 +1097,7 @@ export function Companion() {
         f && (
           <Btn
             label="Chat menu"
-            disabled={busy}
+            disabled={busy || listening}
             style={s.round}
             onPress={() => show("Chat menu")}
           >
@@ -1126,13 +1126,14 @@ export function Companion() {
               </View>
             </View>
           )}
-          {!!f && !!query && !photo && navigateIntent(db, query) && (
+          {!listening && !!f && !!query && !photo && navigateIntent(db, query) && (
             <Link
               title="Open matching tool"
               press={() => go(...navigateIntent(db, query))}
             />
           )}
-          {!messages.length && (
+          {listening && <T size={13} c={gray}>Your device may use online speech recognition.</T>}
+          {!listening && !messages.length && (
             <T size={13} c={gray}>
               {f
                 ? "Online AI uses your budget summary and recent chat."
@@ -1153,15 +1154,16 @@ export function Companion() {
               },
             ]}
           >
-            <Btn
+            {!listening && <Btn
               label="Attach photo"
               disabled={!f || busy || picking}
               onPress={choosePhoto}
               style={s.round}
             >
               <ImagePlus size={22} color={ink} />
-            </Btn>
-            <Dictate onListening={onListening} type={(speech) => type(current => appendSpeech(current, speech))} busy={busy} notify={notify} />
+            </Btn>}
+            <Dictate onListening={onListening} type={(speech) => type(current => appendSpeech(current, speech))} busy={busy || picking} notify={notify} />
+            {!listening && <>
             <TextInput
               accessibilityLabel="Question"
               editable={!busy}
@@ -1193,6 +1195,7 @@ export function Companion() {
             >
               <Send color={query.trim() || photo ? white : gray} size={21} />
             </Btn>
+            </>}
           </View>
         </>
       }

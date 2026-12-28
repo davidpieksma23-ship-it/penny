@@ -84,7 +84,26 @@ export function recentTurns(messages, retryId) {
     .filter((v) => v.answer && v.question)
     .slice(-6)
     .map((v) => ({
-      question: v.question.slice(0, 360),
-      answer: cleanReply(v.answer).slice(0, 480),
+      question: v.question.slice(0, questionLimit),
+      answer: cleanReply(v.answer).slice(-3000),
     }));
+}
+
+export const questionLimit = 12000;
+export function appendSpeech(draft, speech) {
+  return [draft.trimEnd(), speech.trim()].filter(Boolean).join(" ");
+}
+
+// A single amount after a compound question cannot safely be split.
+export function clarifyAmount(question, previous) {
+  const value = question.trim();
+  if (!/^\d[\d,]*(?:\.\d{1,2})?$/.test(value)) return;
+  const questions = previous?.answer?.match(/[^?\n]*\?/g) || [];
+  const last = questions.at(-1) || "";
+  const pair = last.match(/\b(?:on|for) ([a-z][a-z -]{0,32}?) and ([a-z][a-z -]{0,32}?)(?: monthly| weekly| each month| per month| a month)?\?$/i);
+  if (pair) {
+    return "Is " + value + " for " + pair[1] + " and " + pair[2] + " combined, or just one of them? You can give each amount separately.";
+  }
+  if (questions.length > 1)
+    return "Which of those questions does " + value + " answer? A short label with the amount is enough.";
 }

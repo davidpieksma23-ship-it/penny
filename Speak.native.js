@@ -6,7 +6,7 @@ import {
 import { Mic, Square } from "lucide-react-native";
 import { Btn, s, ink, T, useApp } from "./ui";
 import { Alert } from "react-native";
-export function Dictate({ beforeStart, type, notify, busy }) {
+export function Dictate({ beforeStart, type, notify, busy, onListening }) {
   const [active, set] = useState(false),
     alive = useRef(true),
     { db } = useApp();
@@ -19,14 +19,15 @@ export function Dictate({ beforeStart, type, notify, busy }) {
       } catch {}
     };
   }, []);
-  listen("end", () => set(false));
+  listen("end", () => { set(false); onListening(false); });
   listen("error", () => {
     set(false);
+    onListening(false);
     notify("Voice input unavailable. Type your question instead.");
   });
   listen("result", (e) => {
     if (e.isFinal && e.results?.[0]?.transcript) {
-      type(e.results[0].transcript.slice(0, 3000));
+      type(e.results[0].transcript);
       notify("Review your question before sending.");
     }
   });
@@ -36,8 +37,9 @@ export function Dictate({ beforeStart, type, notify, busy }) {
       if (!(await speech.requestPermissionsAsync()).granted)
         return notify("Microphone access is off. You can type instead.");
       if (!alive.current) return;
-      speech.start({ lang: db.locale || "en-US", interimResults: false });
+      speech.start({ lang: db.locale || "en-US", continuous: true, interimResults: false });
       set(true);
+      onListening(true);
       notify("Listening…");
     } catch {
       set(false);
@@ -53,6 +55,7 @@ export function Dictate({ beforeStart, type, notify, busy }) {
       onPress={() => {
         if (active) {
           speech.stop();
+          notify("Review your question before sending.");
           return;
         }
         Alert.alert(

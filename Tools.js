@@ -37,6 +37,7 @@ import {
   stickerFor,
   threads,
   recentTurns,
+  appendSpeech, clarifyAmount, questionLimit,
 } from "./chat";
 import { Menu, Send, ChevronLeft, ImagePlus } from "lucide-react-native";
 import { TextInput, Image } from "react-native";
@@ -813,6 +814,7 @@ export function Companion() {
       pick(false);
     }
   }
+  const [listening, onListening] = useState(false);
   const [query, type] = useState(p.question || ""),
     [menu, show] = useState(""),
     [search, find] = useState(""),
@@ -853,7 +855,9 @@ export function Companion() {
       retry?.question ||
       query.trim() ||
       (image ? "Help me understand this photo." : "");
-    if (busy || picking || !question) return;
+    if (busy || listening || picking || !question) return;
+    if (question.length > questionLimit)
+      return notify("This draft exceeds 12,000 characters. Split it into two messages. Your draft is still here.");
     const destination = !retry && !image && navigateIntent(db, question);
     if (f && destination && /^(open|show|take me|go to)/i.test(question))
       return go(...destination);
@@ -891,12 +895,11 @@ export function Companion() {
           money(-f.free) +
           " gap is a budget calculation, not proof of debt. Open Home → Check savings. If that money is separate, select its account and confirm the correction.",
       };
-    if (!plan && question.length > 360) {
-      notify(
-        "I couldn't organize that message locally. Keep your balances and expenses together, or ask a shorter online question.",
-      );
-      return;
-    }
+    const clarification = !image && !retry && !plan && clarifyAmount(question, previous);
+    if (clarification) plan = { answer: clarification };
+    // Give the coach the full description when the local grammar has no preview.
+    if (f && question.length > 360 && plan?.lines?.length === 0 && !plan.draft && !plan.change)
+      plan = null;
     if (setup && plan?.change) {
       plan = plan.change.wallets
         ? {
@@ -1158,14 +1161,13 @@ export function Companion() {
             >
               <ImagePlus size={22} color={ink} />
             </Btn>
-            <Dictate type={type} busy={busy} notify={notify} />
+            <Dictate onListening={onListening} type={(speech) => type(current => appendSpeech(current, speech))} busy={busy} notify={notify} />
             <TextInput
               accessibilityLabel="Question"
               editable={!busy}
               value={query}
               onChangeText={type}
               multiline
-              maxLength={3000}
               submitBehavior="submit"
               onSubmitEditing={() => send()}
               placeholder="Ask Penny…"
@@ -1182,7 +1184,7 @@ export function Companion() {
             />
             <Btn
               label="Send"
-              disabled={busy || picking || (!query.trim() && !photo)}
+              disabled={listening || busy || picking || (!query.trim() && !photo)}
               onPress={() => send()}
               style={[
                 s.round,

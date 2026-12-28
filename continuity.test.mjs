@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { recentTurns } from "./chat.js";
+import { recentTurns, appendSpeech, clarifyAmount, questionLimit } from "./chat.js";
 import { example } from "./data.js";
 import { request } from "./cloud.js";
 import { signInPlan } from "./recovery.js";
@@ -118,8 +118,9 @@ test("authenticated photo and guidance API only pass bounded message text and sc
     await post("chat-photo", { photo: "data:image/jpeg;base64,/9j/AA==" }),
     { id },
   );
+  const long = "Monthly costs and income. ".repeat(160) + "Food 3000";
   const history = Array(9).fill({
-    question: "How much?",
+    question: long,
     answer: "500",
     note: "private",
   });
@@ -136,6 +137,10 @@ test("authenticated photo and guidance API only pass bounded message text and sc
   };
   await post("guidance", { question: "And now?", summary });
   assert.equal(context.summary.history.length, 6);
+  assert.equal(context.summary.history.at(-1).question, long);
+  await post("guidance", { question: long, summary });
+  assert.equal(context.question, long);
+  await assert.rejects(post("guidance", {question:"a".repeat(questionLimit+1),summary}), {status:400});
   assert.equal(context.summary.history[0].note, undefined);
   assert.equal(photo, "https://images.example/" + id);
   const db = {
@@ -297,4 +302,22 @@ test("unsupported monetary claims fall through to a grounded response", async ()
   }));
   const reply=await coach(JSON.stringify({question:"Rent is due",summary:{available:3000,currency:"KES",days:15}}));
   assert.match(reply,/How much is rent/);
+});
+
+test("dictated segments preserve typed details and the last follow-up", () => {
+  const intro = "Here is my monthly breakdown. ".repeat(140);
+  const question = appendSpeech(appendSpeech(intro, "Internet 4000"), "transport 1000 and food 3000");
+  const answer = "Details. ".repeat(100) + "How much do you typically spend on groceries and transport monthly?";
+  const [last] = recentTurns([{question, answer}]);
+  assert.equal(last.question, intro + "Internet 4000 transport 1000 and food 3000");
+  assert.match(clarifyAmount("3000", last), /combined/);
+  assert.equal(clarifyAmount("food 3000", last), undefined);
+  assert.equal(clarifyAmount("3000", {answer:"How much is rent?"}), undefined);
+});
+
+test("spoken subscriptions with repeated fillers retain every named amount", async () => {
+  const { chatPlan } = await import("./chatPlan.js");
+  const result = chatPlan({...example(), currency:"KES"}, "2026-12-28",
+    "Create a budget my subscriptions are internet which is for 4,000 and my y my my transport is 1,000 my food is 3,000");
+  assert.match(result.title, /internet KES 4,000, transport KES 1,000, food KES 3,000 .*KES 8,000/);
 });

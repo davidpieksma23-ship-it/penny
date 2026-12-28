@@ -27,7 +27,7 @@ const labels = {
 const cost = new RegExp(
   "\\b(" +
     Object.keys(labels).join("|") +
-    ")\\s*(?:(?:is|of|at|for|bill|or|costs|will be)\\s+|[:=]\\s*)*(\\d+(?:\\.\\d{1,2})?)(?![\\d%]|\\.\\d)",
+    ")\\s*(?:(?:which is|is|of|at|for|bill|or|costs|will be)\\s+|[:=]\\s*)*(\\d+(?:\\.\\d{1,2})?)(?![\\d%]|\\.\\d)",
   "gi",
 );
 const request =
@@ -42,6 +42,7 @@ const note =
 export function spokenText(input, currency, ignoreSymbol = false) {
   let text = input
     .trim()
+    .replace(/\bmy(?:\s+(?:y|my))+\s+/gi, "my ")
     .replace(/[’]/g, "'")
     .replace(/(\d),(?=\d{3}\b)/g, "$1");
   if (currency === "KES") {
@@ -200,6 +201,8 @@ export function spokenPlan(db, today, input, previous, parse) {
       /\b(?:(?:these|here) are )?(?:my )?(?:monthly )?(?:bills|expenses)(?: are)?\b/gi,
       " ",
     )
+    .replace(/\b(?:my )?subscriptions? (?:are|is)\b/gi, " ")
+    .replace(/\bmy(?=\s*(?:[,.;]|and\b|my\b|$))/gi, " ")
     .replace(/\b(?:and|then|also)\b/gi, " ")
     .replace(/\s+/g, " ")
     .replace(/^[ ,;.]+|[ ,;.]+$/g, "");

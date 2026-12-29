@@ -1,6 +1,24 @@
 import React, { useState, useEffect } from "react";
-import { View, Switch, NativeModules } from "react-native";
-import { ShieldCheck, LockKeyhole, Smartphone } from "lucide-react-native";
+import { TextInput, View, Switch, NativeModules } from "react-native";
+import { ReceiptCat } from "./ReceiptCat";
+import {
+  Circle,
+  ChevronDown,
+  ChevronUp,
+  ChevronRight,
+  Sparkles,
+  CircleCheck,
+  CircleAlert,
+  ArrowLeftRight,
+  Check,
+  CalendarDays,
+  Clock3,
+  Users,
+  Cloud,
+  ShieldCheck,
+  LockKeyhole,
+  Smartphone,
+} from "lucide-react-native";
 import {
   Shell,
   Row,
@@ -9,7 +27,8 @@ import {
   Field,
   Action,
   Link,
-  Chips,
+  Btn,
+  catIcon,
   Sheet,
   Notice,
   useApp,
@@ -31,6 +50,36 @@ import {
 } from "./guardLogic";
 
 const native = NativeModules.PennyMessages;
+function Rule({ icon: Icon, title, detail, value, set }) {
+  return (
+    <View
+      style={[
+        s.row,
+        {
+          gap: 12,
+          paddingVertical: 12,
+          borderBottomWidth: 1,
+          borderColor: "#32241420",
+        },
+      ]}
+    >
+      <Icon size={21} />
+      <View style={s.fill}>
+        <T b>{title}</T>
+        <T size={13} c="#605650">
+          {detail}
+        </T>
+      </View>
+      <Switch
+        accessibilityLabel={title}
+        value={value}
+        onValueChange={set}
+        trackColor={{ true: "#168878", false: "#cdc5ba" }}
+        thumbColor="#fff"
+      />
+    </View>
+  );
+}
 function Toggle({ title, value, set }) {
   return (
     <View style={s.row}>
@@ -238,136 +287,342 @@ export function PennyGuard() {
       wait(false);
     }
   }
-  const options = (
-    <>
-      {mode === 1 && (
-        <>
-          <Toggle title="Lock until month end" value={untilEnd} set={hold} />
-          {!untilEnd && (
-            <>
-              <Toggle title="72-hour cooldown" value={cool} set={delay} />
-              <Field
-                label="Partner email (optional)"
-                value={partner}
-                set={assign}
-                placeholder="Their Penny account email"
-              />
-              <T size={14}>
-                Your partner signs in and approves your request using a code you
-                share. They see no balances.
-              </T>
-            </>
+  const { appearance: theme } = useApp();
+  const [typing, focus] = useState(false);
+  const [expanded, expand] = useState(false);
+  const [invite, invitePartner] = useState(false);
+  const Category = catIcon(cat);
+  const rule = g?.untilEnd
+    ? "Until month end"
+    : g?.hours
+      ? g.hours + "h cooldown" + (g.partner ? " + partner" : "")
+      : "Partner approval";
+  const sum = limits.reduce((a, b) => a + cents(b), 0);
+  const divider = { borderTopWidth: 1, borderColor: "#35261222" };
+  const small = { fontSize: 12, letterSpacing: 1.1 };
+  const card = { padding: 20, borderRadius: 25, gap: 14 };
+  const muted = "#605650";
+  const danger = "#a12839";
+  const savings = cents(limits.at(-1));
+  const monthly = (
+    <Panel tone={g ? 4 : 3} style={card}>
+      <View style={[s.row, { gap: 16 }]}>
+        <View style={[s.fill, { gap: 4 }]}>
+          <T b style={small}>
+            {monthName(g?.month || month, true).toUpperCase()}
+          </T>
+          <T b size={29} adjustsFontSizeToFit numberOfLines={1}>
+            {db.hidden ? "••••" : money(major(sum))}
+          </T>
+          <T size={14}>{g ? g.mode + " lock · " + rule : "Monthly budget"}</T>
+        </View>
+        <View
+          style={[
+            s.center,
+            {
+              width: 74,
+              height: 74,
+              borderRadius: 38,
+              backgroundColor: "#ffffff66",
+              transform: [{ rotate: "9deg" }],
+            },
+          ]}
+        >
+          <ShieldCheck
+            size={50}
+            color={theme.ink}
+            fill={theme.colors[0]}
+            strokeWidth={1.7}
+          />
+          <Sparkles
+            size={19}
+            fill="white"
+            style={{ position: "absolute", top: -2, right: 0 }}
+          />
+        </View>
+      </View>
+      {!!sum && !db.hidden && (
+        <View style={{ flexDirection: "row", gap: 4 }}>
+          {[sum - savings, savings].map(
+            (v, i) =>
+              v > 0 && (
+                <View
+                  key={i}
+                  style={{
+                    flex: v,
+                    height: 9,
+                    borderRadius: 6,
+                    backgroundColor: i ? theme.chart : theme.accent,
+                  }}
+                />
+              ),
           )}
-        </>
+        </View>
       )}
-    </>
+      <View style={[s.split, { flexWrap: "wrap", gap: 8 }]}>
+        {["Spending", "Savings"].map((label, i) => (
+          <View key={label} style={[s.row, { gap: 5 }]}>
+            <View
+              style={{
+                height: 8,
+                width: 8,
+                borderRadius: 5,
+                backgroundColor: i ? theme.chart : theme.accent,
+              }}
+            />
+            <T size={14}>
+              {label} ·{" "}
+              {db.hidden ? "•••" : money(major(i ? savings : sum - savings))}
+            </T>
+          </View>
+        ))}
+      </View>
+    </Panel>
   );
+  function meter(label, n, color) {
+    const available = Math.max(0, n),
+      missing = Math.max(0, cents(+value) - n);
+    return (
+      <View style={{ gap: 7 }}>
+        <View style={s.split}>
+          <T b style={s.fill}>
+            {label}
+          </T>
+          <T size={14}>{fmt(available)} left</T>
+        </View>
+        <View
+          style={{
+            backgroundColor: "#382a1815",
+            height: 8,
+            borderRadius: 9,
+            overflow: "hidden",
+          }}
+        >
+          <View
+            style={{
+              backgroundColor: color,
+              width: Math.min(100, (100 * available) / cents(+value)) + "%",
+              height: 8,
+              borderRadius: 9,
+            }}
+          />
+        </View>
+        {missing > 0 && (
+          <T size={14} c={danger}>
+            {fmt(missing)} short
+          </T>
+        )}
+      </View>
+    );
+  }
   return (
     <Shell title="Penny Guard">
-      <Panel tone={g ? 4 : 0}>
-        <View style={s.row}>
-          <ShieldCheck />
-          <H size={21}>{g ? g.mode + " lock" : "Check before paying"}</H>
-        </View>
-        <T>
-          {g
-            ? monthName(g.month, true) +
-              " · " +
-              (g.cloud ? "Penny Cloud" : "This device") +
-              " · " +
-              (g.untilEnd
-                ? "Until month end"
-                : (g.hours ? g.hours + "h cooldown" : "Partner approval") +
-                  (g.partner && g.hours ? " + partner" : ""))
-            : "Check your category and cash before opening a payment app."}
-        </T>
-      </Panel>
-      <Chips
-        items={["Payment", "Commitment", "Partner"]}
-        index={tab}
-        change={(i) => {
-          show(i);
-          tell("");
+      <View
+        style={{
+          flexDirection: "row",
+          borderBottomWidth: 1,
+          borderColor: "#39281d22",
+          marginBottom: 6,
         }}
-      />
+      >
+        {["Payment", "Commitment", "Partner"].map((text, i) => (
+          <Btn
+            key={text}
+            label={text}
+            selected={tab === i}
+            outer={{ flex: i === 1 ? 1.35 : 1 }}
+            onPress={() => {
+              show(i);
+              tell("");
+            }}
+            style={[
+              s.center,
+              {
+                minHeight: 46,
+                borderBottomWidth: 3,
+                borderColor: tab === i ? theme.accent : "transparent",
+              },
+            ]}
+          >
+            <T b size={15} c={tab === i ? theme.ink : muted}>
+              {text}
+            </T>
+          </Btn>
+        ))}
+      </View>
       <Notice text={busy ? "Checking your budget…" : note} />
       {tab === 0 && (
         <>
-          <Field
-            label={"Payment amount · " + db.currency}
-            number
-            value={amount}
-            set={(v) => {
-              type(v);
-              source(-1);
-              tell("");
-            }}
-          />
-          {overAll && !check && (
-            <Panel tone={1}>
-              <T b>
-                No category has that much left. Choose the purpose to review
-                your options.
-              </T>
-            </Panel>
-          )}
-          <Row
-            title="What is it for?"
-            value={names[cat] || "Choose"}
-            press={() =>
-              choose("Category", names, cat, (i) => {
-                pick(i);
-                source(-1);
-                tell("");
-              })
-            }
-          />
-          {check && (
-            <Panel
-              tone={check.ok ? 4 : 1}
-              style={!check.ok && { borderWidth: 2, borderColor: "#bb3737" }}
+          <Panel tone={check?.ok ? 4 : 0} style={card}>
+            <View style={s.row}>
+              <View style={[s.fill, { gap: 5 }]}>
+                <T b style={small}>
+                  PAYMENT AMOUNT
+                </T>
+                <View style={s.row}>
+                  <T b size={19}>
+                    {db.currency}
+                  </T>
+                  <TextInput
+                    accessibilityLabel={"Payment amount · " + db.currency}
+                    keyboardType="decimal-pad"
+                    maxLength={12}
+                    placeholder="0"
+                    placeholderTextColor="#927933"
+                    style={[
+                      s.input,
+                      {
+                        fontSize:
+                          value.length > 9 ? 17 : value.length > 6 ? 22 : 35,
+                        minHeight: 48,
+                      },
+                    ]}
+                    value={
+                      typing || !valid(value)
+                        ? amount
+                        : Number(value).toLocaleString("en-US", {
+                            maximumFractionDigits: 2,
+                          })
+                    }
+                    onFocus={() => focus(true)}
+                    onBlur={() => focus(false)}
+                    onChangeText={(v) => {
+                      type(v);
+                      expand(false);
+                      source(-1);
+                      tell("");
+                    }}
+                  />
+                </View>
+              </View>
+              {db.showPenny !== false && <ReceiptCat size={83} />}
+            </View>
+            <Btn
+              label="What is it for?"
+              onPress={() =>
+                choose("Category", names, cat, (i) => {
+                  pick(i);
+                  source(-1);
+                  tell("");
+                })
+              }
+              style={[s.row, divider, { paddingTop: 14, minHeight: 46 }]}
             >
-              <H size={21}>
-                {check.ok ? "Within your plan" : "Pause before paying"}
-              </H>
-              <T>
-                {names[cat]} · {fmt(check.free[cat])} left after spending and
-                unpaid bills.
+              <Category size={20} color={theme.ink} />
+              <T b style={s.fill}>
+                {names[cat] || "What is it for?"}
               </T>
+              <T size={14}>{cat >= 0 ? "Change" : "Choose"}</T>
+              <ChevronDown size={18} />
+            </Btn>
+          </Panel>
+          {g && (
+            <View style={[s.row, { justifyContent: "center" }]}>
+              <LockKeyhole size={14} />
+              <T size={13}>
+                {g.mode} · {rule}
+              </T>
+            </View>
+          )}
+          {!!amount && !valid(value) && (
+            <T c={danger}>Enter a positive amount with up to two decimals.</T>
+          )}
+          {overAll && !check && (
+            <T c={danger}>
+              No category has that much left. Choose the purpose to review your
+              options.
+            </T>
+          )}
+          {check ? (
+            <View style={{ gap: 17, paddingVertical: 8 }}>
+              <View style={s.row}>
+                {check.ok ? (
+                  <ShieldCheck color="#146653" />
+                ) : (
+                  <CircleAlert color={danger} />
+                )}
+                <H size={22} c={check.ok ? "#146653" : danger}>
+                  {check.ok ? "Within your plan" : "Pause before paying"}
+                </H>
+              </View>
+              {meter(names[cat], check.free[cat], theme.accent)}
               {check.cashGap === null ? (
                 <T>Confirm your accounts before paying.</T>
               ) : (
-                check.cashGap > 0 && (
-                  <T b>
-                    Short by {fmt(check.cashGap)} in spendable cash. Moving
-                    limits won’t add cash.
-                  </T>
-                )
+                meter("Spendable cash", check.cashAvailable, theme.chart)
               )}
+              <T size={14} c={muted}>
+                {check.cashGap > 0
+                  ? "Lower the amount or wait for more cash. Moving category limits won’t cover the cash gap."
+                  : "Category balances account for spending and unpaid bills."}
+              </T>
               {check.gap > 0 && (
                 <>
-                  <T b>
-                    Move {fmt(check.gap)} into {names[cat]} or reduce the
-                    payment.
-                  </T>
-                  {names.map(
-                    (name, i) =>
-                      i !== cat &&
-                      check.free[i] > 0 && (
-                        <Row
-                          key={i}
-                          title={"From " + name}
-                          value={fmt(check.free[i])}
-                          press={() => source(i)}
+                  <Btn
+                    label="Move money"
+                    style={[s.row, divider, { paddingTop: 16 }]}
+                    onPress={() => expand(!expanded)}
+                  >
+                    <ArrowLeftRight size={20} />
+                    <T b size={18} style={s.fill}>
+                      Move money
+                    </T>
+                    {(check.cashGap > 0 ? !expanded : expanded) ? (
+                      <ChevronDown />
+                    ) : (
+                      <ChevronUp />
+                    )}
+                  </Btn>
+                  {(check.cashGap > 0 ? expanded : !expanded) && (
+                    <>
+                      {names.map((name, i) => {
+                        if (i === cat || check.free[i] <= 0) return null;
+                        const Icon = catIcon(i);
+                        return (
+                          <Btn
+                            key={name}
+                            label={"From " + name}
+                            onPress={() => source(i)}
+                            style={[s.row, { minHeight: 45 }]}
+                          >
+                            <View
+                              style={[
+                                s.center,
+                                {
+                                  backgroundColor: theme.tones[i % 5],
+                                  width: 40,
+                                  height: 40,
+                                  borderRadius: 14,
+                                },
+                              ]}
+                            >
+                              <Icon size={21} color={theme.ink} />
+                            </View>
+                            <T b style={s.fill}>
+                              {name}
+                            </T>
+                            <T>{fmt(check.free[i])}</T>
+                            {from === i ? (
+                              <Check size={19} />
+                            ) : (
+                              <ChevronRight size={18} />
+                            )}
+                          </Btn>
+                        );
+                      })}
+                      {!check.free.some((v, i) => i !== cat && v > 0) && (
+                        <T>No other category has funds to move.</T>
+                      )}
+                      {transfer > 0 && (
+                        <Action
+                          disabled={busy}
+                          title={
+                            "Move " + fmt(transfer) + " from " + names[from]
+                          }
+                          press={() => open("move")}
                         />
-                      ),
-                  )}
-                  {transfer > 0 && (
-                    <Action
-                      disabled={busy}
-                      title={"Move " + fmt(transfer) + " from " + names[from]}
-                      press={() => open("move")}
-                    />
+                      )}
+                    </>
                   )}
                 </>
               )}
@@ -377,44 +632,128 @@ export function PennyGuard() {
                   press={() => open("emergency")}
                 />
               )}
-            </Panel>
+            </View>
+          ) : (
+            !overAll && (
+              <T c={muted}>
+                Enter the amount and pick a category to check your budget before
+                paying.
+              </T>
+            )
           )}
           <Launchers allowed={check?.ok} />
-          <T size={14}>
-            This check does not send money or block payments outside Penny.
+          <T size={13} c={muted}>
+            Penny checks your plan. You still control payments in other apps.
           </T>
         </>
       )}
       {tab === 1 && (
         <>
+          {monthly}
           {!g ? (
-            <Panel tone={3}>
-              <H size={20}>{monthName(month, true)}</H>
-              <Chips
-                items={["Strict", "Maximum"]}
-                index={mode}
-                change={level}
-              />
-              <T>
-                {mode
-                  ? "Choose how early unlocking works."
-                  : "Wait 24 hours after requesting an early unlock."}
-              </T>
-              {options}
-              <T>
-                {signed
-                  ? "Cloud lock · " + syncStatus
-                  : "Device only · Sign in before locking for protection after reinstall."}
-              </T>
+            <>
+              <H size={21}>Choose your protection</H>
+              <View style={{ flexDirection: "row", gap: 10 }}>
+                {["Strict", "Maximum"].map((title, i) => (
+                  <Btn
+                    key={title}
+                    label={title}
+                    selected={mode === i}
+                    outer={s.fill}
+                    onPress={() => level(i)}
+                    style={{
+                      gap: 6,
+                      padding: 13,
+                      borderWidth: 1.5,
+                      borderColor: i === mode ? theme.ink : "#32241428",
+                      borderRadius: 18,
+                      backgroundColor:
+                        mode === i ? theme.tones[0] : "transparent",
+                    }}
+                  >
+                    <View style={s.split}>
+                      <T b size={17}>
+                        {title}
+                      </T>
+                      {mode === i ? (
+                        <CircleCheck size={19} />
+                      ) : (
+                        <Circle size={19} color={muted} />
+                      )}
+                    </View>
+                    <T size={13}>{i ? "Custom rules" : "24-hour wait"}</T>
+                  </Btn>
+                ))}
+              </View>
+              {mode === 1 ? (
+                <View style={{ gap: 4 }}>
+                  <Rule
+                    icon={CalendarDays}
+                    title="Until month end"
+                    detail="Emergency unlock only"
+                    value={untilEnd}
+                    set={hold}
+                  />
+                  {!untilEnd && (
+                    <>
+                      <Rule
+                        icon={Clock3}
+                        title="72-hour cooldown"
+                        detail="Starts when you ask to unlock"
+                        value={cool}
+                        set={delay}
+                      />
+                      <Rule
+                        icon={Users}
+                        title="Partner approval"
+                        detail="A trusted person approves early unlocks"
+                        value={invite}
+                        set={(v) => {
+                          invitePartner(v);
+                          if (!v) assign("");
+                        }}
+                      />
+                      {invite && (
+                        <Field
+                          label="Partner email"
+                          value={partner}
+                          set={assign}
+                          placeholder="Their Penny account email"
+                        />
+                      )}
+                      {invite && (
+                        <T size={14}>
+                          Share your request code with your partner. They won’t
+                          see your balances.
+                        </T>
+                      )}
+                    </>
+                  )}
+                </View>
+              ) : (
+                <T>Wait 24 hours after requesting an early unlock.</T>
+              )}
+              <View style={s.row}>
+                {signed ? <Cloud size={18} /> : <Smartphone size={18} />}
+                <T size={13} c={muted} style={s.fill}>
+                  {signed
+                    ? "Penny Cloud · " + syncStatus
+                    : "Device only. Sign in before locking to keep your commitment after reinstalling."}
+                </T>
+              </View>
               <Action
-                disabled={busy || signed === null}
+                disabled={
+                  busy ||
+                  signed === null ||
+                  !!(mode && !untilEnd && invite && !partner.trim())
+                }
                 title="Review commitment"
                 press={() => open("lock")}
               />
-            </Panel>
+            </>
           ) : (
             <>
-              <Panel tone={2}>
+              <View style={{ gap: 14 }}>
                 <H size={19}>
                   Locked until {new Date(g.end).toLocaleDateString()}
                 </H>
@@ -460,7 +799,7 @@ export function PennyGuard() {
                 {g.cloud && (
                   <Link title="Check expiry" press={() => act("expiry")} />
                 )}
-              </Panel>
+              </View>
               <Link title="Emergency unlock" press={() => open("emergency")} />
             </>
           )}

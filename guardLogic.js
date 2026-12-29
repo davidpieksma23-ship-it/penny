@@ -32,7 +32,13 @@ export function assess(db, day, cat, amount) {
   const gap = Math.max(0, amount - free[cat]);
   const cashGap =
     available == null ? null : Math.max(0, amount - cents(available));
-  return { gap, cashGap, free, ok: !gap && cashGap === 0 };
+  return {
+    gap,
+    cashGap,
+    cashAvailable: available == null ? null : cents(available),
+    free,
+    ok: !gap && cashGap === 0,
+  };
 }
 export function redistribute(db, day, from, to, amount) {
   const free = room(db, day),

@@ -1,7 +1,7 @@
 import { currencies } from "./currencies";
 import { CurrencyPicker } from "./CurrencyPicker";
-import {RateMonitor} from "./SavingsRate";
-import {Templates} from "./Templates";
+import { RateMonitor } from "./SavingsRate";
+import { Templates } from "./Templates";
 import { resolveTheme } from "./palettes";
 import { processInbox } from "./mobileLedger";
 import { Launch } from "./Launch";
@@ -471,6 +471,10 @@ function BudgetApp() {
   // Native capture queues receipts while closed. Only the unlocked budget writes the ledger.
   const mobile = user?.mobileLedger;
   useEffect(() => {
+    if (user && !demo && !mobile)
+      NativeModules.PennyMessages?.smartPlaces?.(false).catch(() => {});
+  }, [!!user, demo, mobile]);
+  useEffect(() => {
     const bridge = NativeModules.PennyMessages;
     if (!bridge || !mobile || !ready || demo || locked || inAuth) return;
     let live = true,
@@ -491,7 +495,7 @@ function BudgetApp() {
         if (
           JSON.parse(state.queue).some(
             (t) =>
-              Date.now() - t.receivedAt < 12000 &&
+              Date.now() - t.receivedAt < (t.checkingPlace ? 70000 : 12000) &&
               !currentBudget.current.rows.some((r) => r.sourceId === t.id),
           )
         )
@@ -792,11 +796,15 @@ function BudgetApp() {
             !locked &&
             (modal.items === currencies ? (
               <Sheet title="Currency" close={() => popup(null)} scroll={false}>
-                <CurrencyPicker selected={modal.selected} pick={pick} settings={modal.title !== "Currency"} />
+                <CurrencyPicker
+                  selected={modal.selected}
+                  pick={pick}
+                  settings={modal.title !== "Currency"}
+                />
               </Sheet>
             ) : /^(select |choose |from |to )?account$/i.test(modal.title) &&
-            modal.items?.length &&
-            modal.items.every((n) => db.accounts.includes(n)) ? (
+              modal.items?.length &&
+              modal.items.every((n) => db.accounts.includes(n)) ? (
               <Choices
                 title={modal.title}
                 names={modal.items}

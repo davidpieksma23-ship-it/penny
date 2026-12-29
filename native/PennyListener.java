@@ -162,6 +162,7 @@ public class PennyListener extends NotificationListenerService {
  if(!d.fee.isEmpty())entry.put("fee",Double.parseDouble(d.fee));
  if(d.outstanding!=null)entry.put("outstanding",Double.parseDouble(d.outstanding));
  if(d.savingsBalance!=null&&!d.savingsBalance.isEmpty())entry.put("savingsBalance",Double.parseDouble(d.savingsBalance));
+ if(d.kind.equals("expense")&&d.direct&&p.getBoolean("smartPlaces",false))entry.put("smartPlace",true);
  list.put(entry);
 
  p.edit().putLong("detected",System.currentTimeMillis()).putString("queue",list.toString()).putString("seen",id+seen.substring(0,Math.min(4400,seen.length()))).apply();

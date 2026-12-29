@@ -6,7 +6,7 @@ import android.net.*;
 import android.os.*;
 import org.json.*;
 
-// A single, bounded fix per payment. Foreground eligibility never survives process death.
+// A payment fix and one optional movement check. Foreground eligibility never survives process death.
 final class PennyPin {
  static volatile boolean foreground;
  static boolean precise(Context c){
@@ -43,12 +43,13 @@ final class PennyPin {
          if(usable(last,time)&&(best==null||last.getAccuracy()<best.getAccuracy()))best=last;
        }catch(RuntimeException ignored){}
      }
-     if(best!=null){update(c,p,id,"saved",best);return;}
+     if(best!=null&&best.getAccuracy()<=12&&System.currentTimeMillis()-best.getTime()<5000){update(c,p,id,"saved",best);return;}
+     final Location fallback=best;
      update(c,p,id,"locating",null);
      Handler main=new Handler(Looper.getMainLooper());
      // Listen on several providers because indoors GPS alone often times out.
      class Request implements LocationListener,Runnable{
-       boolean done;
+       boolean done; Location candidate=fallback;
        void finish(Location fix){
          if(done)return;
          done=true;
@@ -56,8 +57,11 @@ final class PennyPin {
          try{manager.removeUpdates(this);}catch(RuntimeException ignored){}
          update(c,p,id,fix==null?"unavailable":"saved",fix);
        }
-       public void run(){finish(null);}
-       public void onLocationChanged(Location fix){if(usable(fix,time))finish(fix);}
+       public void run(){finish(usable(candidate,time)?candidate:null);}
+       public void onLocationChanged(Location fix){if(usable(fix,time)){
+         if(candidate==null||candidate.getAccuracy()>fix.getAccuracy())candidate=fix;
+         if(fix.getAccuracy()<=12)finish(fix);
+       }}
        public void onProviderEnabled(String name){}
        public void onProviderDisabled(String name){}
        public void onStatusChanged(String name,int status,Bundle extras){}
@@ -85,8 +89,25 @@ final class PennyPin {
          if(fix!=null){
            if(!allowed(c,p))state="permission";
            else if(!online(c))state="offline";
-           else draft.put("purchasePin",new JSONArray().put(Math.round(fix.getLatitude()*10000)/10000d)
-             .put(Math.round(fix.getLongitude()*10000)/10000d));
+           else {
+             draft.put("purchasePin",new JSONArray().put(Math.round(fix.getLatitude()*1000000)/1000000d)
+               .put(Math.round(fix.getLongitude()*1000000)/1000000d)).put("pinAccuracy",Math.ceil(fix.getAccuracy()));
+             if(draft.optBoolean("smartPlace")&&fix.getAccuracy()<=35&&
+                 Math.abs(fix.getTime()-draft.optLong("receivedAt"))<=15000&&eligible(c,p)){
+               draft.put("checkingPlace",true);
+               Context app=c.getApplicationContext();
+               new Handler(Looper.getMainLooper()).postDelayed(()->second(app,p,id,fix),50000);
+               if(Geocoder.isPresent())new Thread(()->{
+                 try{
+                   if(!pending(app,p,id))return;
+                   java.util.List<Address> results=new Geocoder(app).getFromLocation(fix.getLatitude(),fix.getLongitude(),1);
+                   if(results==null||results.isEmpty())return;
+                   String name=results.get(0).getFeatureName();
+                   if(name!=null&&name.length()<=80&&!name.matches("[0-9]+"))patch(app,p,id,"nearbyPlace",name);
+                 }catch(Exception ignored){}
+               }).start();
+             }
+           }
          }
          draft.put("pinState",state).put("pinUpdated",System.currentTimeMillis());
          p.edit().putString("queue",list.toString()).apply();
@@ -94,5 +115,64 @@ final class PennyPin {
        }
      }
    }catch(Exception ignored){}
+ }
+
+ static boolean eligible(Context c,SharedPreferences p){
+   return p.getBoolean("smartPlaces",false)&&allowed(c,p);
+ }
+ static boolean pending(Context c,SharedPreferences p,String id){
+   return patch(c,p,id,null,null);
+ }
+ static boolean patch(Context c,SharedPreferences p,String id,String key,Object value){
+   synchronized(PennyListener.class){
+     try{
+       if(!eligible(c,p))return false;
+       JSONArray list=new JSONArray(p.getString("queue","[]"));
+       for(int i=0;i<list.length();i++){
+         JSONObject d=list.getJSONObject(i);
+         if(!id.equals(d.optString("id"))||!d.optBoolean("checkingPlace")||
+             System.currentTimeMillis()-d.optLong("receivedAt")>70000)continue;
+         if(key!=null){
+           d.put(key,value);
+           if(key.equals("motionMeters"))d.put("checkingPlace",false);
+           p.edit().putString("queue",list.toString()).apply();
+         }
+         return true;
+       }
+     }catch(Exception ignored){}
+     return false;
+   }
+ }
+ static void second(Context c,SharedPreferences p,String id,Location first){
+   if(!pending(c,p,id))return;
+   LocationManager manager=c.getSystemService(LocationManager.class);
+   Handler main=new Handler(Looper.getMainLooper());
+   long started=System.currentTimeMillis();
+   class Check implements LocationListener,Runnable{
+     boolean done;
+     public void run(){
+       done=true;
+       main.removeCallbacks(this);
+       try{manager.removeUpdates(this);}catch(RuntimeException ignored){}
+     }
+     public void onLocationChanged(Location next){
+       if(done||!usable(next,started)||next.getAccuracy()>25||
+           next.getTime()<started-3000||next.getTime()-first.getTime()<35000)return;
+       run();
+       // Retain only displacement, never the second coordinates.
+       patch(c,p,id,"motionMeters",Math.round(first.distanceTo(next)));
+     }
+     public void onProviderEnabled(String name){}
+     public void onProviderDisabled(String name){}
+     public void onStatusChanged(String name,int status,Bundle extras){}
+   }
+   Check check=new Check();
+   main.postDelayed(check,8000);
+   for(String source:new String[]{"fused","gps","network"}){
+     try{
+       if(manager.isProviderEnabled(source)&&pending(c,p,id))
+         manager.requestLocationUpdates(source,1000L,0f,check,Looper.getMainLooper());
+     }catch(RuntimeException ignored){}
+   }
  }
 }

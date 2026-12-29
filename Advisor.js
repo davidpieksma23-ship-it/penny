@@ -200,6 +200,7 @@ function CheckIn({ requested }) {
     unmatched,
     canNotify,
     privatePreview,
+    smartPlaces,
     device,
     sms,
     pins,
@@ -687,6 +688,65 @@ function CheckIn({ requested }) {
                   <T b size={20}>
                     Alert settings
                   </T>
+                  <AlertSetting
+                    icon={MapPin}
+                    title="Smart categories"
+                    tone={4}
+                    value={
+                      !smartPlaces
+                        ? "Off"
+                        : !precise ||
+                            db.autoPins === false ||
+                            services === false ||
+                            db.mobileLedger?.device !== device
+                          ? "Paused"
+                          : "On"
+                    }
+                  >
+                    <T>
+                      Penny checks the payment pin and looks again about a
+                      minute later. Your Android location provider may receive
+                      the first coordinates to identify nearby places. Penny
+                      keeps the distance moved on this phone, not a second pin.
+                    </T>
+                    <T>
+                      Supermarkets use Bills. Travel payments with movement use
+                      Transport. Your previous choices at the same merchant and
+                      location take priority. Unclear payments stay in drafts.
+                    </T>
+                    {db.mobileLedger?.device !== device ? (
+                      <T b>Set up automatic recording above first.</T>
+                    ) : (
+                      (!precise || db.autoPins === false) && (
+                        <T b>Enable precise pins under Location pins.</T>
+                      )
+                    )}
+                    <Action
+                      light
+                      title={
+                        smartPlaces
+                          ? "Turn off smart categories"
+                          : "Allow smart categories"
+                      }
+                      disabled={
+                        !smartPlaces &&
+                        (!precise ||
+                          db.autoPins === false ||
+                          db.mobileLedger?.device !== device)
+                      }
+                      press={async () => {
+                        try {
+                          await bridge.smartPlaces(!smartPlaces);
+                          DeviceEventEmitter.emit("PennyTransaction");
+                          tell("");
+                        } catch {
+                          tell(
+                            "Check your precise location permission and try again.",
+                          );
+                        }
+                      }}
+                    />
+                  </AlertSetting>
                   <AlertSetting
                     icon={Eye}
                     title="Transaction previews"

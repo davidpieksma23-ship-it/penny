@@ -1,3 +1,4 @@
+import { PaymentMap } from "./PaymentMap";
 import { TimeField } from "./TimeField";
 import { palette } from "./ui";
 import { AccountPicker } from "./AccountPicker";
@@ -158,17 +159,10 @@ export function Place({ t }) {
           ) : null}
         </>
       )}
-      {validPin(pin) && (
-        <Link
-          title="Check pin in Maps"
-          press={() =>
-            Linking.openURL(
-              "https://www.google.com/maps/search/?api=1&query=" +
-                pin.join(","),
-            ).catch(() => warn("Could not open Maps."))
-          }
-        />
-      )}
+      <PaymentMap
+        pin={pin}
+        accuracy={pin === t.purchasePin ? t.pinAccuracy : null}
+      />
       {previous && (
         <Link
           title={"Same branch as " + short(previous.day) + "? Reuse pin"}
@@ -208,7 +202,11 @@ export function Place({ t }) {
             (point && !validPin(point))
           )
             return warn("Enter two valid coordinates.");
-          update({ purchasePin: point || null, purchaseTime: time });
+          update({
+            purchasePin: point || null,
+            purchaseTime: time,
+            ...(point !== t.purchasePin ? { pinAccuracy: null } : {}),
+          });
           mark(point);
           write("");
           warn("Replay details saved.");

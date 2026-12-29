@@ -17,7 +17,9 @@ export function receiptProposal(db, today, item, method, cat, note) {
   if (!id || db.rows.some((r) => r.sourceId === id))
     return fail("Already recorded");
   if (currency !== db.currency)
-    return fail("Different currency. Enter the amount charged in your budget currency manually.");
+    return fail(
+      "Different currency. Enter the amount charged in your budget currency manually.",
+    );
   if (!wallets.some((w) => w.name === method))
     return fail("Choose an account.");
   if (
@@ -37,6 +39,9 @@ export function receiptProposal(db, today, item, method, cat, note) {
     ...(validPin(item.purchasePin) ? { purchasePin: item.purchasePin } : {}),
     id: uid(),
     sourceId: id,
+    ...(validPin(item.purchasePin) && item.pinAccuracy > 0
+      ? { pinAccuracy: item.pinAccuracy }
+      : {}),
     receiptTime: time,
     ...(item.mpesaBalance != null ? { mpesaAfter: item.mpesaBalance } : {}),
     ...(item.savingsBalance != null

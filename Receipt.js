@@ -1,3 +1,4 @@
+import { PaymentMap } from "./PaymentMap";
 import { serviceKey } from "./mobileServices.js";
 import React, { useState } from "react";
 import {
@@ -261,6 +262,11 @@ export function Receipt({
                   unavailable: "No accurate location fix was available.",
                 }[item.pinState] || "No location recorded with this alert"}
         </T>
+        {!!item.nearbyPlace && <T size={14}>Nearby · {item.nearbyPlace}</T>}
+        {item.motionMeters != null && (
+          <T size={14}>Movement after payment · {item.motionMeters} m</T>
+        )}
+        <PaymentMap pin={item.purchasePin} accuracy={item.pinAccuracy} />
         {!item.purchasePin && !locating && (
           <Link
             title="Location settings"

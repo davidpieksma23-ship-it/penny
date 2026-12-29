@@ -204,7 +204,7 @@ export function MobileBalances({ device }) {
               </View>
             );
           })}
-          <T b>Category for new expenses</T>
+          <T b>Default category without smart categories</T>
           <View style={s.wrap}>
             {db.names.slice(0, -1).map((name, i) => (
               <Choice

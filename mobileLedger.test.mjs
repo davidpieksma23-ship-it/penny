@@ -186,3 +186,91 @@ test("M-Shwari and KCB use separate savings wallets without requiring Ziidi", ()
       .change,
   );
 });
+
+const smart = {
+  ...paid,
+  smartPlace: true,
+  party: "NAIVAS SUPERMARKET",
+  purchasePin: [-1.2921, 36.8219],
+  pinAccuracy: 11,
+  motionMeters: 4,
+};
+test("smart expenses need two readings, a clear category and an exact balance", () => {
+  const record = (item) =>
+    checkReceipt(db, item, "phone", now).change?.rows.find(
+      (r) => r.sourceId === "p" && r.amount === paid.amount,
+    );
+  assert.equal(record(smart).cat, 3);
+  assert.equal(record(smart).pinAccuracy, 11);
+  assert.equal(record({ ...smart, party: "Uber", motionMeters: 450 }).cat, 2);
+  assert.equal(record({ ...smart, party: "Uber" }), undefined);
+  assert.equal(
+    record({ ...smart, party: "Jane", motionMeters: 500 }),
+    undefined,
+  );
+  assert.equal(
+    record({ ...smart, party: "Acacia", nearbyPlace: "Acacia supermarket" })
+      .cat,
+    3,
+  );
+  for (const patch of [
+    { mpesaBalance: 500 },
+    { motionMeters: undefined },
+    { pinAccuracy: 88 },
+    { purchasePin: null },
+    { party: "Acacia", nearbyPlace: "Unrelated supermarket" },
+  ])
+    assert.equal(record({ ...smart, ...patch }), undefined);
+  assert.match(
+    checkReceipt(
+      db,
+      { ...smart, checkingPlace: true, receivedAt: now - 15000 },
+      "phone",
+      now,
+    ).reason,
+    /movement/,
+  );
+  assert.equal(
+    processInbox(
+      db,
+      {
+        device: "phone",
+        enabled: true,
+        smartPlaces: false,
+        queue: JSON.stringify([smart]),
+      },
+      now,
+    ),
+    null,
+  );
+  assert.ok(
+    processInbox(
+      db,
+      {
+        device: "phone",
+        enabled: true,
+        smartPlaces: true,
+        queue: JSON.stringify([smart]),
+      },
+      now,
+    ),
+  );
+});
+test("a reviewed merchant at this branch can override a store default", () => {
+  const previous = {
+    id: "previous",
+    party: smart.party,
+    purchasePin: smart.purchasePin,
+    cat: 1,
+    amount: 1,
+    method: "Other",
+    day: "2025-01-01",
+  };
+  const result = checkReceipt({ ...db, rows: [previous] }, smart, "phone", now);
+  assert.equal(
+    result.change.rows.find(
+      (r) => r.sourceId === "p" && r.amount === paid.amount,
+    ).cat,
+    1,
+  );
+});

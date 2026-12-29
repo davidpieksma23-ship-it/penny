@@ -47,6 +47,15 @@ public class PennyMessagesPackage implements ReactPackage {
  }
  public String getName(){return "PennyMessages";}
  @ReactMethod public void foregroundPins(boolean enabled){PennyPin.foreground=enabled;}
+ @ReactMethod public void smartPlaces(boolean enabled,Promise promise){
+ synchronized(PennyListener.class){
+   if(enabled&&(!prefs.getBoolean("on",false)||!PennyPin.precise(ctx))){
+     promise.reject("permission","Allow precise location first.");return;
+   }
+   prefs.edit().putBoolean("smartPlaces",enabled).apply();
+ }
+ promise.resolve(true);
+ }
  @ReactMethod public void captureOptions(boolean sms, boolean pins,Promise promise){
  synchronized(PennyListener.class){
    if(!prefs.getBoolean("on",false)){promise.reject("off","Enable alerts first.");return;}
@@ -88,6 +97,7 @@ public class PennyMessagesPackage implements ReactPackage {
  }
  m.putBoolean("sms",prefs.getBoolean("sms",false)&&ctx.checkSelfPermission("android.permission.RECEIVE_SMS")==0);
  m.putBoolean("privatePreview",prefs.getBoolean("privatePreview",false));
+ m.putBoolean("smartPlaces",prefs.getBoolean("smartPlaces",false));
  m.putBoolean("precise",PennyPin.precise(ctx));
  if(android.os.Build.VERSION.SDK_INT>=28)m.putBoolean("services",ctx.getSystemService(android.location.LocationManager.class).isLocationEnabled());
  m.putBoolean("pins",prefs.getBoolean("pins",false)&&PennyPin.granted(ctx));

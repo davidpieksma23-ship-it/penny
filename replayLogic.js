@@ -26,7 +26,7 @@ export const validPin = (p) =>
   p.every(Number.isFinite) &&
   Math.abs(p[0]) <= 85 &&
   Math.abs(p[1]) <= 180;
-export function project(pins, width, height) {
+export function project(pins, width, height, maxZoom = 16) {
   const points = pins.map(([lat, lng]) => [
     (lng + 180) / 360,
     (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2,
@@ -38,7 +38,7 @@ export function project(pins, width, height) {
   const z = Math.max(
     0,
     Math.min(
-      16,
+      maxZoom,
       ...bounds.map(([a, b], i) =>
         Math.floor(Math.log2(((i ? height : width) - 62) / (256 * (b - a)))),
       ),

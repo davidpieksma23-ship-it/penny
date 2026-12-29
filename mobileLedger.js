@@ -1,3 +1,4 @@
+import { placeCategory } from "./placeCategory.js";
 import { services, serviceKey } from "./mobileServices.js";
 import { balance, cents, insufficientFunds, reconcile } from "./wallet.js";
 import { valid, iso } from "./data.js";
@@ -131,12 +132,14 @@ export function checkReceipt(db, item, device, now = Date.now()) {
     };
   if (db.rows.some((r) => r.sourceId === item.id || r.link === item.link))
     return {};
+  const place = placeCategory(db, item, now);
+  if (place?.reason) return place;
   const proposed = receiptProposal(
     db,
     iso(new Date(now)),
     item,
     cash.name,
-    plan.category,
+    place?.category ?? plan.category,
     "",
   );
   if (!proposed.change) return {};
@@ -190,6 +193,8 @@ export function processInbox(db, state, now = Date.now()) {
     (a, b) => a.time - b.time || a.receivedAt - b.receivedAt,
   );
   for (const draft of pending) {
+    if (draft.smartPlace && (!state.smartPlaces || db.autoPins === false))
+      continue;
     const result = checkReceipt(current, draft, state.device, now);
     if (result.change) current = { ...current, ...result.change };
   }

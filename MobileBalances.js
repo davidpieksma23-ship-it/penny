@@ -75,17 +75,36 @@ export function MobileBalances({ device }) {
       <T b size={20}>
         M-PESA & savings
       </T>
-      <T>
+      <T size={14}>
         {live
-          ? "Automatic recording is on for this phone. Receipts that don’t match stay in drafts."
+          ? "Auto-recording on · Unmatched payments stay in drafts."
           : "Enter your current balances once. Penny can then record matching receipts automatically."}
       </T>
       {live &&
         names
           .filter((_, i) => linked[i])
           .map((name) => (
-            <View key={name} style={[s.split, { flexWrap: "wrap" }]}>
-              <T b>{name}</T>
+            <View
+              key={name}
+              style={[
+                s.split,
+                {
+                  flexWrap: "wrap",
+                  backgroundColor: "#ffffff85",
+                  padding: 12,
+                  borderRadius: 14,
+                  gap: 6,
+                },
+              ]}
+            >
+              <View style={s.row}>
+                {name === names[0] ? (
+                  <Wallet size={18} />
+                ) : (
+                  <PiggyBank size={18} />
+                )}
+                <T b>{name}</T>
+              </View>
               <T b>
                 {db.hidden ? "••••" : money(major(balance(db, name)), true)}
               </T>

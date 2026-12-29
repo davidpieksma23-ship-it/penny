@@ -3,12 +3,34 @@ import { checkReceipt } from "./mobileLedger";
 import { Panel, Banner, Tiles } from "./Panels";
 import { pendingReceipts } from "./receiptLogic";
 import { Receipt } from "./Receipt";
-import { BellRing, ShieldCheck, Inbox, CircleAlert } from "lucide-react-native";
+import {
+  Eye,
+  MessageSquare,
+  MapPin,
+  ChevronDown,
+  ChevronUp,
+  BellRing,
+  ShieldCheck,
+  Inbox,
+  CircleAlert,
+} from "lucide-react-native";
 import * as Location from "expo-location";
 import { DeviceEventEmitter, PermissionsAndroid } from "react-native";
 import React, { useState, useEffect } from "react";
 import { Linking, NativeModules, AppState } from "react-native";
-import { T, Shell, Field, Row, Action, Link, Sheet, useApp, gray } from "./ui";
+import {
+  Btn,
+  palette,
+  T,
+  Shell,
+  Field,
+  Row,
+  Action,
+  Link,
+  Sheet,
+  useApp,
+  gray,
+} from "./ui";
 import { Select } from "./Setup";
 import { review, propose, applyProposal } from "./budgetActions";
 import { Figure, Print } from "./Paper";
@@ -110,6 +132,51 @@ const products = [
 export function Advisor() {
   const { p } = useApp();
   return <CheckIn key={p.opened || "manual"} requested={p.receiptId} />;
+}
+function AlertSetting({ icon: Icon, title, value, tone, children }) {
+  const [open, toggle] = useState(false);
+  const Arrow = open ? ChevronUp : ChevronDown;
+  const { tones } = useApp().appearance;
+  return (
+    <View
+      style={{
+        borderBottomWidth: 1,
+        borderColor: "#85745F30",
+        paddingBottom: 8,
+      }}
+    >
+      <Btn
+        label={value ? title + ", " + value : title}
+        expanded={open}
+        onPress={() => toggle(!open)}
+        style={[s.row, { minHeight: 48, gap: 10 }]}
+      >
+        <View
+          style={[
+            s.center,
+            {
+              backgroundColor: tones[tone],
+              width: 38,
+              height: 38,
+              borderRadius: 13,
+            },
+          ]}
+        >
+          <Icon size={20} color={palette.ink} />
+        </View>
+        <T b size={16} style={s.fill}>
+          {title}
+        </T>
+        {!!value && (
+          <T size={14} c={gray}>
+            {value}
+          </T>
+        )}
+        <Arrow size={18} color={palette.ink} />
+      </Btn>
+      {open && <View style={{ gap: 10, paddingVertical: 10 }}>{children}</View>}
+    </View>
+  );
 }
 function CheckIn({ requested }) {
   const { tab, opened } = useApp().p;
@@ -535,29 +602,78 @@ function CheckIn({ requested }) {
           ) : (
             <>
               <Panel tone={enabled ? (listening ? 4 : 0) : 2}>
-                <Row
-                  small
-                  style={{ backgroundColor: "transparent" }}
-                  icon={enabled && !listening ? CircleAlert : BellRing}
-                  title={
-                    enabled
-                      ? listening
-                        ? "Listening"
-                        : "Needs attention"
-                      : "Alerts are off"
-                  }
-                  sub={
-                    !enabled
-                      ? "Turn on alerts to review payments here."
-                      : sms
-                        ? "M-PESA SMS capture is on, even when Penny is closed."
-                        : !allowed
-                          ? "Allow notification access in Android settings."
-                          : !connected
-                            ? "Reconnect by turning Penny’s notification access off and on in Android settings."
-                            : "Watching for M-PESA and supported bank alerts in Messages."
-                  }
-                />
+                <View style={s.row}>
+                  <View style={[s.fill, { gap: 6 }]}>
+                    <View style={s.row}>
+                      {enabled && !listening ? (
+                        <CircleAlert size={21} />
+                      ) : (
+                        <BellRing size={21} />
+                      )}
+                      <T b size={21} style={s.fill}>
+                        {!enabled
+                          ? "Alerts off"
+                          : listening
+                            ? "Listening"
+                            : "Needs attention"}
+                      </T>
+                    </View>
+                    <T size={15}>
+                      {!enabled
+                        ? "Turn on alerts to review new payments."
+                        : sms
+                          ? allowed && connected
+                            ? "Messages and M-PESA SMS"
+                            : "M-PESA SMS only"
+                          : !allowed
+                            ? "Allow notification access in Android settings."
+                            : !connected
+                              ? "Turn Penny’s notification access off and on to reconnect."
+                              : "M-PESA and bank alerts in Messages"}
+                    </T>
+                  </View>
+                  {db.showPenny !== false && <Print id="peek" max={88} />}
+                </View>
+                {enabled && (
+                  <View
+                    style={{
+                      borderTopWidth: 1,
+                      borderColor: "#214D3828",
+                      paddingTop: 12,
+                      gap: 5,
+                    }}
+                  >
+                    <View style={s.row}>
+                      <Inbox size={17} />
+                      <T b size={15}>
+                        {pending.length
+                          ? "Latest activity"
+                          : "No drafts to review"}
+                      </T>
+                    </View>
+                    <T size={14} c={gray} accessibilityLiveRegion="polite">
+                      {unmatched > detected
+                        ? "Last alert unrecognised. Check Messages and add the payment manually."
+                        : detected
+                          ? "Last payment · " +
+                            new Date(detected).toLocaleString()
+                          : sms
+                            ? "Waiting for your next receipt."
+                            : "Keep message previews on to capture payments."}
+                    </T>
+                  </View>
+                )}
+                {enabled && (!allowed || !connected) && (
+                  <Link
+                    title="Open notification access"
+                    press={() =>
+                      bridge
+                        .configure(true)
+                        .catch(() => tell("Open Android settings."))
+                    }
+                  />
+                )}
+
                 {enabled && canNotify === false && (
                   <Link
                     title="Unblock Penny notifications"
@@ -566,34 +682,21 @@ function CheckIn({ requested }) {
                 )}
               </Panel>
               {enabled && (
-                <Panel tone={3}>
-                  <Row
-                    small
-                    style={{ backgroundColor: "transparent" }}
-                    icon={Inbox}
-                    title={
-                      pending.length ? "Latest alert" : "No payments to review"
-                    }
-                  />
-                  <T accessibilityLiveRegion="polite">
-                    {unmatched > detected
-                      ? "Penny couldn’t identify the last payment. If it was a transaction, check Messages and add it manually."
-                      : detected
-                        ? "Last payment detected · " +
-                          new Date(detected).toLocaleString()
-                        : "Waiting for a payment alert. Keep message previews on so Penny can read the amount."}
-                  </T>
-                </Panel>
-              )}
-              {enabled && (
                 <>
                   <MobileBalances device={device} />
-                  <Panel tone={4}>
-                    <T b>Transaction previews</T>
+                  <T b size={20}>
+                    Alert settings
+                  </T>
+                  <AlertSetting
+                    icon={Eye}
+                    title="Transaction previews"
+                    value={privatePreview ? "Private" : "Details"}
+                    tone={3}
+                  >
                     <T>
                       {privatePreview
-                        ? "Alerts show the transaction type without the amount or name."
-                        : "Alerts show the amount, names and reported balances when available. Your phone controls lock-screen visibility."}
+                        ? "Only the transaction type is shown."
+                        : "Alerts can show names, amounts and reported balances. Android controls lock-screen visibility."}
                     </T>
                     <Action
                       light
@@ -612,11 +715,15 @@ function CheckIn({ requested }) {
                         }
                       }}
                     />
-                  </Panel>
-                  <Panel tone={0}>
-                    <T b>M-PESA SMS · {sms ? "On" : "Off"}</T>
+                  </AlertSetting>
+                  <AlertSetting
+                    icon={MessageSquare}
+                    title="M-PESA SMS"
+                    value={sms ? "On" : "Off"}
+                    tone={0}
+                  >
                     <T>
-                      Android gives Penny access to incoming SMS. Penny checks
+                      Android grants access to incoming SMS. Penny checks
                       supported mobile money senders on this phone, even with
                       previews hidden. It never opens your inbox or saves
                       message text.
@@ -628,16 +735,26 @@ function CheckIn({ requested }) {
                       }
                       press={() => captureOption("sms")}
                     />
-                  </Panel>
-                  <Panel tone={2}>
-                    <T b>Automatic transaction pins</T>
+                  </AlertSetting>
+                  <AlertSetting
+                    icon={MapPin}
+                    title="Location pins"
+                    tone={2}
+                    value={
+                      !precise || db.autoPins === false
+                        ? "Off"
+                        : services === false
+                          ? "Paused"
+                          : pins
+                            ? "Always"
+                            : "In app"
+                    }
+                  >
+                    <T b>While Penny is open</T>
                     <T>
-                      With precise location, Penny pins new transactions while
-                      open. Pins sync with your budget.
+                      Pin new transactions with your phone’s precise location.
+                      Pins sync with your budget.
                     </T>
-                    {services === false && (
-                      <T>Turn on Location in your phone’s quick settings.</T>
-                    )}
                     <Action
                       light
                       title={
@@ -685,28 +802,21 @@ function CheckIn({ requested }) {
                         press={() => captureOption("pins")}
                       />
                     )}
-                  </Panel>
+                  </AlertSetting>
+                  {services === false && precise && db.autoPins !== false && (
+                    <T size={14}>
+                      Turn on Location in quick settings to resume pins.
+                    </T>
+                  )}
                 </>
               )}
-              <Row
-                style={{ backgroundColor: "transparent" }}
-                small
-                icon={ShieldCheck}
-                title="Your privacy"
-              />
-              <T>
-                Android notification access can expose all notifications. Penny
-                checks new M-PESA and supported bank alerts from Messages. No
-                message text is saved or sent.
-              </T>
-              <T>
-                Draft receipts stay on this phone until review. They may include
-                fees, recipient names and reported savings or loan balances.
-              </T>
-              <T b>
-                Only matching receipts can post automatically when enabled.
-                Other payments need your review.
-              </T>
+              {enabled ? (
+                <AlertSetting title="Your privacy" icon={ShieldCheck} tone={4}>
+                  <AlertPrivacy />
+                </AlertSetting>
+              ) : (
+                <AlertPrivacy />
+              )}
               <Action
                 light={enabled}
                 title={
@@ -751,18 +861,29 @@ function CheckIn({ requested }) {
               )}
             </>
           )}
-          {enabled && (!allowed || !connected) && (
-            <Link
-              title="Open notification access"
-              press={() =>
-                bridge
-                  .configure(true)
-                  .catch(() => tell("Open Android settings."))
-              }
-            />
-          )}
         </>
       )}
     </Shell>
+  );
+}
+
+function AlertPrivacy() {
+  return (
+    <>
+      {" "}
+      <T>
+        Android notification access can expose all notifications. Penny checks
+        new M-PESA and supported bank alerts from Messages. No message text is
+        saved or sent.
+      </T>
+      <T>
+        Draft receipts stay on this phone until review. They may include fees,
+        recipient names and reported savings or loan balances.
+      </T>
+      <T b>
+        Only matching receipts can post automatically when enabled. Other
+        payments need your review.
+      </T>
+    </>
   );
 }

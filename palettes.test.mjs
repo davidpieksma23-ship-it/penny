@@ -11,7 +11,7 @@ test("Penny Original remains the default for existing, new and invalid preferenc
     assert.equal(theme.tones[0], "#ffeba1");
   }
   assert.deepEqual(themes.map((t) => t.name), [
-    "Penny Original", "Apricot Cream", "Matcha Milk", "Lavender Fog",
+    "Penny Original", "Apricot Cream", "Matcha Milk", "Lavender Fog", "Espresso Gold",
   ]);
   for (const t of themes) assert.equal(resolveTheme(t.id), t);
 });

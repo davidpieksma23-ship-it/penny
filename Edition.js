@@ -106,10 +106,10 @@ function Home() {
             <Btn label="Ask Penny" onPress={() => open("Companion")}>
               <View style={s.split}>
                 <View style={s.fill}>
-                  <H size={24} c={palette.heading}>
+                  <H size={24} c={palette.dark ? palette.ink : palette.heading}>
                     Hi, {db.nickname || db.name || "Friend"}!
                   </H>
-                  <T c={palette.heading}>Ask Penny →</T>
+                  <T c={palette.dark ? palette.ink : palette.heading}>Ask Penny →</T>
                 </View>
                 {db.showPenny !== false && (
                   <Arrive kind="pop" skip={tour} delay={180}>
@@ -204,7 +204,7 @@ function Home() {
           {!demo &&
             !!syncStatus &&
             syncStatus !== "Backed up to Penny Cloud" && (
-              <T size={14} c={palette.heading}>
+              <T size={14} c={palette.dark ? palette.ink : palette.heading}>
                 {syncStatus}
               </T>
             )}
@@ -224,7 +224,7 @@ function Home() {
             />
           )}
           <ReviewLink />
-          <H size={21} c={palette.heading}>
+          <H size={21} c={palette.dark ? palette.ink : palette.heading}>
             Quick actions
           </H>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
@@ -295,7 +295,7 @@ function Home() {
             ))}
           <Alerts />
           <Reminders />
-          <H size={20} c={palette.heading}>
+          <H size={20} c={palette.dark ? palette.ink : palette.heading}>
             Recent activity
           </H>
           {[...db.rows]
@@ -316,7 +316,7 @@ function Home() {
               />
             ))}
           {!db.rows.length && (
-            <T c={palette.heading}>Tap Add to record your first transaction.</T>
+            <T c={palette.dark ? palette.ink : palette.heading}>Tap Add to record your first transaction.</T>
           )}
         </Shell>
       </View>

@@ -25,6 +25,15 @@ export function NavigationBar({
         backgroundColor: palette.canvas,
         marginHorizontal: 16,
         paddingVertical: 2,
+        ...(palette.dark
+          ? {
+              backgroundColor: "#2b1e19",
+              borderTopWidth: 0,
+              borderRadius: 22,
+              marginVertical: 6,
+              paddingHorizontal: 5,
+            }
+          : {}),
       }}
     >
       {[House, ChartNoAxesColumn, Plus, Target, LayoutGrid].map((Icon, i) => {
@@ -62,8 +71,15 @@ export function NavigationBar({
                 padding: 6,
                 paddingHorizontal: i === 2 ? 6 : 15,
                 borderRadius: 24,
+                ...(palette.dark
+                  ? {
+                      borderRadius: 13,
+                      paddingHorizontal: 12,
+                      paddingVertical: 10,
+                    }
+                  : {}),
                 backgroundColor:
-                  i === 2
+                  i === 2 && !palette.dark
                     ? palette.accent
                     : active === name || (active === "Settings" && i === 4)
                       ? palette.selected
@@ -77,7 +93,7 @@ export function NavigationBar({
                     ? i === 2
                       ? "white"
                       : "black"
-                    : i === 2 ||
+                    : (i === 2 && !palette.dark) ||
                         name === active ||
                         (active === "Settings" && i === 4)
                       ? palette.ink
@@ -85,16 +101,19 @@ export function NavigationBar({
                 }
               />
             </View>
-            <Text
-              style={{
-                fontFamily: "Body",
-                fontSize: 12,
-                color: palette.id === "original" ? "#211911" : palette.heading,
-                textAlign: "center",
-              }}
-            >
-              {["Home", "Budget", "Add", "Goals", "More"][i]}
-            </Text>
+            {!palette.dark && (
+              <Text
+                style={{
+                  fontFamily: "Body",
+                  fontSize: 12,
+                  color:
+                    palette.id === "original" ? "#211911" : palette.heading,
+                  textAlign: "center",
+                }}
+              >
+                {["Home", "Budget", "Add", "Goals", "More"][i]}
+              </Text>
+            )}
           </Pressable>
         );
       })}

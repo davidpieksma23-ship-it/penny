@@ -78,6 +78,17 @@ export const themes = [
     "#763491",
     ["#e1baff", "#f5d4f0", "#d9ceff", "#ebdcff", "#e4cded"],
   ),
+  palette(
+    "espresso",
+    "Espresso Gold",
+    "#130d0b",
+    "#fff6ec",
+    "#21130d",
+    "#ffec72",
+    "#975731",
+    ["#ffec72", "#e9b18c", "#f0cfaa", "#efdccc", "#eedab2"],
+    true,
+  ),
 ];
 export const resolveTheme = (id) =>
   themes.find((t) => t.id === id) || themes[0];

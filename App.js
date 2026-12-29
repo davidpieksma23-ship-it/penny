@@ -1,3 +1,4 @@
+import { espressoScreens } from "./Espresso";
 import { PennyGuard } from "./PennyGuard";
 import { blocked, popupPlan } from "./guardLogic";
 import { currencies } from "./currencies";
@@ -167,6 +168,10 @@ const Stack = createNativeStackNavigator();
 function Screen({ route, navigation }) {
   const app = React.useContext(Context),
     Page =
+      (app.appearance.id === "espresso" &&
+        !app.tour &&
+        !Object.keys(route.params || {}).length &&
+        espressoScreens[route.name]) ||
       (!route.params?.detail &&
         !route.params?.section &&
         edition[route.name]) ||

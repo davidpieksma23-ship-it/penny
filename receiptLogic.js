@@ -195,3 +195,17 @@ export function receiptTarget(url) {
     return false;
   }
 }
+
+// Show captured draft places immediately without posting expenses to the ledger.
+export function draftPins(queue, rows, month) {
+  return pendingReceipts(queue, rows)
+    .filter(
+      (d) =>
+        d.kind === "expense" &&
+        Number.isFinite(d.time) &&
+        validPin(d.purchasePin) &&
+        !rows.some((r) => d.link && r.link === d.link),
+    )
+    .map((d) => ({ ...d, day: iso(new Date(d.time)) }))
+    .filter((d) => d.day.startsWith(month + "-"));
+}

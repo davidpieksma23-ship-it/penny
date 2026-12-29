@@ -1,3 +1,4 @@
+import { useInbox } from "./useInbox";
 import { MobileBalances } from "./MobileBalances";
 import { checkReceipt } from "./mobileLedger";
 import { Panel, Banner, Tiles } from "./Panels";
@@ -17,7 +18,7 @@ import {
 import * as Location from "expo-location";
 import { DeviceEventEmitter, PermissionsAndroid } from "react-native";
 import React, { useState, useEffect } from "react";
-import { Linking, NativeModules, AppState } from "react-native";
+import { Linking, NativeModules } from "react-native";
 import {
   Btn,
   palette,
@@ -39,32 +40,6 @@ import { Bar, Section, s } from "./ui";
 import { iso, monthName, short, upcoming } from "./data";
 import { permit } from "./reminder";
 const bridge = NativeModules.PennyMessages;
-function useInbox(opened) {
-  const { demo } = useApp(),
-    [state, set] = useState({ queue: [] });
-  useEffect(() => {
-    if (!bridge || demo) return;
-    let live = true;
-    const refresh = async () => {
-      if (AppState.currentState === "background") return;
-      try {
-        const s = await bridge.status();
-        if (live) set({ ...s, ready: true, queue: JSON.parse(s.queue) });
-      } catch {}
-    };
-    refresh();
-    const instant = DeviceEventEmitter.addListener("PennyTransaction", refresh);
-    const event = AppState.addEventListener("change", refresh),
-      timer = setInterval(refresh, opened ? 1000 : 5000);
-    return () => {
-      live = false;
-      instant.remove();
-      event.remove();
-      clearInterval(timer);
-    };
-  }, [demo, opened]);
-  return state;
-}
 export function ReviewLink() {
   const { db, go } = useApp(),
     queue = pendingReceipts(useInbox().queue, db.rows);

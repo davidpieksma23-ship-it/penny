@@ -1,3 +1,5 @@
+import { useInbox } from "./useInbox";
+import { draftPins } from "./receiptLogic";
 import { PaymentMap } from "./PaymentMap";
 import { TimeField } from "./TimeField";
 import { palette } from "./ui";
@@ -51,14 +53,26 @@ const between = {
 };
 export function Place({ t }) {
   const { save, db } = useApp();
-  const [time, set] = useState(t.purchaseTime || ""),
-    [busy, wait] = useState(false),
+  const [busy, wait] = useState(false),
     [error, warn] = useState("");
   function update(patch) {
-    if (!db.rows.some((r) => r.id === t.id)) return;
-    save({
-      rows: db.rows.map((r) => (r.id === t.id ? { ...r, ...patch } : r)),
+    let applied = false;
+    const ok = save((current) => {
+      if (!current.rows.some((r) => r.id === t.id)) return null;
+      applied = true;
+      return {
+        rows: current.rows.map((r) => (r.id === t.id ? { ...r, ...patch } : r)),
+      };
     });
+    return applied && ok !== false;
+  }
+  function savePin(point, accuracy = null) {
+    if (point !== null && !validPin(point))
+      return warn("Enter two valid coordinates.");
+    if (!update({ purchasePin: point, pinAccuracy: accuracy }))
+      return warn("Couldn’t save this location.");
+    write("");
+    warn(point ? "Location saved to Replay." : "Pin removed.");
   }
   const previous = db.rows.find(
     (r) =>
@@ -66,11 +80,8 @@ export function Place({ t }) {
       r.name?.trim().toLowerCase() === t.name?.trim().toLowerCase() &&
       validPin(r.purchasePin),
   );
-  const [pin, mark] = useState(t.purchasePin);
+  const pin = t.purchasePin;
   const [address, editAddress] = useState("");
-  useEffect(() => {
-    mark(t.purchasePin);
-  }, [t.purchasePin]);
   async function locate(search = false) {
     wait(true);
     warn("");
@@ -86,12 +97,10 @@ export function Place({ t }) {
           ).coords;
       if (!coords) return warn("No match. Try the street and city.");
       const point = [coords.latitude, coords.longitude].map(
-        (x) => +x.toFixed(4),
+        (x) => +x.toFixed(6),
       );
       if (!validPin(point)) throw Error();
-      write("");
-      mark(point);
-      warn("Check the pin before saving.");
+      savePin(point, coords.accuracy > 0 ? Math.ceil(coords.accuracy) : null);
     } catch {
       warn(
         "Location unavailable. Check permissions or enter coordinates manually.",
@@ -106,8 +115,8 @@ export function Place({ t }) {
       <H size={20}>Transaction location</H>
       <T>
         Penny records the time when you log a transaction today. With
-        permission, it pins your phone’s location while online. Check the pin if
-        you paid somewhere else. Pins sync with your budget.
+        permission, detected locations save to Replay automatically. You can
+        correct a pin here.
       </T>
       <Link
         title={
@@ -136,7 +145,18 @@ export function Place({ t }) {
           }
         />
       )}
-      <TimeField label="Transaction time" value={time} set={set} optional />
+      <TimeField
+        label="Transaction time"
+        value={t.purchaseTime}
+        set={(value) =>
+          warn(
+            update({ purchaseTime: value })
+              ? "Time saved to Replay."
+              : "Couldn’t save the time.",
+          )
+        }
+        optional
+      />
       <T b>{validPin(pin) ? pin.join(", ") : "No place pinned"}</T>
       <Link
         title={busy ? "Finding location…" : "Use my current location"}
@@ -151,11 +171,11 @@ export function Place({ t }) {
             placeholder="Search for a past purchase"
           />
           <T size={13}>
-            Search sends the address to your phone’s map provider. Check the
-            result before saving.
+            Search sends the address to your phone’s map provider and saves the
+            first match to Replay.
           </T>
           {address.trim() && !busy ? (
-            <Link title="Find store" press={() => locate(true)} />
+            <Link title="Find and save store" press={() => locate(true)} />
           ) : null}
         </>
       )}
@@ -167,8 +187,7 @@ export function Place({ t }) {
         <Link
           title={"Same branch as " + short(previous.day) + "? Reuse pin"}
           press={() => {
-            mark(previous.purchasePin);
-            write("");
+            savePin(previous.purchasePin);
           }}
         />
       )}
@@ -182,36 +201,24 @@ export function Place({ t }) {
         <Link
           title="Clear pin"
           press={() => {
-            mark(null);
-            write("");
+            savePin(null);
           }}
         />
       )}
       {error ? <T>{error}</T> : null}
-      <Action
-        light
-        disabled={busy}
-        title="Save replay details"
-        press={() => {
-          if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time))
-            return warn("Use 24-hour time, for example 09:45.");
-          const parts = coords.split(",").map((x) => x.trim());
-          const point = coords.trim() ? parts.map(Number) : pin;
-          if (
-            (coords.trim() && parts.includes("")) ||
-            (point && !validPin(point))
-          )
-            return warn("Enter two valid coordinates.");
-          update({
-            purchasePin: point || null,
-            purchaseTime: time,
-            ...(point !== t.purchasePin ? { pinAccuracy: null } : {}),
-          });
-          mark(point);
-          write("");
-          warn("Replay details saved.");
-        }}
-      />
+      {!!coords.trim() && (
+        <Action
+          light
+          disabled={busy}
+          title="Apply coordinates"
+          press={() => {
+            const parts = coords.split(",").map((x) => x.trim());
+            if (parts.some((x) => !x))
+              return warn("Enter two valid coordinates.");
+            savePin(parts.map(Number));
+          }}
+        />
+      )}
     </Panel>
   );
 }
@@ -559,6 +566,10 @@ export function Replay() {
 }
 function Day({ m, L, db, monthPicker, money, today }) {
   const { go, nav, p } = useApp();
+  const inbox = useInbox(false);
+  const drafts =
+    p.account || !inbox.enabled ? [] : draftPins(inbox.queue, db.rows, m);
+
   useEffect(() => nav.addListener("blur", () => play(false)), [nav]);
   const scroll = React.useRef(null);
   const [day, select] = useState(
@@ -566,6 +577,7 @@ function Day({ m, L, db, monthPicker, money, today }) {
     ),
     [step, setStep] = useState(null),
     [playing, play] = useState(false);
+  const todayPins = drafts.filter((d) => d.day === day);
   const rows = React.useMemo(() => stops(L.spentRows, day), [L.spentRows, day]),
     last = rows.length - 1,
     index = Math.min(step ?? last, last),
@@ -669,13 +681,17 @@ function Day({ m, L, db, monthPicker, money, today }) {
             {Array.from({ length: offset + days(m) }, (_, i) => {
               const n = i - offset + 1,
                 date = stamp(m, n),
-                entries = L.spentRows.filter((t) => t.day === date);
+                entries = L.spentRows.filter((t) => t.day === date),
+                pinned = drafts.some((d) => d.day === date);
               return (
                 <View key={i} style={{ width: "14.285%", padding: 1 }}>
                   {n > 0 && (
                     <Btn
                       label={
-                        date + " " + money(sum(entries.map((t) => t.amount)))
+                        date +
+                        " " +
+                        money(sum(entries.map((t) => t.amount))) +
+                        (pinned ? ", draft locations" : "")
                       }
                       onPress={() => select(date)}
                       style={{
@@ -691,7 +707,10 @@ function Day({ m, L, db, monthPicker, money, today }) {
                               : "transparent",
                       }}
                     >
-                      <T b>{n}</T>
+                      <T b>
+                        {n}
+                        {pinned ? " •" : ""}
+                      </T>
                       {!!entries.length && (
                         <T size={12} numberOfLines={1} adjustsFontSizeToFit>
                           {sum(entries.map((t) => t.amount))}
@@ -716,6 +735,36 @@ function Day({ m, L, db, monthPicker, money, today }) {
           <H size={24}>{money(current?.total || 0, true)}</H>
         </View>
       </Panel>
+      {step === null && drafts.length > 0 && (
+        <T size={14}>
+          • Draft pins appear here automatically. Only recorded payments count
+          toward spending.
+        </T>
+      )}
+      {step === null &&
+        todayPins.map((d) => (
+          <Panel key={d.id} tone={2}>
+            <H size={18}>
+              {db.hidden
+                ? "Draft payment"
+                : d.party || d.provider || "Draft payment"}
+            </H>
+            <T>
+              Draft ·{" "}
+              {new Date(d.time).toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </T>
+            {!db.hidden && (
+              <PaymentMap pin={d.purchasePin} accuracy={d.pinAccuracy} />
+            )}
+            <Link
+              title="Review payment"
+              press={() => go("Advisor", { tab: "alerts", receiptId: d.id })}
+            />
+          </Panel>
+        ))}
       {current ? (
         <>
           <MapPanel
@@ -890,7 +939,7 @@ function Day({ m, L, db, monthPicker, money, today }) {
             />
           ))}
         </>
-      ) : (
+      ) : todayPins.length ? null : (
         <T>No purchases recorded for this day.</T>
       )}
     </Shell>

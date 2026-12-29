@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { receiptProposal } from "./receiptLogic.js";
+import { receiptProposal, draftPins } from "./receiptLogic.js";
 import { blank, ledger } from "./data.js";
 import { balance, reconcile, encode, decode } from "./wallet.js";
 import { isBudget } from "./cloud.js";
@@ -148,4 +148,25 @@ test("receipt review keeps the payment time and never uses the review location",
       0,
     );
   }
+});
+test("a detected payment pin appears in Replay before approval and survives recording once", () => {
+  const draft = {
+    kind: "expense",
+    amount: 60,
+    id: "pin68",
+    time,
+    purchasePin: [-1.285678, 36.821567],
+    pinAccuracy: 8,
+  };
+  const queue = [
+    draft,
+    { ...draft, id: "no", purchasePin: null },
+    { ...draft, id: "incoming", kind: "income" },
+  ];
+  assert.equal(draftPins(queue, db.rows, "2026-12").length, 1);
+  assert.equal(draftPins(queue, db.rows, "2026-11").length, 0);
+  const saved = post(db, draft);
+  assert.deepEqual(draftPins(queue, saved.rows, "2026-12"), []);
+  assert.deepEqual(saved.rows[0].purchasePin, draft.purchasePin);
+  assert.equal(saved.rows[0].pinAccuracy, 8);
 });

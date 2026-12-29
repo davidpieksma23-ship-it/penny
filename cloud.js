@@ -299,6 +299,8 @@ async function requestOnce(base, action, body, token) {
     return result;
   } catch (e) {
     if (e.status) throw e;
+    if (action==="guidance" && controller.signal.aborted)
+      throw Object.assign(Error("Guidance timed out"), {name:"TimeoutError"});
     if (action === "delete") {
       const reason = controller.signal.aborted ? "Penny Cloud took too long to respond." : "Connection interrupted.";
       throw Error(reason + " Deletion could not be confirmed. Check your account before retrying.");

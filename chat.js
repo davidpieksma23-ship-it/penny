@@ -100,10 +100,142 @@ export function clarifyAmount(question, previous) {
   if (!/^\d[\d,]*(?:\.\d{1,2})?$/.test(value)) return;
   const questions = previous?.answer?.match(/[^?\n]*\?/g) || [];
   const last = questions.at(-1) || "";
-  const pair = last.match(/\b(?:on|for) ([a-z][a-z -]{0,32}?) and ([a-z][a-z -]{0,32}?)(?: monthly| weekly| each month| per month| a month)?\?$/i);
+  const pair = last.match(
+    /\b(?:on|for) ([a-z][a-z -]{0,32}?) and ([a-z][a-z -]{0,32}?)(?: monthly| weekly| each month| per month| a month)?\?$/i,
+  );
   if (pair) {
-    return "Is " + value + " for " + pair[1] + " and " + pair[2] + " combined, or just one of them? You can give each amount separately.";
+    return (
+      "Is " +
+      value +
+      " for " +
+      pair[1] +
+      " and " +
+      pair[2] +
+      " combined, or just one of them? You can give each amount separately."
+    );
   }
   if (questions.length > 1)
-    return "Which of those questions does " + value + " answer? A short label with the amount is enough.";
+    return (
+      "Which of those questions does " +
+      value +
+      " answer? A short label with the amount is enough."
+    );
+}
+
+// Read-only arithmetic for labelled lists. Keep unmatched figures out of totals.
+export function expenseList(question, currency, previous) {
+  if (!question || !/^[A-Z]{3}$/.test(currency)) return;
+  if (
+    previous?.answer?.includes("when you said “Rand”") &&
+    /^(?:yes|rent|yes[, ]+rent)[.! ]*$/i.test(question.trim())
+  )
+    return expenseList(
+      previous.question.replace(/\brand\b/i, "rent"),
+      currency,
+    );
+  if (
+    previous?.answer?.includes("Did you mean 2,000 for electricity?") &&
+    /^(?:yes|yes[, ]+electricity)[.! ]*$/i.test(question.trim())
+  )
+    return expenseList(
+      previous.question.replace(
+        /\belectricity (?:to|two) thousand\b/i,
+        "electricity 2000",
+      ),
+      currency,
+    );
+  let text = question.toLowerCase();
+  if (currency !== "KES" && /\b(?:kes|kshs?|shillings?)\b/.test(text)) return;
+  if (currency === "KES")
+    text = text.replace(/\b(?:kenyan shillings?|kshs?\.?|kes)\s*/g, " ");
+  text = text.replace(/(\d),(?=\d{3}\b)/g, "$1");
+  if (
+    /[$€£%]|\b(?:usd|eur|gbp|zar|dollars?|weekly|daily|yearly|annual|each week|per day|yesterday|already paid|refund|exclude|ignore|without|except|not|don't)\b/.test(
+      text,
+    )
+  )
+    return;
+  const rows = new Map(),
+    unknown = [];
+  let income = null;
+  const format = (n) =>
+    (n / 100).toLocaleString("en-US", { maximumFractionDigits: 2 });
+  for (const match of text.matchAll(/\d+(?:\.\d+)?/g)) {
+    const start = match.index,
+      end = start + match[0].length;
+    if (/^\s*(?:thousand|million|hundred|k\b)/.test(text.slice(end))) return;
+    if (/^\s*(hours?|days?|months?|years?|weeks?)\b/.test(text.slice(end)))
+      continue;
+    if (
+      /[-+]\s*$/.test(text.slice(0, start)) ||
+      /\.\d{3}/.test(match[0]) ||
+      /^[a-z]/.test(text.slice(end))
+    )
+      return;
+    const value = Math.round(Number(match[0]) * 100);
+    if (!Number.isSafeInteger(value) || value > 1e12) return;
+    const label = text
+      .slice(Math.max(0, start - 80), start)
+      .match(
+        /\b(income|salary|rent|food|water|electricity|internet|wifi|groceries|transport|fun|fuel|insurance|airtime|school fees|miscellaneous)\b(?:\s+(?:which|is|of|for|bill|costs|at)){0,4}\s*[:=]?\s*$/,
+      )?.[1];
+    if (!label || rows.has(label)) unknown.push(format(value));
+    else if (label === "income" || label === "salary") {
+      if (income !== null) return;
+      income = value;
+    } else rows.set(label, value);
+  }
+  if (rows.size < 2 || rows.size + unknown.length > 30) return;
+  const rand = currency === "KES" && text.match(/\brand\s+(\d+(?:\.\d+)?)/);
+  const unclearPower = /\belectricity (?:to|two) thousand\b/.test(text);
+  const expenses = [...rows.values()].reduce((a, b) => a + b, 0);
+  const prior = previous?.question?.match(
+    /^(?:my )?(?:income|salary)(?: is)?\s+(?:KES\s*)?([\d,]+(?:\.\d{1,2})?)\b/i,
+  );
+  const lines = [...rows].map(([label, value]) => label + " " + format(value));
+  const amounts = { expenses: expenses / 100 };
+  let answer =
+    "Listed costs in " +
+    currency +
+    " · " +
+    lines.join(", ") +
+    ".\nSubtotal " +
+    currency +
+    " " +
+    format(expenses) +
+    ".";
+  if (income !== null) {
+    amounts.income = income / 100;
+    answer += " Income " + currency + " " + format(income) + ".";
+  } else if (
+    prior &&
+    !/\b(?:usd|eur|gbp|dollars?)\b/i.test(previous.question)
+  ) {
+    answer += " Earlier you mentioned income of " + prior[1] + ".";
+  }
+  if (unknown.length)
+    answer += "\nUnassigned amounts · " + unknown.join(", ") + ".";
+  if (rand)
+    answer +=
+      " Did you mean rent of KES " +
+      format(Math.round(+rand[1] * 100)) +
+      " when you said “Rand”?";
+  else if (unclearPower) answer += " Did you mean 2,000 for electricity?";
+  else if (unknown.length) answer += " What does " + unknown[0] + " cover?";
+  else if (income !== null) {
+    amounts.remaining = (income - expenses) / 100;
+    answer +=
+      "\n" +
+      (income >= expenses ? "Left after these costs" : "Gap for these costs") +
+      " · " +
+      currency +
+      " " +
+      format(Math.abs(income - expenses)) +
+      ".";
+  }
+  return {
+    amounts,
+    answer,
+    unclear: !!(unknown.length || unclearPower || rand),
+  };
 }

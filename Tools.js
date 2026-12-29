@@ -32,6 +32,7 @@ import { pennyServer } from "./publicConfig";
 import { useIdentity } from "./Identity";
 import { MoneySticker } from "./MoneySticker";
 import {
+  expenseList,
   askOnline,
   cleanReply,
   stickerFor,
@@ -864,6 +865,22 @@ export function Companion() {
           : messages.length - 1
       ];
     const id = retry?.id || Date.now().toString(36);
+    const remember = retry
+      ? stored.some((v) => v.id === id)
+      : db.memory !== false;
+    function storeRow(value) {
+      const write = (rows) =>
+        rows.some((v) => v.id === id)
+          ? rows.map((v) => (v.id === id ? value : v))
+          : value.answer
+            ? rows
+            : [value, ...rows];
+      if (remember)
+        save((current) => ({
+          conversations: write(current.conversations || []),
+        }));
+      else keep(write);
+    }
     const setup = p.setupPlan && !db.confirmed;
     const context = setup ? { ...db, currency: p.currency } : db;
     let plan = !image && !retry && chatPlan(context, today, question, previous);
@@ -888,6 +905,28 @@ export function Companion() {
     const clarification =
       !image && !retry && !plan && clarifyAmount(question, previous);
     if (clarification) plan = { answer: clarification };
+    const listSummary =
+      !image &&
+      !retry?.imageId &&
+      expenseList(question, context.currency, previous);
+    if (
+      listSummary &&
+      !plan?.change &&
+      !plan?.draft &&
+      !plan?.answer &&
+      (listSummary.unclear ||
+        (/^(?:my )?(?:income|salary)\b|^(?:yes|rent)\b/i.test(question) &&
+          !/\?|\b(?:suggest|help|create|make|how|what|should|advice|save)\b/i.test(
+            question,
+          )))
+    ) {
+      if (retry) {
+        storeRow({ ...retry, answer: listSummary.answer });
+        notify("");
+        return;
+      }
+      plan = { answer: listSummary.answer };
+    }
     // Give the coach the full description when the local grammar has no preview.
     if (
       f &&
@@ -971,22 +1010,6 @@ export function Companion() {
         : {}),
     };
     select(thread);
-    const remember = retry
-      ? stored.some((v) => v.id === id)
-      : db.memory !== false;
-    function storeRow(value) {
-      const write = (rows) =>
-        rows.some((v) => v.id === id)
-          ? rows.map((v) => (v.id === id ? value : v))
-          : value.answer
-            ? rows
-            : [value, ...rows];
-      if (remember)
-        save((current) => ({
-          conversations: write(current.conversations || []),
-        }));
-      else keep(write);
-    }
     if (!image) storeRow(row);
     if (!retry && !image) type("");
     notify("");
@@ -1070,6 +1093,15 @@ export function Companion() {
       previewChange(action);
       if (!draftEntry && !action && mood === "check") priceFor(intent.price);
     } catch (e) {
+      if (listSummary && e.status !== 401 && !draftEntry && !action?.change) {
+        storeRow({
+          ...row,
+          answer:
+            "Calculated on this phone. Online advice is unavailable. No changes made.\n" +
+            listSummary.answer,
+        });
+        return;
+      }
       requireLogin(e.status === 401 || /sign in/i.test(e.message));
       notify(
         image && !row.imageId && e.status !== 401
@@ -1080,7 +1112,13 @@ export function Companion() {
             ? "The AI service is busy. Try again later."
             : e.status === 401
               ? "Sign in to retry."
-              : "No online reply received. Check your connection and retry.",
+              : e.status === 503
+                ? "Penny couldn’t get a verified reply. Your question is here to retry."
+                : e.status
+                  ? "Penny couldn’t process this request. Try again."
+                  : e.name === "TimeoutError"
+                    ? "Penny took too long. Your question is here to retry."
+                    : "Couldn’t reach Penny Cloud. Check your connection and retry.",
       );
     } finally {
       wait(false);
@@ -1339,6 +1377,11 @@ export function Companion() {
                 )}
               </View>
             </View>
+          )}
+          {v.answer?.startsWith(
+            "Calculated on this phone. Online advice is unavailable.",
+          ) && (
+            <Link title="Retry online advice" press={() => !busy && send(v)} />
           )}
           <EntryLink
             message={v}

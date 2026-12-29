@@ -321,3 +321,8 @@ test("spoken subscriptions with repeated fillers retain every named amount", asy
     "Create a budget my subscriptions are internet which is for 4,000 and my y my my transport is 1,000 my food is 3,000");
   assert.match(result.title, /internet KES 4,000, transport KES 1,000, food KES 3,000 .*KES 8,000/);
 });
+
+test("coach accepts a verified remainder for a long proposed budget",async()=>{
+ const coach=createCoach({XKIRO_API_KEY:"test"},async()=>Response.json({choices:[{message:{content:"You have KES 18,400 left."}}]}));
+ assert.equal(await coach(JSON.stringify({question:"Could you advise on this budget? "+"Please consider my expenses. ".repeat(40)+"income 30,000 rent 5000 water 600 electricity 2000 internet 4000",summary:{currency:"KES"}})),"You have KES 18,400 left.");
+});

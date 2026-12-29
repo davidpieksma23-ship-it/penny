@@ -1,6 +1,6 @@
 import { pendingRollover } from "./rolloverLogic";
 import { Panel, Banner } from "./Panels";
-import { ProfileHome, SettingsGrid, DataHelp, EditProfile } from "./Profile";
+import { ProfileHome, SettingsGrid, EditProfile } from "./Profile";
 
 import { categoryChanges } from "./categories";
 import { CategoryArt, fallbackIcon } from "./CategoryArt";
@@ -576,8 +576,6 @@ export function Insights() {
         <Action title="Monthly review" light press={() => go("Review")} />
 
         <Row title="Net worth" press={() => go("Worth")} />
-        <Row title="Stress test" press={() => go("Stress")} />
-        <Row title="Purchase simulator" press={() => go("Simulation")} />
         <Row
           title="Spending changes"
           sub="Compare periods and review recurring costs"
@@ -588,11 +586,6 @@ export function Insights() {
           title="Penny Wrapped"
           icon={CalendarDays}
           press={() => go("Wrapped")}
-        />
-        <Row
-          title="Payday forecast"
-          icon={CalendarDays}
-          press={() => go("Forecast")}
         />
         <Action
           icon={FileText}
@@ -790,19 +783,7 @@ export function Notifications() {
   );
 }
 export function Settings() {
-  const {
-      widgetFigures,
-      toggleWidgets,
-      guard,
-      db,
-      p,
-      save,
-      go,
-      choose,
-      reset,
-      demo,
-      begin,
-    } = useApp(),
+  const { db, p, save, go, choose, reset, demo, begin } = useApp(),
     [section, open] = useState(p.section || ""),
     [email, setEmail] = useState(db.email),
     [items, set] = useState([]),
@@ -823,18 +804,6 @@ export function Settings() {
     );
     set(k === "Categories" ? db.names.slice(0, -1) : db.accounts);
     open(k);
-  }
-  async function download() {
-    try {
-      await exportText(
-        "Penny-data.json",
-        JSON.stringify(db, null, 2),
-        "application/json",
-      );
-      close();
-    } catch {
-      warn("Data export could not start.");
-    }
   }
   async function transactions() {
     const data = db.rows.map((t) => [
@@ -895,19 +864,11 @@ export function Settings() {
   }
   if (p.page === "Edit profile") return <EditProfile />;
 
-  const dataHelp = p.page === "Data & help";
   const groups = [
     [
       "Account & privacy",
       [
         ["Email", Mail, () => open("Email")],
-        ["WhatsApp", Mail, () => go("WhatsApp")],
-        !demo && ["Profile photo", User, () => go("Portrait")],
-        !demo && [
-          "Google Drive backup",
-          Upload,
-          () => go("Backup", { drive: true }),
-        ],
         !demo && ["Account & sync", ShieldCheck, () => go("Auth")],
         ["Privacy", LockKeyhole, () => go("Security")],
         [
@@ -920,13 +881,14 @@ export function Settings() {
           FileText,
           () => go("Legal", { document: "terms" }),
         ],
-        Platform.OS === "android" &&
-          !demo && [
-            widgetFigures ? "Hide widget amounts" : "Show widget amounts",
-            Wallet,
-            toggleWidgets,
-            guard || db.hidden ? "Hidden" : undefined,
-          ],
+      ],
+    ],
+    ["Integrations", [["WhatsApp", Mail, () => go("WhatsApp")]]],
+    [
+      "Import & export",
+      [
+        ["Import CSV", Upload, () => go("ImportCSV")],
+        ["Export CSV", Download, transactions],
       ],
     ],
     [
@@ -951,13 +913,6 @@ export function Settings() {
           db.currency,
         ],
         ["Categories", Folder, () => edit("Categories")],
-
-        [
-          "Smart rules",
-          SlidersHorizontal,
-          () => go("Rules"),
-          db.suggestPercent ? db.suggestPercent + "% savings" : "Off",
-        ],
       ],
     ],
   ];
@@ -967,9 +922,7 @@ export function Settings() {
       title={p.page === "Budget" ? "Budget settings" : p.page || "Profile"}
       setup={!!p.page}
     >
-      {dataHelp ? (
-        <DataHelp onExport={() => open("Export data")} />
-      ) : group ? (
+      {group ? (
         <SettingsGrid items={group[1].filter(Boolean)} />
       ) : (
         <>
@@ -984,6 +937,20 @@ export function Settings() {
               }}
             />
           )}
+        </>
+      )}
+      {p.page === "Import & export" && (
+        <>
+          <T>
+            CSV files contain your transaction history. Keep exported files
+            private.
+          </T>
+          <Row
+            title="Full budget file"
+            sub="Back up or restore Penny JSON"
+            press={() => go("Backup")}
+          />
+          <Notice text={error} />
         </>
       )}
       {!group && (
@@ -1024,20 +991,6 @@ export function Settings() {
           )}
           {section === "Privacy" && (
             <T>Demo changes are temporary and never sync.</T>
-          )}
-          {section === "Export data" && (
-            <>
-              <T>
-                Export your profile, budget and transaction history as a JSON
-                file. Keep the file private.
-              </T>
-              <Action title="Export JSON" press={download} />
-              <Action
-                light
-                title="Export transactions CSV"
-                press={transactions}
-              />
-            </>
           )}
           {section === "Categories" && picking >= 0 && (
             <IconPicker

@@ -53,23 +53,6 @@ export function Coach() {
         another average day of everyday spending. Missing entries can affect
         this estimate.
       </T>
-      <Section title="Payday ritual" />
-      <Row
-        title="1. Confirm received income"
-        sub="Record only new payments"
-        press={() => go("Activity")}
-      />
-      <Row
-        title="2. Review commitments"
-        value={money(f.due)}
-        press={() => go("Bills")}
-      />
-      <Row
-        title="3. Check protected savings"
-        value={money(f.protected)}
-        press={() => go("Wallets")}
-      />
-      <Row title="4. Adjust allocations" press={() => go("Budget")} />
       <Section title="Save instead" />
       {p.wish && !msg && (
         <T>Reserving the full price removes the item from your wish list.</T>
@@ -134,7 +117,8 @@ export function Coach() {
         set={plan}
       />
       <T c={gray}>
-        Include groceries or transport still to buy. Include future bills. Leave out bills due today or overdue. This plan is a simulation.
+        Include groceries or transport still to buy. Include future bills. Leave
+        out bills due today or overdue. This plan is a simulation.
       </T>
       {!recovery ? (
         <T>Enter zero or a positive amount.</T>

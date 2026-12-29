@@ -108,13 +108,6 @@ export function Security() {
   }
   return (
     <Shell title="Privacy">
-      {!demo && (
-        <Row
-          title={syncStatus || "Sync settings"}
-          icon={Server}
-          press={() => go("Auth")}
-        />
-      )}
       <Row
         title="Save chats"
         value={db.memory !== false ? "On" : "Off"}
@@ -124,7 +117,6 @@ export function Security() {
         <T>Demo changes are temporary and never sync.</T>
       ) : (
         <>
-          <Row title="Backup & export" press={() => go("Backup")} />
           <T>
             Sign-in connects your cloud account. Signing out keeps your local
             budget on this device.
@@ -944,23 +936,6 @@ export function Auth() {
                 />
               </View>
             )}
-            <View>
-              {!!user && (
-                <Row
-                  small
-                  title="Google Drive backup"
-                  icon={HardDrive}
-                  sub="Separate, manual snapshot"
-                  press={() => go("Backup", { drive: true })}
-                />
-              )}
-              <Row
-                small
-                title="Shared household"
-                icon={Users}
-                press={() => go("Household")}
-              />
-            </View>
           </>
         )}
         <View>

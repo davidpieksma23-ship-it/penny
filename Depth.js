@@ -1,3 +1,4 @@
+import { SubscriptionSuggestions } from "./Envelopes";
 import { Panel, Banner } from "./Panels";
 import { useIsFocused } from "@react-navigation/native";
 import React, { useState, useEffect, useRef } from "react";
@@ -896,6 +897,7 @@ function SubscriptionList() {
       {db.bills.some((b) => !b.end || b.end > today.slice(0, 7)) && (
         <Action light title="Choose monthly bills" press={manage} />
       )}
+      <SubscriptionSuggestions />
     </Shell>
   );
 }

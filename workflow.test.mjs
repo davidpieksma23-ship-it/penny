@@ -137,3 +137,30 @@ test("More search keeps relocated tools reachable without duplicate destinations
     assert.equal(new Set(keys).size, results.length, query);
   }
 });
+
+test("reorganized planning, reports, savings and settings tools have one searchable destination", () => {
+  const db = example(true);
+  for (const [term, route, option, value] of [
+    ["financial planning", "PlanningHub"],
+    ["scenario planner", "Timeline"],
+    ["time machine", "Timeline"],
+    ["reports", "Insights", "detail", true],
+    ["savings automation", "Rules"],
+    ["smart rules", "Rules"],
+    ["wish list", "Wishes"],
+    ["savings near you", "Advisor", "tab", "savings"],
+    ["budget settings", "Settings", "page", "Budget"],
+    ["integrations", "Settings", "page", "Integrations"],
+    ["notification", "Preferences", "reminders", true],
+    ["backup", "Backup"],
+  ]) {
+    const rows = searchPenny(db, term, "2026-12", false);
+    assert.equal(
+      rows.filter(
+        ([, r, p]) => r === route && (!option || p?.[option] === value),
+      ).length,
+      1,
+      term,
+    );
+  }
+});

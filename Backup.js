@@ -18,7 +18,7 @@ export function Backup() {
       const account = JSON.parse(await session.get().catch(() => null));
       if (account && !account.clerk && account.expires > Date.now()) {
         warn(
-          "This older Penny sign-in supports Penny Cloud. Use a manual Drive file below or sign in with Google from Account & sync.",
+          "This older Penny sign-in supports Penny Cloud. Use a manual file in Backup & restore or sign in with Google from Account & sync.",
         );
         return;
       }
@@ -169,7 +169,7 @@ export function Backup() {
     }
   }
   return (
-    <Shell setup title={p.drive ? "Google Drive backup" : "Restore budget"}>
+    <Shell setup title={p.drive ? "Google Drive backup" : "Backup & restore"}>
       {p.drive ? (
         <>
           <Strip
@@ -236,6 +236,14 @@ export function Backup() {
               )}
             </>
           )}
+        </>
+      ) : (
+        <>
+          <Row
+            title="Google Drive backup"
+            icon={HardDrive}
+            press={() => go("Backup", { drive: true })}
+          />
           <View>
             <Section title="Manual backup" />
             <T size={14} c={gray}>
@@ -259,14 +267,10 @@ export function Backup() {
               press={() => !busy && choose()}
             />
           </View>
-        </>
-      ) : (
-        <>
-          <T>
-            Use a JSON export you trust. You can inspect it before replacing
-            this budget.
+          <T size={14}>
+            Only restore a trusted Penny JSON file. Review the contents before
+            replacing your budget.
           </T>
-          <Action title="Choose Penny JSON" disabled={busy} press={choose} />
           {!!previous && (
             <Action
               title="Review previous device budget"

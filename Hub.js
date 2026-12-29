@@ -48,24 +48,29 @@ export function Directory() {
           <Arrive>
             <Tiles
               items={[
-                ["Payday", "Split your income", () => go("Payday"), I.Wallet],
                 [
-                  "Cash flow",
-                  "Forecasts and scenarios",
-                  () => go("Projection"),
+                  "Financial planning",
+                  "Payday and forecasts",
+                  () => go("PlanningHub"),
                   I.ChartSpline,
                 ],
                 [
-                  "Monthly review",
-                  "Income and spending",
-                  () => go("Review"),
-                  I.CalendarDays,
+                  "Reports",
+                  "Spending and net worth",
+                  () => go("Insights", { detail: true }),
+                  I.ChartNoAxesColumn,
                 ],
                 [
                   "Penny’s world",
                   "Check-ins and challenges",
                   () => go("Studio"),
                   I.Sun,
+                ],
+                [
+                  "Settings",
+                  "Profile and preferences",
+                  () => go("Settings"),
+                  I.Settings,
                 ],
               ]}
             />
@@ -78,12 +83,6 @@ export function Directory() {
                 press={() => go("Household")}
               />
             )}
-            <Row
-              title="Settings"
-              sub="Profile, preferences, data and help"
-              icon={I.Settings}
-              press={() => go("Settings")}
-            />
           </Arrive>
         </>
       )}

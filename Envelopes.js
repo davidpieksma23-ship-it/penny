@@ -6,8 +6,9 @@ import { stamp, paychecks, short, uid, round, days, shift } from "./data";
 import { detect } from "./advice";
 export function Envelopes() {
   const { db, save, L, m, now, today, money, monthPicker, go, p } = useApp();
-  const [tab, setTab] = useState(p.calendar ? 1 : 0);
+
   const [day, pick] = useState(null);
+  React.useEffect(() => pick(null), [m]);
   const events = [
     ...L.rows.map((t) => ({
       day: t.day,
@@ -41,21 +42,11 @@ export function Envelopes() {
         type: "Goal target",
       })),
   ].sort((a, b) => a.day.localeCompare(b.day));
-  const suspects = detect(db.rows, today).filter(
-    (x) =>
-      x.recurring === 30 &&
-      !db.bills.some((b) => b.name.toLowerCase() === x.name.toLowerCase()),
-  );
   return (
-    <Shell setup title="Envelopes">
-      <Chips items={["Balances", "Calendar"]} index={tab} change={setTab} />
-      {tab === 1 ? (
+    <Shell setup title={p.calendar ? "Financial calendar" : "Envelopes"}>
+      {p.calendar ? (
         <>
-          <Row
-            title="Financial calendar"
-            value={m}
-            press={() => monthPicker()}
-          />
+          <Row title="Month" value={m} press={() => monthPicker()} />
           <Calendar
             m={m}
             marked={events.map((e) => +e.day.slice(-2))}
@@ -93,6 +84,21 @@ export function Envelopes() {
           ))}
         </>
       )}
+    </Shell>
+  );
+}
+
+export { Rollover } from "./Rollover";
+
+export function SubscriptionSuggestions() {
+  const { db, today, money, save } = useApp();
+  const suspects = detect(db.rows, today).filter(
+    (x) =>
+      x.recurring === 30 &&
+      !db.bills.some((b) => b.name.toLowerCase() === x.name.toLowerCase()),
+  );
+  return (
+    <>
       {suspects.length > 0 && (
         <>
           <Section title="Possible subscriptions" />
@@ -124,13 +130,6 @@ export function Envelopes() {
           ))}
         </>
       )}
-      <Action
-        light
-        title="Manage subscriptions"
-        press={() => go("Subscriptions")}
-      />
-    </Shell>
+    </>
   );
 }
-
-export { Rollover } from "./Rollover";

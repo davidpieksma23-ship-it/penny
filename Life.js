@@ -63,8 +63,6 @@ import { cents, major } from "./wallet";
 import { later, outlook, recap, parseEntry } from "./projections";
 export function Studio() {
   const { db, today, save, go, month, now, dark, hour } = useApp();
-  const [line, set] = useState(""),
-    draft = parseEntry(line);
   const journal = db.journal || [],
     moods = ["Calm", "Unsure", "Stressed"];
   const [note, write] = useState(""),
@@ -76,38 +74,17 @@ export function Studio() {
           onPress={() => go("Companion")}
           personality={db.personality}
           size={154}
-          mood={
-            line
-              ? "curious"
-              : mood === 2
-                ? "encouraging"
-                : mood === 1
-                  ? "thinking"
-                  : "happy"
-          }
+          mood={mood === 2 ? "encouraging" : mood === 1 ? "thinking" : "happy"}
           look={db.look}
           still={db.still}
         />
       </Habitat>
-      <T>
-        {db.buddy || "Penny"} ·{" "}
-        {db.personality === "Playful"
-          ? "Tap me for a little leap!"
-          : db.personality === "Direct"
-            ? "Tap for a nod."
-            : "Tap me to say hello."}
-      </T>
+      <T>{db.buddy || "Penny"} · Tap to ask Penny</T>
       <T c={gray} size={14}>
         {journal.length
           ? journal.length + " check-in days · Your garden is growing."
           : "Each check-in day adds a flower to your garden, up to eight."}
       </T>
-      <Row
-        icon={Sun}
-        title="Financial weather"
-        sub="Payday ritual, Save instead and recovery"
-        press={() => go("Coach")}
-      />
       <Row
         icon={CalendarDays}
         title="Daily briefing"
@@ -121,40 +98,6 @@ export function Studio() {
       />
       <Row icon={Heart} title="Money memories" press={() => go("Memories")} />
       <Row icon={Sun} title="Customise Penny" press={() => go("Closet")} />
-      <Row
-        icon={Clock}
-        title="Financial time machine"
-        sub="Explore your next year"
-        press={() => go("Timeline")}
-      />
-      <Row
-        icon={Gift}
-        title="Wish list"
-        press={() => go("Wishes")}
-        value={String(db.wishes?.length || 0)}
-      />
-      <Row icon={BookOpen} title="Penny Wrapped" press={() => go("Wrapped")} />
-      <Row
-        icon={MessageCircle}
-        title="Talk to Penny"
-        press={() => go("Companion")}
-      />
-      <Section title="Quick entry" />
-      <Field
-        label="Spent or received"
-        icon={Coins}
-        value={line}
-        set={set}
-        placeholder="Spent 25 on lunch"
-      />
-      <Action
-        title={draft ? "Review " + draft.name : "Review entry"}
-        disabled={!draft}
-        press={() => {
-          month(now);
-          go("Entry", draft);
-        }}
-      />
       <Section title="How does money feel today?" />
       <Chips items={moods} index={mood} change={choose} />
       <T c={gray}>
@@ -284,7 +227,7 @@ export function Timeline() {
     saved = db.scenarios || [];
   const scale = Math.max(1, ...rows.map((r) => Math.abs(r.scenario)));
   return (
-    <Shell setup title="Financial time machine">
+    <Shell setup title="Scenario planner">
       <Banner
         title="Compare your future balance"
         hint="Tap a date to see the effect of your changes. Your budget stays unchanged."
@@ -560,27 +503,13 @@ export function Briefing() {
     f = forecast(db, today);
   const { width, fontScale } = useWindowDimensions(),
     narrow = width / fontScale < 345;
-  const [hours, set] = useState(""),
-    [price, cost] = useState(""),
-    [expanded, expand] = useState(false),
-    [details, toggle] = useState(false);
   const week = recap(db, later(today, -6), today),
     day = recap(db, today, today);
-  const recurring = db.bills
-    .filter((b) => b.frequency !== "Once")
-    .map((b) => {
-      const payments = Array.from(
-        { length: 12 },
-        (_, i) => occurrences(b, shift(now, i)).length,
-      );
-      return {
-        ...b,
-        current: round(payments[0] * b.price),
-        annual: round(sum(payments) * b.price),
-      };
-    })
-    .filter((b) => b.annual > 0);
-  const total = sum(recurring.map((b) => b.current));
+  const total = sum(
+    db.bills
+      .filter((b) => b.frequency !== "Once")
+      .map((b) => round(occurrences(b, now).length * b.price)),
+  );
   const navigate = (name) => {
     month(now);
     go(name);
@@ -594,9 +523,6 @@ export function Briefing() {
     borderRadius: 21,
     gap: 8,
   });
-  const Chevron = expanded ? ChevronDown : ChevronRight;
-  const minutes =
-    valid(hours) && valid(price) ? Math.round((60 * +price) / +hours) : null;
   return (
     <Shell title="Daily briefing" setup>
       <View>
@@ -725,8 +651,7 @@ export function Briefing() {
       </View>
       <Btn
         label="Recurring costs"
-        expanded={expanded}
-        onPress={() => expand(!expanded)}
+        onPress={() => navigate("Bills")}
         style={[card(4), s.row]}
       >
         <Repeat2 size={30} color={ink} />
@@ -741,95 +666,13 @@ export function Briefing() {
           </T>
           <T>{show(total)} this month</T>
         </View>
-        <Chevron size={22} color={ink} />
+        <ChevronRight size={22} color={ink} />
       </Btn>
-      {expanded && (
-        <>
-          <T b>
-            {show(sum(recurring.map((b) => b.annual)))} over 12 months from{" "}
-            {monthName(now, true)}
-          </T>
-          {recurring.map((b) => (
-            <Row
-              key={b.id}
-              title={b.name}
-              sub={b.frequency || "Monthly"}
-              value={show(b.current)}
-              press={() => navigate("Bills")}
-            />
-          ))}
-          <Link
-            title="Review bills and subscriptions"
-            press={() => navigate("Bills")}
-          />
-        </>
-      )}
-      <View style={s.row}>
-        <Clock size={28} color={ink} />
-        <View style={s.fill}>
-          <H size={22}>Is it worth my time?</H>
-          <T size={14}>See how many hours a purchase costs.</T>
-        </View>
-      </View>
-      <View style={{ flexDirection: narrow ? "column" : "row", gap: 10 }}>
-        {[
-          ["Hourly pay after tax", hours, set],
-          ["Purchase price", price, cost],
-        ].map(([label, value, change]) => (
-          <View key={label} style={narrow ? undefined : s.fill}>
-            <Field
-              label={label}
-              number
-              value={value}
-              set={change}
-              placeholder={db.currency}
-              style={{ paddingHorizontal: 10, borderColor: ink, flexGrow: 1 }}
-            />
-          </View>
-        ))}
-      </View>
-      {minutes !== null ? (
-        <View style={card(2)}>
-          <T b size={19}>
-            {minutes === 0
-              ? "Less than a minute"
-              : [
-                  minutes >= 60 ? Math.floor(minutes / 60) + " hr" : "",
-                  minutes % 60 ? (minutes % 60) + " min" : "",
-                ]
-                  .filter(Boolean)
-                  .join(" ")}{" "}
-            of work
-          </T>
-        </View>
-      ) : (
-        !!hours &&
-        !!price && <T>Enter positive amounts with up to two decimal places.</T>
-      )}
       <Row
-        title="Payday review"
-        press={() => toggle(!details)}
-        icon={CalendarDays}
-        arrow={false}
-      >
-        <T b>{details ? "−" : "+"}</T>
-      </Row>
-      {details && (
-        <>
-          <Action
-            title="Review income entry"
-            press={() => {
-              month(now);
-              go("Entry", { income: true, name: db.source || "Salary" });
-            }}
-          />
-          <Link
-            title="Review spending limits"
-            press={() => navigate("Budget")}
-          />
-          <Link title="Review goals" press={() => navigate("Goals")} />
-        </>
-      )}
+        title="Financial weather"
+        sub="Explore your outlook and recovery options"
+        press={() => navigate("Coach")}
+      />
     </Shell>
   );
 }

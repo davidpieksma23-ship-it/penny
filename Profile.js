@@ -1,3 +1,4 @@
+import { Bell, MessageSquareText, HardDrive } from "lucide-react-native";
 import { Appearance } from "./Appearance";
 import React from "react";
 import { View, Switch, StyleSheet } from "react-native";
@@ -22,26 +23,7 @@ import { ReceiptCat } from "./ReceiptCat";
 import { TextInput } from "react-native";
 import { Shell, Notice, Action } from "./ui";
 
-const yellow = "#ffe695",
-  blue = "#a5dfff",
-  purple = "#e3c3ff",
-  green = "#c8efb9",
-  orange = "#ffc69b";
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingVertical: 12,
-    minHeight: 66,
-  },
-  tile: {
-    width: 46,
-    height: 46,
-    borderRadius: 15,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   camera: {
     position: "absolute",
     bottom: 0,
@@ -53,55 +35,6 @@ const styles = StyleSheet.create({
   },
 });
 const black = "#17100f";
-
-export function SettingRow({
-  title,
-  icon: Icon,
-  press,
-  value,
-  hint,
-  color = blue,
-  toggle,
-}) {
-  const content = (
-    <>
-      <View style={[styles.tile, { backgroundColor: color }]}>
-        <Icon color={black} size={24} />
-      </View>
-      <View style={s.fill}>
-        <T b size={18}>
-          {title}
-        </T>
-        {!!hint && (
-          <T size={14} c={gray}>
-            {hint}
-          </T>
-        )}
-      </View>
-      {toggle ? (
-        <Switch
-          accessibilityLabel={title}
-          value={!!value}
-          onValueChange={toggle}
-          trackColor={{ true: "#ff7722", false: "#cec8c1" }}
-          thumbColor="white"
-        />
-      ) : (
-        <>
-          {!!value && <T c={gray}>{value}</T>}
-          <ChevronRight color={ink} size={20} />
-        </>
-      )}
-    </>
-  );
-  return toggle ? (
-    <View style={styles.row}>{content}</View>
-  ) : (
-    <Btn label={title} style={styles.row} onPress={press}>
-      {content}
-    </Btn>
-  );
-}
 
 function PhotoButton() {
   const { demo, go } = useApp();
@@ -177,63 +110,47 @@ export function EditProfile() {
     </Shell>
   );
 }
-export function DataHelp({ onExport }) {
-  const { go, demo } = useApp();
-
-  return (
-    <>
-      <H size={19} c={gray}>
-        Your data
-      </H>
-      <View>
-        <SettingRow
-          title="Import CSV"
-          icon={Upload}
-          color={green}
-          press={() => go("ImportCSV")}
-        />
-        <SettingRow
-          title="Export data"
-          icon={Download}
-          color={purple}
-          press={onExport}
-        />
-        {!demo && (
-          <SettingRow
-            title="Restore budget"
-            icon={Folder}
-            color={yellow}
-            press={() => go("Backup")}
-          />
-        )}
-      </View>
-      <View style={s.rule} />
-      <H size={19} c={gray}>
-        Support
-      </H>
-      <SettingRow title="Help" icon={CircleHelp} press={() => go("Help")} />
-      {!demo && (
-        <>
-          <View style={s.rule} />
-          <SettingRow
-            title="Delete account"
-            icon={Trash2}
-            color="#ffb6a5"
-            press={() => go("Auth", { deletion: true })}
-          />
-        </>
-      )}
-    </>
-  );
-}
 export function ProfileHome() {
-  const { db, go, appearance } = useApp();
+  const { db, go, demo, appearance } = useApp();
   const show = (page) => go("Settings", { page });
   const tiles = [
-    ["Account & privacy", ShieldCheck, "Backups and sync"],
-    ["Budget settings", Wallet, db.frequency + " · " + db.currency],
-    ["Preferences", Palette, "Penny and reminders"],
-    ["Data & help", CircleHelp, "Files and support"],
+    [
+      "Account & privacy",
+      ShieldCheck,
+      () => show("Account & privacy"),
+      "Security and sync",
+    ],
+    [
+      "Budget settings",
+      Wallet,
+      () => show("Budget"),
+      db.frequency + " · " + db.currency,
+    ],
+    ["Preferences", Palette, () => go("Preferences"), "Display and behaviour"],
+    [
+      "Notifications",
+      Bell,
+      () => go("Preferences", { reminders: true }),
+      "Alerts and reminders",
+    ],
+    ["Integrations", MessageSquareText, () => show("Integrations"), "WhatsApp"],
+    ...(!demo
+      ? [
+          [
+            "Backup & restore",
+            HardDrive,
+            () => go("Backup"),
+            "Drive and local files",
+          ],
+          [
+            "Import & export",
+            Folder,
+            () => show("Import & export"),
+            "CSV transactions",
+          ],
+        ]
+      : []),
+    ["Help & support", CircleHelp, () => go("Help"), "Answers and app tour"],
   ];
   return (
     <>
@@ -262,18 +179,7 @@ export function ProfileHome() {
         <ReceiptCat size={82} />
       </Btn>
       <Appearance />
-      <SettingsGrid
-        main
-        items={tiles.map(([title, icon, value]) => [
-          title,
-          icon,
-          () =>
-            title === "Preferences"
-              ? go("Preferences")
-              : show(title === "Budget settings" ? "Budget" : title),
-          value,
-        ])}
-      />
+      <SettingsGrid main items={tiles} />
     </>
   );
 }

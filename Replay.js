@@ -40,7 +40,7 @@ import {
   receipt,
   whatsappURL,
 } from "./replayLogic";
-import { findTasks } from "./tasks";
+
 const between = {
   flexDirection: "row",
   justifyContent: "space-between",
@@ -912,9 +912,6 @@ export function WhatsApp() {
       )
     : "";
   const url = whatsappURL(phone, message);
-  const tasks = findTasks(text.trim().replace(/^open\s+/i, ""))
-    .flatMap((group) => group[2])
-    .filter((item) => item[1] !== "WhatsApp");
   return (
     <Shell title="WhatsApp">
       {!p.id && !p.shared && <WhatsAppChat />}
@@ -994,7 +991,7 @@ export function WhatsApp() {
           codes and check every amount. Penny can’t read your chats.
         </T>
         <Field
-          label="Message or tool name"
+          label="Message"
           value={text}
           set={type}
           multiline
@@ -1002,16 +999,11 @@ export function WhatsApp() {
           placeholder="Spent 800 on groceries"
         />
         <Action
-          title="Review in Talk to Penny"
+          title="Review in Ask Penny"
           disabled={!text.trim()}
           press={() => go("Companion", { question: text.trim() })}
         />
       </Panel>
-      <H size={20}>Open a tool</H>
-      {tasks.slice(0, 5).map(([title, name, , params]) => (
-        <Link key={title} title={title} press={() => go(name, params)} />
-      ))}
-      <Link title="More" press={() => go("Directory")} />
     </Shell>
   );
 }

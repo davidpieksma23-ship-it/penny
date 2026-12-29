@@ -42,7 +42,7 @@ export const groups = [
         { create: true },
       ],
       ["Manage bills and mark paid", "Bills", "edit stop pay payment"],
-      ["Set bill reminders", "Bills", "alerts notifications", { alerts: true }],
+      ["Set bill reminders", "Bills", "bill schedule", { alerts: true }],
       ["See upcoming bills", "Upcoming", "due"],
       [
         "Add a subscription",
@@ -89,7 +89,7 @@ export const groups = [
       ["Review savings goals", "Goals", "deposit"],
       ["Split payday income", "Payday", "salary"],
       ["Savings near you", "Advisor", "country Kenya", { tab: "savings" }],
-      ["Set a savings rule", "Rules", "automatic"],
+      ["Savings automation", "Rules", "automatic smart rules savings rule"],
       ["Plan debt repayment", "Debts", "loan"],
     ],
   ],
@@ -105,12 +105,17 @@ export const groups = [
       ["Test a purchase", "Simulation", "what if afford purchase simulator"],
       ["Stress test the budget", "Stress"],
       ["Check net worth", "Worth"],
-      ["Financial time machine", "Timeline", "scenario forecast"],
+      ["Scenario planner", "Timeline", "financial time machine forecast"],
       ["Budget check-in", "Advisor", "review"],
       ["Plan changes", "Advisor", "edit income", { tab: "plan" }],
       ["Weekly reflection", "Reflection", "challenge"],
       ["Daily briefing", "Briefing", "dashboard"],
-      ["Forecast and simulations", "Projection", "daily cash flow"],
+      ["30 or 90 day forecast", "Projection", "daily cash flow"],
+      ["Financial planning", "PlanningHub", "payday scenarios"],
+      ["Reports", "Insights", "reports trends", { detail: true }],
+      ["Penny Wrapped", "Wrapped", "annual report"],
+      ["Financial weather", "Coach", "recovery"],
+      ["Wish list", "Wishes", "shopping later"],
     ],
   ],
   [
@@ -122,18 +127,31 @@ export const groups = [
       [
         "Manage reminders",
         "Preferences",
-        "alerts notifications",
+        "alerts notifications category threshold",
         { reminders: true },
       ],
-      ["Back up or restore", "Backup", "backup export"],
-      ["Preferences", "Preferences", "personality haptics"],
-      ["Open settings", "Settings", "profile privacy appearance theme colours colors", { detail: true }],
+      ["Backup & restore", "Backup", "back up google drive file json"],
+      ["Preferences", "Preferences", "personality haptics widgets"],
+      ["Integrations", "Settings", "connections", { page: "Integrations" }],
+      [
+        "Budget settings",
+        "Settings",
+        "currency categories cycle",
+        { page: "Budget" },
+      ],
+      ["Edit profile", "Settings", "photo nickname", { page: "Edit profile" }],
+      [
+        "Open settings",
+        "Settings",
+        "profile privacy appearance theme colours colors",
+        { detail: true },
+      ],
       ["Get help", "Help", "faq support"],
       [
-        "Data & help",
+        "Import & export",
         "Settings",
-        "export data integrations files",
-        { page: "Data & help" },
+        "export data csv files",
+        { page: "Import & export" },
       ],
       [
         "Account & privacy",
@@ -230,7 +248,11 @@ export function directoryTasks(query, demo) {
       name,
       hint,
       items.filter(([, route, , params]) => {
-        if (demo && ["Backup", "Household", "ImportCSV"].includes(route))
+        if (
+          demo &&
+          (params?.page === "Import & export" ||
+            ["Backup", "Household", "ImportCSV"].includes(route))
+        )
           return false;
         if (query.trim()) {
           const destination = params?.alerts

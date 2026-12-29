@@ -171,10 +171,7 @@ function Home() {
               </Btn>
               {f && !db.hidden && !f.reviewHold && (
                 <View style={[s.split, { flexWrap: "wrap" }]}>
-                  <Link
-                    title={money(f.perDay, true) + " a day"}
-                    press={() => open("Week")}
-                  />
+                  <T b>{money(f.perDay, true)} a day</T>
                   <Link
                     title={
                       f.flexible
@@ -203,11 +200,13 @@ function Home() {
               <Pace />
             )}
           </Arrive>
-          {!demo && !!syncStatus && (
-            <T size={14} c={palette.heading}>
-              {syncStatus}
-            </T>
-          )}
+          {!demo &&
+            !!syncStatus &&
+            syncStatus !== "Backed up to Penny Cloud" && (
+              <T size={14} c={palette.heading}>
+                {syncStatus}
+              </T>
+            )}
           {suggested > 0 && (
             <Row
               title={"Protect " + money(suggested) + "?"}
@@ -436,21 +435,23 @@ function Safe() {
       {f && (
         <Action
           icon={I.Calculator}
-          title="Simulate purchase"
+          title="Purchase simulator"
           press={() => go("Simulation")}
         />
       )}
-      <Row
-        icon={I.ShieldCheck}
-        title={f ? "Manage savings & reserves" : "Accounts and reserves"}
-        press={() => go("Wallets", { reserves: !!f })}
-      />
+      {(!f?.reviewHold || db.hidden) && (
+        <Row
+          icon={I.ShieldCheck}
+          title={f ? "Manage savings & reserves" : "Accounts and reserves"}
+          press={() => go("Wallets", { reserves: !!f })}
+        />
+      )}
       {!f && (
         <Action title="Set payday" press={() => go("Income", { edit: true })} />
       )}
       <Row
         icon={I.TrendingUp}
-        title={f?.flexible ? "Cash forecast" : "Payday forecast"}
+        title="Cash-flow forecast"
         press={() => go("Forecast")}
       />
     </Shell>
@@ -681,15 +682,14 @@ function Budget() {
               go("Move");
             }}
           />
-          {cash && (
-            <Row
-              title="Weekly targets"
-              press={() => {
-                show(false);
-                go("WeeklyPlan");
-              }}
-            />
-          )}
+          <Row
+            title="Preview plan changes"
+            sub="Try an adjustment with Penny"
+            press={() => {
+              show(false);
+              go("Advisor", { tab: "plan" });
+            }}
+          />
           <Row
             title="Budget settings"
             sub="Currency and categories"
@@ -701,15 +701,16 @@ function Budget() {
         </Sheet>
       )}
       <H size={21}>Planning</H>
-      <Row
-        title="Recovery plan"
-        sub={
-          L.used.some((v, i) => v > L.limits[i])
-            ? "Review overspending"
-            : undefined
-        }
-        press={() => go("Recovery")}
-      />
+      {(L.used.some((v, i) => v > L.limits[i]) ||
+        L.remaining < 0 ||
+        funding?.unassigned < 0 ||
+        forecast(db, today)?.free < 0) && (
+        <Row
+          title="Recovery plan"
+          sub="Review gaps in your plan"
+          press={() => go("Recovery")}
+        />
+      )}
       <Tiles
         items={[
           [
@@ -722,12 +723,7 @@ function Budget() {
             () => go("Rollover"),
             I.RefreshCw,
           ],
-          [
-            "Envelopes",
-            "Balances and calendar",
-            () => go("Envelopes"),
-            I.Wallet,
-          ],
+          ["Envelopes", "Category balances", () => go("Envelopes"), I.Wallet],
         ]}
       />
       <Row title="Budget check-in" press={() => go("Advisor")} />
@@ -736,7 +732,8 @@ function Budget() {
 }
 function Goals() {
   const { compact } = useLayoutScale();
-  const { db, go, money } = useApp();
+  const { db, go, money, today } = useApp();
+  const funds = forecast(db, today);
   return (
     <Shell brand>
       <View style={s.row}>
@@ -786,9 +783,24 @@ function Goals() {
       <Action title="Add a Savings Goal" press={() => go("GoalForm")} />
       <Row
         title="Protected savings"
+        value={funds && !db.hidden ? money(funds.savings) : undefined}
         press={() => go("Wallets", { reserves: true })}
       />
-      <Row title="Savings rules" press={() => go("Rules")} />
+      <Row
+        title="Savings automation"
+        sub={db.suggestPercent ? db.suggestPercent + "% of income" : "Off"}
+        press={() => go("Rules")}
+      />
+      <Row
+        title="Wish list"
+        value={String(db.wishes?.length || 0)}
+        press={() => go("Wishes")}
+      />
+      <Row
+        title="Savings near you"
+        sub="Compare local options"
+        press={() => go("Advisor", { tab: "savings" })}
+      />
     </Shell>
   );
 }

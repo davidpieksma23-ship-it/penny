@@ -1,4 +1,4 @@
-import {RateFields,rateError} from "./SavingsRate";
+import { RateFields, rateError } from "./SavingsRate";
 import { palette } from "./ui";
 import { monthFromCash } from "./depthLogic";
 import { LegalLinks } from "./LegalScreens";
@@ -393,13 +393,6 @@ export function Income() {
         </>
       ) : (
         <>
-          <Link
-            title="I have no fixed income"
-            press={() => {
-              frequency(flexibleIncome);
-              warn("");
-            }}
-          />
           <Field
             label="Income source"
             icon={BriefcaseBusiness}
@@ -483,7 +476,7 @@ export function Opening() {
     [goal, targetName] = useState(""),
     [target, setTarget] = useState(""),
     [error, warn] = useState("");
-  const [rate,setRate] = useState({});
+  const [rate, setRate] = useState({});
   const separate = location === "Separate account" && +reserve > 0;
   const protectedHere = separate ? 0 : +reserve;
   const savingsFields = (
@@ -818,7 +811,11 @@ export function Plan() {
                   p.separateSavings.amount,
                   false,
                   "Savings",
-                ).map(w => w.name === p.separateSavings.name ? {...w,rate:p.separateSavings.rate} : w)
+                ).map((w) =>
+                  w.name === p.separateSavings.name
+                    ? { ...w, rate: p.separateSavings.rate }
+                    : w,
+                )
               : reconcile(db, p.primary, p.cash),
             confirmedFrom: now,
             bills: p.bill

@@ -752,10 +752,12 @@ export function Activity() {
                   {day === today ? "Today, " : ""}
                   {short(day)}
                 </T>
-                <T b>
-                  {net > 0 ? "+" : ""}
-                  {money(net, true)}
-                </T>
+                {dayRows.length > 1 && (
+                  <T b>
+                    {net > 0 ? "+" : ""}
+                    {money(net, true)}
+                  </T>
+                )}
               </View>
               <TxList rows={dayRows} />
             </View>
@@ -881,6 +883,7 @@ export function Entry() {
     >
       {quick && (
         <QuickAdd
+          extraOnly
           close={() => showQuick(false)}
           open={(name, params) => {
             if (name === "Entry") {
@@ -918,7 +921,7 @@ export function Entry() {
           />
         </Sheet>
       )}
-      {!item && <Link title="All entry types" press={() => showQuick(true)} />}
+      {!item && <Link title="More actions" press={() => showQuick(true)} />}
       {!item && kind === 0 ? (
         <Print id="expense" label="Add expense" />
       ) : (
@@ -926,7 +929,7 @@ export function Entry() {
       )}
       {!item?.bill && (
         <Chips
-          items={["Spend", "Income", "Move", "Refund"]}
+          items={["Spend", "Income", "Transfer", "Refund"]}
           index={kind}
           change={(index) => {
             toggle(index);
@@ -1181,12 +1184,12 @@ export function Details() {
   );
 }
 export function Bills() {
+  const [planOnly, limitToPlan] = useState(false);
   const [account, payFrom] = useState(0),
     [view, changeView] = useState(0);
   const { db, L, m, now, today, choose, money, save, go, p, nav } = useApp(),
     [step, next] = useState(1),
     [message, report] = useState(""),
-    [calendar, showCalendar] = useState(false),
     [interest, fee] = useState(""),
     [editing, edit] = useState(!!p.billId && (p.period > now || !!p.schedule)),
     [stopping, stop] = useState(false),
@@ -1385,6 +1388,11 @@ export function Bills() {
     close();
   }
   const payments = L.rows.filter((t) => t.bill);
+  const plan = m === now ? forecast(db, today) : null;
+  const filtered = planOnly && plan && view === 0;
+  const pending = filtered
+    ? L.pending.filter((b) => stamp(m, b.day) < plan.next.day)
+    : L.pending;
   const nextBill = L.pending.find((b) => stamp(m, b.day) >= today);
   const late = L.pending.filter((b) => stamp(m, b.day) < today);
   return (
@@ -1393,8 +1401,8 @@ export function Bills() {
         <Month />
         <Link
           icon={CalendarDays}
-          title={calendar ? "Hide calendar" : "Calendar"}
-          press={() => showCalendar(!calendar)}
+          title="Calendar"
+          press={() => go("Envelopes", { calendar: true })}
         />
       </View>
       <Tint tone={0}>
@@ -1463,17 +1471,29 @@ export function Bills() {
           schedule and payment history.
         </T>
       )}
-      {calendar && (
-        <Calendar
-          m={m}
-          marked={L.pending.map((b) => Math.min(days(m), b.day))}
-        />
-      )}
       <Chips
         items={["Upcoming", "Paid", "All"]}
         index={view}
         change={changeView}
       />
+      {view === 0 && plan && (
+        <Link
+          title={
+            filtered
+              ? "Show full month"
+              : plan.flexible
+                ? "Only in this plan"
+                : "Only before payday"
+          }
+          press={() => limitToPlan(!planOnly)}
+        />
+      )}
+      {filtered && (
+        <T size={14}>
+          Showing {pending.length} unpaid this month before{" "}
+          {short(plan.next.day)}. Monthly totals above stay the same.
+        </T>
+      )}
       {view !== 1 && (
         <>
           {m === now && overdue(db, now + "-01").length > 0 && (
@@ -1489,13 +1509,13 @@ export function Bills() {
                 press={() => set({ ...b, price: String(b.price) })}
               />
             ))}
-          {!!L.pending.length && (
+          {!!pending.length && (
             <T size={14} c={gray}>
               Bills and subscriptions reduce Safe to spend on their due date.
               Mark paid to record the expense once.
             </T>
           )}
-          {L.pending.map((b) => (
+          {pending.map((b) => (
             <Row
               key={b.id + (b.occurrence || "")}
               icon={billIcon(b)}
@@ -1547,23 +1567,11 @@ export function Bills() {
           }}
         />
       )}
-      <Tiles
-        items={[
-          [
-            db.frequency === "No fixed income"
-              ? "In your plan"
-              : "Before payday",
-            "Scheduled payments",
-            () => go("Upcoming"),
-            CalendarDays,
-          ],
-          [
-            "Subscriptions",
-            "Manage renewals",
-            () => go("Subscriptions"),
-            Repeat,
-          ],
-        ]}
+      <Row
+        icon={Repeat}
+        title="Subscriptions"
+        sub="Manage renewals"
+        press={() => go("Subscriptions")}
       />
       <Row
         icon={Bell}

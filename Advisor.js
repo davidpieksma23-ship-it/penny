@@ -387,7 +387,8 @@ function CheckIn({ requested }) {
           </Panel>
           {l.used
             .map((v, i) => ({ v, i }))
-            .sort((a, b) => b.v - a.v)
+            .filter(({ v, i }) => v > l.limits[i])
+            .sort((a, b) => b.v - l.limits[b.i] - (a.v - l.limits[a.i]))
             .map(({ v, i }) => {
               const limit = l.limits[i];
               return (
@@ -420,35 +421,6 @@ function CheckIn({ requested }) {
               press={() => preview("rebalance my plan")}
             />
           )}
-          <Section title="Planning & alerts" />
-          <Tiles
-            items={[
-              [
-                "Plan changes",
-                "Preview edits",
-                () => go("Advisor", { tab: "plan" }),
-              ],
-              [
-                "Savings near you",
-                "Compare options",
-                () => go("Advisor", { tab: "savings" }),
-              ],
-              [
-                "Reminders",
-                "Bills and budget",
-                () => go("Preferences", { reminders: true }),
-              ],
-              ...(bridge && !demo
-                ? [
-                    [
-                      "Transaction alerts",
-                      "M-PESA and banks",
-                      () => go("Advisor", { tab: "alerts" }),
-                    ],
-                  ]
-                : []),
-            ]}
-          />
           <Action light title="Ask Penny" press={() => go("Companion")} />
         </>
       )}

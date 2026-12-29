@@ -165,7 +165,10 @@ function Safe() {
               }
             />
           ))}
-          <Row title="Accounts & reserves" press={() => go("Wallets")} />
+          <Row
+            title="Accounts & reserves"
+            press={() => go("Wallets", { reserves: true })}
+          />
           <Action title="Simulate purchase" press={() => go("Simulation")} />
           <Penny size={92} still={db.still} onPress={() => go("Companion")} />
         </>
@@ -175,9 +178,57 @@ function Safe() {
     </Shell>
   );
 }
+function PlanningHub() {
+  const { go } = useApp();
+  return (
+    <Shell title="Financial planning">
+      <Banner
+        title="Plan ahead"
+        hint="Explore a change before you commit."
+        art="calendarCat"
+      />
+      <Row
+        icon={Wallet}
+        title="Payday"
+        sub="Record and split income"
+        press={() => go("Payday")}
+      />
+      <Row
+        icon={CalendarDays}
+        title="Cash-flow forecast"
+        sub="Current plan, 30 or 90 days"
+        press={() => go("Forecast")}
+      />
+      <Row
+        icon={Coins}
+        title="Purchase simulator"
+        sub="Affordability and hours of work"
+        press={() => go("Simulation")}
+      />
+      <Row
+        icon={Clock}
+        title="Scenario planner"
+        sub="Compare future balances"
+        press={() => go("Timeline")}
+      />
+      <Row
+        icon={ShieldCheck}
+        title="Stress test"
+        sub="Test a delay or unexpected cost"
+        press={() => go("Stress")}
+      />
+      <Row
+        icon={Umbrella}
+        title="Recovery plan"
+        sub="Cover essentials first"
+        press={() => go("Recovery")}
+      />
+    </Shell>
+  );
+}
 function Projection() {
-  const { db, today, go, money } = useApp(),
-    [range, set] = useState(0),
+  const { db, today, go, money, nav, p } = useApp(),
+    [range, set] = useState(p.range === 90 ? 1 : 0),
     [point, pick] = useState(6),
     [details, toggle] = useState(false);
   const f = forecast(db, today),
@@ -188,10 +239,14 @@ function Projection() {
       (_, i) => series[Math.round((i * (days - 1)) / 6)],
     );
   return (
-    <Shell title="Forecast">
+    <Shell title="Cash-flow forecast">
       {f ? (
         <>
-          <Chips items={["30 days", "90 days"]} index={range} change={set} />
+          <Chips
+            items={["This plan", "30 days", "90 days"]}
+            index={range + 1}
+            change={(i) => (i ? set(i - 1) : nav.replace("Forecast"))}
+          />
           <Big>{money(points[point].baseline)}</Big>
           <T b>Projected on {short(points[point].date)}</T>
           <Graph
@@ -222,9 +277,7 @@ function Projection() {
               income is excluded.
             </T>
           )}
-          <Action title="What if?" press={() => go("Simulation")} />
-          <Row title="Stress test" press={() => go("Stress")} />
-          <Row title="Daily cash flow" press={() => go("Timeline")} />
+          <Row title="Scenario planner" press={() => go("Timeline")} />
         </>
       ) : (
         <Need />
@@ -235,13 +288,17 @@ function Projection() {
 function Simulation() {
   const { db, today, go, money, save, p } = useApp(),
     [price, set] = useState(p.price || ""),
+    [hourly, pay] = useState(""),
     [name, label] = useState(""),
     [done, mark] = useState(false);
+  const minutes =
+    valid(price) && valid(hourly) && +hourly > 0
+      ? Math.round((60 * +price) / +hourly)
+      : null;
   const f = forecast(db, today),
     after = valid(price) && forecast(db, today, +price);
   return (
-    <Shell brand>
-      <Print id="what" label="What if?" max={220} />
+    <Shell title="Purchase simulator">
       {after && (
         <>
           <H>
@@ -273,6 +330,31 @@ function Simulation() {
           }}
         />
       </Panel>
+      {valid(price) && (
+        <Tint tone={2}>
+          <H size={20}>Is it worth my time?</H>
+          <Field
+            label="Hourly pay after tax"
+            number
+            value={hourly}
+            set={pay}
+            placeholder={db.currency}
+          />
+          {minutes !== null && (
+            <T b>
+              {minutes === 0
+                ? "Less than a minute"
+                : [
+                    minutes >= 60 && Math.floor(minutes / 60) + " hr",
+                    minutes % 60 > 0 && (minutes % 60) + " min",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}{" "}
+              of work
+            </T>
+          )}
+        </Tint>
+      )}
       {!f ? (
         <Need />
       ) : (
@@ -316,7 +398,7 @@ function Simulation() {
               mark(true);
             }}
           />
-          <Row title="Compare future cash flow" press={() => go("Timeline")} />
+          <Row title="Scenario planner" press={() => go("Timeline")} />
           {(db.scenarios || []).map((d) => (
             <Row
               key={d.id}
@@ -409,7 +491,7 @@ function Stress() {
       ) : (
         <T>Enter essential living costs.</T>
       )}
-      <Action title="Compare scenarios" press={() => go("Timeline")} />
+      <Action title="Scenario planner" press={() => go("Timeline")} />
     </Shell>
   );
 }
@@ -573,11 +655,12 @@ function Payday() {
         </T>
       )}
       <Row
-        title="Smart rules"
+        title="Savings automation"
         value={percent ? percent + "%" : "Off"}
         press={() => go("Rules")}
       />
-      <Row title="Accounts" press={() => go("Wallets")} />
+      <Row title="Review spending limits" press={() => go("Budget")} />
+      <Row title="Review goals" press={() => go("Goals")} />
       <Action
         title="Record income"
         light
@@ -609,7 +692,7 @@ function Rules() {
     a = funding(db, now, today, rate),
     changed = rate !== (db.suggestPercent || 0);
   return (
-    <Shell title="Smart rules">
+    <Shell title="Savings automation">
       <Banner
         tone={0}
         title="Savings rule"
@@ -675,7 +758,7 @@ function Rules() {
       <Row
         title="Protected savings"
         value={money(major(db.protectedMinor || 0))}
-        press={() => go("Wallets")}
+        press={() => go("Wallets", { reserves: true })}
       />
     </Shell>
   );
@@ -817,6 +900,7 @@ function Review() {
   );
 }
 export const planningScreens = {
+  PlanningHub,
   Safe,
   Projection,
   Simulation,

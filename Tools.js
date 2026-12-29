@@ -1,4 +1,4 @@
-import {RateFields,earns,rateError} from "./SavingsRate";
+import { RateFields, earns, rateError } from "./SavingsRate";
 import { TimeField } from "./TimeField";
 import { chatPlan } from "./chatPlan";
 import { palette } from "./ui";
@@ -37,7 +37,9 @@ import {
   stickerFor,
   threads,
   recentTurns,
-  appendSpeech, clarifyAmount, questionLimit,
+  appendSpeech,
+  clarifyAmount,
+  questionLimit,
 } from "./chat";
 import { Menu, Send, ChevronLeft, ImagePlus } from "lucide-react-native";
 import { TextInput, Image } from "react-native";
@@ -148,7 +150,8 @@ function Toggle({ title, value, set }) {
   );
 }
 export function Preferences() {
-  const { db, save, demo, go, p } = useApp(),
+  const { db, save, demo, go, p, widgetFigures, toggleWidgets, guard } =
+      useApp(),
     [error, warn] = useState("");
   const mobile = !demo && Platform.OS !== "web";
   const [channel, switchChannel] = useState(0);
@@ -157,7 +160,7 @@ export function Preferences() {
     set: (v) => save({ [key]: v }),
   });
   return (
-    <Shell setup title={p.reminders ? "Reminders" : "Preferences"}>
+    <Shell setup title={p.reminders ? "Notifications" : "Preferences"}>
       {!p.reminders && (
         <>
           <Banner title="Personalise Penny" art="face" />
@@ -188,12 +191,6 @@ export function Preferences() {
               ]}
               {...pref("locale", "en-US")}
             />
-            <Select
-              label="Category alert threshold"
-              items={["50%", "75%", "80%", "90%", "100%"]}
-              value={(db.threshold ?? 80) + "%"}
-              set={(v) => save({ threshold: parseInt(v) })}
-            />
           </Tint>
           <Tint tone={0}>
             <Toggle title="Show Penny" {...pref("showPenny", true)} />
@@ -201,12 +198,16 @@ export function Preferences() {
             <Toggle title="Haptic feedback" {...pref("haptics", true)} />
             <Toggle title="Hide amounts on Home" {...pref("hidden", false)} />
           </Tint>
-          <Action light title="Penny’s world" press={() => go("Studio")} />
-          <Action
-            light
-            title="Notifications and reminders"
-            press={() => go("Preferences", { reminders: true })}
-          />
+          {Platform.OS === "android" && !demo && (
+            <Toggle
+              title="Show amounts on widgets"
+              value={widgetFigures}
+              set={toggleWidgets}
+            />
+          )}
+          {Platform.OS === "android" && !demo && (guard || db.hidden) && (
+            <T>Widget amounts stay hidden while privacy controls are on.</T>
+          )}
         </>
       )}
       {p.reminders && mobile && (
@@ -219,12 +220,18 @@ export function Preferences() {
       {p.reminders && (!mobile || channel === 1) && (
         <>
           <Banner
-            title="Notification inbox"
+            title="In-app notifications"
             hint="Choose which updates you want to see."
             tone={2}
             art="calendarCat"
           />
           <Tint tone={4}>
+            <Select
+              label="Category alert threshold"
+              items={["50%", "75%", "80%", "90%", "100%"]}
+              value={(db.threshold ?? 80) + "%"}
+              set={(v) => save({ threshold: parseInt(v) })}
+            />
             {["Category usage", "Upcoming bills", "Monthly plan"].map(
               (title, i) => (
                 <Toggle
@@ -343,9 +350,14 @@ export function Wallets() {
       return warn(
         "Release the protected amount before excluding or reducing this balance.",
       );
-    if (earns(editor) && rateError(editor.rate)) return warn(rateError(editor.rate));
-    const wallets = reconcile(db, name.trim(), +value, spendable, kind).map(w =>
-      w.name === name.trim() ? {...w, rate: earns(editor) ? editor.rate : undefined} : w);
+    if (earns(editor) && rateError(editor.rate))
+      return warn(rateError(editor.rate));
+    const wallets = reconcile(db, name.trim(), +value, spendable, kind).map(
+      (w) =>
+        w.name === name.trim()
+          ? { ...w, rate: earns(editor) ? editor.rate : undefined }
+          : w,
+    );
     save({ wallets, accounts: wallets.map((w) => w.name) });
     if (p.edit) return nav.goBack();
     edit(null);
@@ -398,7 +410,12 @@ export function Wallets() {
             })
           }
         />
-        {earns(editor) && <RateFields value={editor.rate} set={rate=>edit({...editor,rate})} />}
+        {earns(editor) && (
+          <RateFields
+            value={editor.rate}
+            set={(rate) => edit({ ...editor, rate })}
+          />
+        )}
         <Field
           label="Current balance"
           icon={Coins}
@@ -491,13 +508,13 @@ export function Wallets() {
         ))}
       {Platform.OS === "android" && db.currency === "KES" && !demo && (
         <Row
-          title="M-PESA & savings"
+          title="Transaction alerts"
           icon={MessageSquareText}
           sub="Balance tracking and transaction alerts"
           press={() => go("Advisor", { tab: "alerts" })}
         />
       )}
-      <Row title="Net worth" press={() => go("Worth")} />
+
       <Row
         title="Savings & reserves"
         press={() => {
@@ -662,16 +679,17 @@ export function Wallets() {
 }
 export function Forecast() {
   const [details, show] = useState(false);
-  const { db, today, money, go } = useApp(),
-    [amount, set] = useState("");
-  const f = forecast(db, today, valid(amount) ? +amount : 0);
+  const { db, today, money, go, nav } = useApp();
+  const f = forecast(db, today);
   return (
-    <Shell brand setup>
-      {f?.flexible ? (
-        <H>Cash forecast</H>
-      ) : (
-        <Print id="forecast" label="Payday forecast" />
-      )}
+    <Shell title="Cash-flow forecast">
+      <Chips
+        items={["This plan", "30 days", "90 days"]}
+        index={0}
+        change={(i) =>
+          i && nav.replace("Projection", { range: i === 2 ? 90 : 30 })
+        }
+      />
       {f ? (
         <>
           <Tint tone={1}>
@@ -689,42 +707,14 @@ export function Forecast() {
                 today,
                 Math.min(f.count, 90),
                 f.perDay,
-                valid(amount) ? +amount : 0,
+                0,
               ).map((x) => x.scenario)}
             />
             <T>Projected balance at {money(f.perDay)} a day</T>
           </View>
           <Print id="peek" label="Penny" max={185} />
           <Action title="See my plan" press={() => go("Budget")} />
-          <Field
-            label="What if I spent…"
-            icon={Coins}
-            value={amount}
-            set={set}
-            number
-            placeholder="0.00"
-          />
-          <Notice
-            text={
-              amount && !valid(amount, true)
-                ? "Use a positive amount with up to two decimals."
-                : ""
-            }
-          />
-          <T c={gray}>
-            This won’t record a purchase.{" "}
-            {f.free < 0
-              ? "Review bills and available funds first."
-              : "That leaves " +
-                money(f.perDay, true) +
-                " per day, including today."}
-          </T>
-          <Tiles
-            items={[
-              ["Stress test", "Delayed income", () => go("Stress")],
-              ["Time machine", "Compare scenarios", () => go("Timeline")],
-            ]}
-          />
+          <Row title="Scenario planner" press={() => go("Timeline")} />
           <Link title="How it adds up" press={() => show(true)} />
           {details && (
             <Sheet title="How it adds up" close={() => show(false)}>
@@ -737,16 +727,14 @@ export function Forecast() {
                 }}
               />
               <Row
-                title="Protected savings"
+                title="Savings, holds & buffer"
                 value={money(f.protected ? -f.protected : 0)}
                 press={() => {
                   show(false);
-                  go("Wallets");
+                  go("Wallets", { reserves: true });
                 }}
               />
-              {valid(amount) && (
-                <Row title="Test purchase" value={money(-Number(amount))} />
-              )}
+
               {f.dueBills.map((b) => (
                 <Row
                   key={b.id + b.date}
@@ -857,7 +845,9 @@ export function Companion() {
       (image ? "Help me understand this photo." : "");
     if (busy || listening || picking || !question) return;
     if (question.length > questionLimit)
-      return notify("This draft exceeds 12,000 characters. Split it into two messages. Your draft is still here.");
+      return notify(
+        "This draft exceeds 12,000 characters. Split it into two messages. Your draft is still here.",
+      );
     const destination = !retry && !image && navigateIntent(db, question);
     if (f && destination && /^(open|show|take me|go to)/i.test(question))
       return go(...destination);
@@ -895,10 +885,17 @@ export function Companion() {
           money(-f.free) +
           " gap is a budget calculation, not proof of debt. Open Home → Check savings. If that money is separate, select its account and confirm the correction.",
       };
-    const clarification = !image && !retry && !plan && clarifyAmount(question, previous);
+    const clarification =
+      !image && !retry && !plan && clarifyAmount(question, previous);
     if (clarification) plan = { answer: clarification };
     // Give the coach the full description when the local grammar has no preview.
-    if (f && question.length > 360 && plan?.lines?.length === 0 && !plan.draft && !plan.change)
+    if (
+      f &&
+      question.length > 360 &&
+      plan?.lines?.length === 0 &&
+      !plan.draft &&
+      !plan.change
+    )
       plan = null;
     if (setup && plan?.change) {
       plan = plan.change.wallets
@@ -1126,13 +1123,21 @@ export function Companion() {
               </View>
             </View>
           )}
-          {!listening && !!f && !!query && !photo && navigateIntent(db, query) && (
-            <Link
-              title="Open matching tool"
-              press={() => go(...navigateIntent(db, query))}
-            />
+          {!listening &&
+            !!f &&
+            !!query &&
+            !photo &&
+            navigateIntent(db, query) && (
+              <Link
+                title="Open matching tool"
+                press={() => go(...navigateIntent(db, query))}
+              />
+            )}
+          {listening && (
+            <T size={13} c={gray}>
+              Your device may use online speech recognition.
+            </T>
           )}
-          {listening && <T size={13} c={gray}>Your device may use online speech recognition.</T>}
           {!listening && !messages.length && (
             <T size={13} c={gray}>
               {f
@@ -1154,48 +1159,66 @@ export function Companion() {
               },
             ]}
           >
-            {!listening && <Btn
-              label="Attach photo"
-              disabled={!f || busy || picking}
-              onPress={choosePhoto}
-              style={s.round}
-            >
-              <ImagePlus size={22} color={ink} />
-            </Btn>}
-            <Dictate onListening={onListening} type={(speech) => type(current => appendSpeech(current, speech))} busy={busy || picking} notify={notify} />
-            {!listening && <>
-            <TextInput
-              accessibilityLabel="Question"
-              editable={!busy}
-              value={query}
-              onChangeText={type}
-              multiline
-              submitBehavior="submit"
-              onSubmitEditing={() => send()}
-              placeholder="Ask Penny…"
-              placeholderTextColor={gray}
-              style={{
-                maxHeight: 128,
-                flex: 1,
-                fontFamily: "Body",
-                color: ink,
-                minWidth: 0,
-                fontSize: 16,
-                minHeight: 44,
-              }}
+            {!listening && (
+              <Btn
+                label="Attach photo"
+                disabled={!f || busy || picking}
+                onPress={choosePhoto}
+                style={s.round}
+              >
+                <ImagePlus size={22} color={ink} />
+              </Btn>
+            )}
+            <Dictate
+              onListening={onListening}
+              type={(speech) =>
+                type((current) => appendSpeech(current, speech))
+              }
+              busy={busy || picking}
+              notify={notify}
             />
-            <Btn
-              label="Send"
-              disabled={listening || busy || picking || (!query.trim() && !photo)}
-              onPress={() => send()}
-              style={[
-                s.round,
-                { backgroundColor: query.trim() || photo ? paint[6] : white },
-              ]}
-            >
-              <Send color={query.trim() || photo ? white : gray} size={21} />
-            </Btn>
-            </>}
+            {!listening && (
+              <>
+                <TextInput
+                  accessibilityLabel="Question"
+                  editable={!busy}
+                  value={query}
+                  onChangeText={type}
+                  multiline
+                  submitBehavior="submit"
+                  onSubmitEditing={() => send()}
+                  placeholder="Ask Penny…"
+                  placeholderTextColor={gray}
+                  style={{
+                    maxHeight: 128,
+                    flex: 1,
+                    fontFamily: "Body",
+                    color: ink,
+                    minWidth: 0,
+                    fontSize: 16,
+                    minHeight: 44,
+                  }}
+                />
+                <Btn
+                  label="Send"
+                  disabled={
+                    listening || busy || picking || (!query.trim() && !photo)
+                  }
+                  onPress={() => send()}
+                  style={[
+                    s.round,
+                    {
+                      backgroundColor: query.trim() || photo ? paint[6] : white,
+                    },
+                  ]}
+                >
+                  <Send
+                    color={query.trim() || photo ? white : gray}
+                    size={21}
+                  />
+                </Btn>
+              </>
+            )}
           </View>
         </>
       }
@@ -1429,28 +1452,6 @@ export function Companion() {
           ) : (
             <>
               <Row
-                title="Budget check-in"
-                icon={Wallet}
-                press={() => {
-                  show("");
-                  go("Advisor");
-                }}
-              />
-              <Row
-                title="Record a transaction"
-                icon={Wallet}
-                press={() => {
-                  show("");
-                  editEntry({
-                    amount: "",
-                    name: "",
-                    income: null,
-                    cat: -1,
-                    method: db.wallets?.[0]?.name || "",
-                  });
-                }}
-              />
-              <Row
                 title="New chat"
                 icon={Plus}
                 press={() => switchChat(Date.now().toString(36))}
@@ -1460,26 +1461,13 @@ export function Companion() {
                 icon={MessageCircle}
                 press={() => show("History")}
               />
-              <View style={s.split}>
-                <Link
-                  title="See forecast"
-                  press={() => {
-                    show("");
-                    go("Projection");
-                  }}
-                />
-                <Link
-                  title="What if?"
-                  press={() => {
-                    show("");
-                    go("Simulation");
-                  }}
-                />
-              </View>
-              <Toggle
-                title="Save chats"
-                value={db.memory !== false}
-                set={(memory) => save({ memory })}
+              <Row
+                title="Chat privacy"
+                value={db.memory === false ? "Saving off" : "Saving on"}
+                press={() => {
+                  show("");
+                  go("Security");
+                }}
               />
               <T c={gray} size={14}>
                 Saved chats are included in backups. Unsaved messages disappear

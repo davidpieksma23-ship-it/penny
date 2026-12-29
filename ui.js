@@ -684,13 +684,15 @@ export function Sheet({ title, close, children, scroll = true }) {
               </View>
             </GestureDetector>
             {scroll ? (
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={s.stack}
-            >
-              {children}
-            </ScrollView>
-            ) : children}
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={s.stack}
+              >
+                {children}
+              </ScrollView>
+            ) : (
+              children
+            )}
           </Animated.View>
         </KeyboardAvoidingView>
       </GestureHandlerRootView>
@@ -970,18 +972,24 @@ export function Shell({
     </View>
   );
 }
-export function QuickAdd({ close, open }) {
+export function QuickAdd({ close, open, extraOnly = false }) {
   return (
-    <Sheet title="Record an activity" close={close}>
+    <Sheet
+      title={extraOnly ? "More actions" : "Record an activity"}
+      close={close}
+    >
       {[
-        ["Expense", "Entry"],
-        ["Income", "Entry", { income: true }],
-        ["Transfer", "Entry", { transfer: true }],
-        ["Refund", "Entry", { refund: true }],
+        ...(extraOnly
+          ? []
+          : [
+              ["Expense", "Entry"],
+              ["Income", "Entry", { income: true }],
+              ["Transfer", "Entry", { transfer: true }],
+              ["Refund", "Entry", { refund: true }],
+            ]),
         ["Pay a bill", "Bills"],
         ["Save money", "Goals"],
         ["Scan receipt or dictate", "Entry", { capture: true }],
-        ["Talk to Penny", "Companion"],
       ].map(([title, name, params]) => (
         <Row
           key={title}

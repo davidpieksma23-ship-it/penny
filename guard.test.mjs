@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { example } from "./data.js";
 import {
   guardAction,
+  popupPlan,
   blocked,
   assess,
   redistribute,
@@ -128,4 +129,15 @@ test("cloud guards reject ordinary uploads and require the named partner before 
   const restored = await me("budget");
   assert.equal(restored.budget.guardLock, null);
   assert.equal(restored.budget.guardHistory[0].reason, "Hospital transport");
+});
+test("Popup threshold uses the largest single category in cents and the same cash as manual checks", () => {
+  const plan = popupPlan(db, day);
+  assert.equal(plan.day, day);
+  assert.equal(plan.currency, db.currency);
+  assert.equal(plan.category, 150000);
+  assert.equal(plan.cash, Math.max(0, assess(db, day, 0, 1).cashAvailable));
+  assert.equal(
+    popupPlan({ ...db, base: db.base.map(() => 0) }, day).category,
+    0,
+  );
 });

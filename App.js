@@ -1,5 +1,5 @@
 import { PennyGuard } from "./PennyGuard";
-import { blocked } from "./guardLogic";
+import { blocked, popupPlan } from "./guardLogic";
 import { currencies } from "./currencies";
 import { CurrencyPicker } from "./CurrencyPicker";
 import { RateMonitor } from "./SavingsRate";
@@ -416,6 +416,17 @@ function BudgetApp() {
     today = demo ? "2026-12-13" : date,
     now = today.slice(0, 7),
     L = ledger(db, m, today);
+  useEffect(() => {
+    const bridge = NativeModules.PennyMessages;
+    if (!ready || !bridge?.refreshGuard) return;
+    let plan = "";
+    if (user && !demo) {
+      try {
+        plan = JSON.stringify(popupPlan(user, today));
+      } catch {}
+    }
+    bridge.refreshGuard(plan).catch(() => {});
+  }, [ready, user, demo, today]);
   useEffect(() => {
     if (!user || Platform.OS === "web") return;
     let live = true;

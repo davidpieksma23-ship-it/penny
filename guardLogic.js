@@ -167,3 +167,14 @@ export function guardAction(
     throw Error("Waiting for the cooldown or partner approval.");
   return { guardLock: null };
 }
+
+// Pre-payment checks have no confirmed category. Only warn if none can cover it.
+export function popupPlan(db, day) {
+  const available = forecast(db, day)?.free;
+  return {
+    day,
+    currency: db.currency,
+    category: Math.max(0, ...room(db, day)),
+    cash: available == null ? null : Math.max(0, cents(available)),
+  };
+}

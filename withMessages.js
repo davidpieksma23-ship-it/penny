@@ -54,6 +54,54 @@ module.exports = (config) => {
         },
       ],
     });
+    app.activity = app.activity.filter(
+      (a) => a.$["android:name"] !== ".PennyAmount",
+    );
+    app.activity.push({
+      $: {
+        "android:name": ".PennyAmount",
+        "android:label": "Check with Penny",
+        "android:exported": "true",
+        "android:excludeFromRecents": "true",
+        "android:noHistory": "true",
+        "android:theme":
+          "@android:style/Theme.Material.Light.Dialog.NoActionBar",
+      },
+      "intent-filter": [
+        {
+          action: [
+            { $: { "android:name": "android.intent.action.PROCESS_TEXT" } },
+          ],
+          category: [
+            { $: { "android:name": "android.intent.category.DEFAULT" } },
+          ],
+          data: [{ $: { "android:mimeType": "text/plain" } }],
+        },
+      ],
+    });
+    app.service = (app.service || []).filter(
+      (a) => a.$["android:name"] !== ".PennyGuardTile",
+    );
+    app.service.push({
+      $: {
+        "android:name": ".PennyGuardTile",
+        "android:label": "Check amount",
+        "android:icon": "@android:drawable/ic_dialog_info",
+        "android:permission": "android.permission.BIND_QUICK_SETTINGS_TILE",
+        "android:exported": "true",
+      },
+      "intent-filter": [
+        {
+          action: [
+            {
+              $: {
+                "android:name": "android.service.quicksettings.action.QS_TILE",
+              },
+            },
+          ],
+        },
+      ],
+    });
     const main = app.activity.find(
       (a) => a.$["android:name"] === ".MainActivity",
     );

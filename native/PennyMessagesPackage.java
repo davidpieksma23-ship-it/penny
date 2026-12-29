@@ -113,6 +113,34 @@ public class PennyMessagesPackage implements ReactPackage {
      promise.resolve(true);
    }catch(Exception e){promise.reject("preview",e);}
  }
+ @ReactMethod public void guardEnabled(Promise promise){
+   promise.resolve(PennyAmount.store(ctx).contains("guardPlan"));
+ }
+ @ReactMethod public void refreshGuard(String plan,Promise promise){
+   SharedPreferences store=PennyAmount.store(ctx);
+   synchronized(PennyAmount.class){
+     if(store.contains("guardPlan"))guardPopups(plan,promise);
+     else promise.resolve(true);
+   }
+ }
+ @ReactMethod public void guardPopups(String plan,Promise promise){
+   synchronized(PennyAmount.class){
+     SharedPreferences.Editor editor=PennyAmount.store(ctx).edit();
+     if(plan.isEmpty())editor.remove("guardPlan");
+     else editor.putString("guardPlan",plan);
+     editor.apply();
+   }
+   promise.resolve(true);
+ }
+ @ReactMethod public void addGuardTile(Promise promise){
+   try{
+     if(android.os.Build.VERSION.SDK_INT<33)throw new IllegalStateException();
+     ctx.getSystemService(android.app.StatusBarManager.class).requestAddTileService(
+        new ComponentName(ctx,PennyGuardTile.class),"Check amount",
+        android.graphics.drawable.Icon.createWithResource(ctx,android.R.drawable.ic_dialog_info),
+        ctx.getMainExecutor(),result->promise.resolve(result==1||result==2));
+   }catch(Exception e){promise.reject("tile",e);}
+ }
  @ReactMethod public void status(Promise promise){
  String access=android.provider.Settings.Secure.getString(ctx.getContentResolver(),"enabled_notification_listeners");
  WritableMap m=Arguments.createMap();

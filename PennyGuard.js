@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { TextInput, View, Switch, NativeModules } from "react-native";
+import { permitPopups } from "./reminder";
+import { popupPlan } from "./guardLogic";
 import { ReceiptCat } from "./ReceiptCat";
 import {
   Circle,
@@ -50,6 +52,65 @@ import {
 } from "./guardLogic";
 
 const native = NativeModules.PennyMessages;
+function PaymentPopups() {
+  const { db, today } = useApp();
+  const [enabled, setEnabled] = useState(null);
+  useEffect(() => {
+    native.guardEnabled().then(setEnabled).catch(() => setEnabled(false));
+  }, []);
+  const [message, tell] = useState("");
+  if (enabled === null) return null;
+  const instructions =
+    "Swipe down twice, tap Edit and add Check amount to Quick Settings.";
+  async function change(on) {
+    try {
+      await native.guardPopups(on ? JSON.stringify(popupPlan(db, today)) : "");
+      setEnabled(on);
+      tell(on ? instructions : "");
+    } catch {
+      tell("Could not update this setting. Try again.");
+    }
+  }
+  return (
+    <Panel tone={4}>
+      <Rule
+        icon={ShieldCheck}
+        title="Check before sending"
+        value={enabled}
+        set={change}
+        detail="Check an amount outside Penny, before entering a phone number or confirming payment."
+      />
+      {enabled && (
+        <>
+          <T size={13}>
+            Tap Check amount in Quick Settings and type the amount. Where text
+            selection is allowed, select just the amount and tap Check with
+            Penny. Never select a PIN or phone number.
+          </T>
+          <T size={13}>
+            Uses today’s saved plan. No screen monitoring, message access or
+            payment blocking is required.
+          </T>
+          <Link
+            title="Add Quick Settings tile"
+            press={async () => {
+              try {
+                tell(
+                  (await native.addGuardTile())
+                    ? "Check amount is available in Quick Settings."
+                    : instructions,
+                );
+              } catch {
+                tell(instructions);
+              }
+            }}
+          />
+        </>
+      )}
+      <Notice text={message} />
+    </Panel>
+  );
+}
 function Rule({ icon: Icon, title, detail, value, set }) {
   return (
     <View
@@ -453,6 +514,7 @@ export function PennyGuard() {
       <Notice text={busy ? "Checking your budget…" : note} />
       {tab === 0 && (
         <>
+          {native?.guardPopups && !demo && <PaymentPopups />}
           <Panel tone={check?.ok ? 4 : 0} style={card}>
             <View style={s.row}>
               <View style={[s.fill, { gap: 5 }]}>

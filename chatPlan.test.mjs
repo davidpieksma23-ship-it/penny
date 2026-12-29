@@ -141,3 +141,29 @@ test("unpunctuated balance statements and KES speech work without a budget reque
   assert.ok(!ask("I have $500 in checking")?.change);
   assert.ok(!ask("I have 50 USD in checking, rent 500, make a budget")?.change);
 });
+
+test("monthly prompts from Ask Penny open the same review without changing the budget", () => {
+  const db = apply(fresh, ask("I have 4000 in M-PESA"));
+  const before = structuredClone(db);
+  for (const text of [
+    "Make me.a budget",
+    "Make me a budget for a month",
+    "Can you make me a monthly budget?",
+    "Create a budget for one month please",
+  ]) {
+    const plan = ask(text, db);
+    assert.equal(sum(plan.change.plans[month]), 4000);
+    assert.deepEqual(db, before);
+  }
+  assert.equal(ask("Make me a budget for next month", db)?.change, undefined);
+});
+test("monthly follow-up waits for both an account and a balance", () => {
+  const start = ask("Make me.a budget");
+  const amount = ask("5,000", fresh, start);
+  assert.equal(amount.change, undefined);
+  assert.equal(sum(ask("M-PESA", fresh, amount).change.plans[month]), 5000);
+  assert.equal(
+    sum(ask("500.25 in M-PESA", fresh, start).change.plans[month]),
+    500.25,
+  );
+});

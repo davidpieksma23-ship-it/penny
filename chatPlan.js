@@ -27,6 +27,56 @@ const command =
 
 // Parse only explicit instructions. No model-generated text can mutate a ledger.
 export function chatPlan(db, today, input, previous) {
+  // Normalize dictation only inside the request, never in amounts or account names.
+  const request = input
+    .trim()
+    .replace(
+      /\b(make|create|build|prepare|generate|give|draft|design|plan)\s+me[.,]+\s*(?=a\s+(?:monthly\s+)?budget\b)/gi,
+      "$1 me ",
+    )
+
+    .replace(
+      /\b(budget(?:\s+for me)?)\s+for\s+(?:a|one|1|the|this)\s+month\b/gi,
+      "$1",
+    );
+  const simple =
+    /^(?:hey\s+)?(?:penny[,.]?\s+)?(?:please\s+)?(?:(?:can|could|would)\s+you\s+(?:please\s+)?)?(?:make|create|build|prepare|generate|give|draft|design|plan|set up)(?:\s+me)?\s+(?:(?:a|my|the)\s+)?(?:monthly\s+)?budget(?:\s+for me)?(?:[,\s]+please)?[.!?]*$/i;
+  if (simple.test(request)) {
+    const result = parsePlan(db, today, "make a budget");
+    if (result?.needsBalance)
+      return {
+        answer:
+          "How much do you have available for this month, and in which account? For example, “5,000 in M-PESA”.",
+        draft: { monthlyStart: true },
+      };
+    return result;
+  }
+  if (previous?.draft?.monthlyStart) {
+    const reply = request.replace(/[.!]+$/, "");
+    if (/^(?:i have )?(?:(?:kes|kshs?)\s*)?[\d,.]+$/i.test(reply))
+      return {
+        answer: "Which account holds that amount?",
+        draft: { monthlyStart: true, amount: reply.replace(/^i have /i, "") },
+      };
+    const amount = previous.draft.amount;
+    const balances =
+      amount &&
+      (/^(?:m[- ]?pesa|cash|checking|ziidi|bank|savings)$/i.test(reply) ||
+        db.accounts?.some((name) => name.toLowerCase() === reply.toLowerCase()))
+        ? amount + " in " + reply
+        : reply;
+    if (
+      /^(?:i have )?(?:(?:kes|kshs?)\s*)?[\d,.]+ (?:in|on) /i.test(balances) &&
+      !/\bbudget\b/i.test(balances)
+    )
+      return parsePlan(
+        db,
+        today,
+        "I have " + balances.replace(/^i have /i, "") + "; make a budget",
+      );
+    previous = undefined;
+  }
+  input = request;
   return (
     spokenPlan(db, today, input, previous, parsePlan) ??
     parsePlan(db, today, input, previous)
@@ -397,7 +447,11 @@ function parsePlan(db, today, input, previous) {
   }
   if (budget) {
     const f = forecast(next, today);
-    if (!f) return fail("Tell me your starting balances first. " + example);
+    if (!f)
+      return {
+        ...fail("Tell me your starting balances first. " + example),
+        needsBalance: true,
+      };
     const l = ledger(next, month, today);
     const floor = l.used.map(
       (v, i) =>
@@ -416,6 +470,11 @@ function parsePlan(db, today, input, previous) {
     );
     const available = cents(f.free) + dueThisMonth + spent;
     const total = cap ?? available;
+    if (total <= 0 && !seen.size)
+      return {
+        ...fail("Check your available cash before planning this month."),
+        needsBalance: true,
+      };
     if (total <= 0 || total > 99999999999 || total > available)
       return fail(
         "Check your balances. Your cash supports a monthly plan of up to " +

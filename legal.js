@@ -8,6 +8,10 @@ export const documents = {
       "You can budget as a guest. Signing in lets Penny back up your budget and restore it on another device. Online features share information as explained below.",
     sections: [
       [
+        "Penny Guard",
+        "Commitment rules, your nominated partner’s email and emergency unlock reasons are stored with your budget and can sync to Penny Cloud. Share your request code and account email only with your chosen partner. Approval does not provide access to balances. Payment shortcuts use launchable apps on this phone. The app list stays on this device. Penny does not read payment screens or control other apps.",
+      ],
+      [
         "What Penny stores",
         "Penny uses the details you enter to build your plan, calculate daily spending and show reminders. These may include your name, email, photo, currency, accounts, balances, transactions, goals, debts, bills, notes, reflections, chat history and preferences.",
       ],

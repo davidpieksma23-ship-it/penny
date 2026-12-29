@@ -1,3 +1,4 @@
+import {guardAction,blocked,emergency} from "./guardLogic.js";
 import {latestDownload} from "./download.mjs";
 import {readRates,ratePrompt,verifyRate} from "./rateSource.mjs";
 import {research,templatePrompt,parsePlans} from "./templateResearch.mjs";
@@ -194,7 +195,7 @@ export function pennyServer(file, origin, send, coach, clerk, speak = elevenVoic
     if (req.method === "GET" && req.url.split("?")[0] === "/health") {
       try {
         await db.check();
-        res.setHeader("X-Penny-Version", "3.3.68");
+        res.setHeader("X-Penny-Version", "3.3.69");
         return reply(200, { ok: true, budgetTemplates:!!coach, whatsapp:wa.enabled, chatImages:!!images, guidance:!!coach, primaryProvider:coach?.primaryProvider, textModel:coach?.textModel, vision:!!(images && coach?.visionModel) });
       } catch {
         return fail(503, "Database unavailable or schema missing.");
@@ -747,16 +748,44 @@ export function pennyServer(file, origin, send, coach, clerk, speak = elevenVoic
         await db.run("DELETE FROM sessions WHERE digest=?", digest);
         return reply(200, {});
       }
+      if (post && req.url === "/v1/guard") {
+        const approval=data.op==="approve";
+        const target=approval?String(data.owner||"").trim().toLowerCase():session.email;
+        const row=await db.get("SELECT revision,budget FROM users WHERE email=?",target);
+        const budget=row?.budget&&JSON.parse(row.budget);
+        if(approval&&(!budget?.guardLock?.partner||budget.guardLock.partner!==session.email||budget.guardLock.id!==data.id||target===session.email||!budget.guardLock.requested||budget.guardLock.end<=Date.now()))
+          return fail(403,"No matching unlock request for this account.");
+        if(!budget||(!approval&&row.revision!==data.revision))return fail(409,"Sync your budget before changing Guard.");
+        const updated=Date.now();
+        let patch;
+        try { patch=guardAction(budget,data,updated,session.email,random().slice(0,16)); }
+        catch(e){return fail(400,e.message);}
+        const write=await db.run("UPDATE users SET revision=revision+1,budget=?,updated=? WHERE email=? AND revision=?",JSON.stringify({...budget,...patch}),updated,target,row.revision);
+        if(!write.changes)return fail(409,"Your budget changed. Refresh and try again.");
+        return reply(200,approval?{approved:true}:{patch});
+      }
       if (req.url === "/v1/budget" && req.method === "GET") {
         const row = await db.get(
           "SELECT revision,updated,budget FROM users WHERE email=?",
           session.email,
         );
-        return reply(200, { ...row, budget: JSON.parse(row.budget) });
+        return reply(200, { ...row, serverTime: Date.now(), budget: JSON.parse(row.budget) });
       }
       if (req.url === "/v1/budget" && post) {
         if (!isBudget(data.budget) || !Number.isSafeInteger(data.revision))
           return fail(400, "Unsupported budget format.");
+        const stored=await db.get("SELECT revision,budget FROM users WHERE email=?",session.email);
+        const old=stored?.budget&&JSON.parse(stored.budget);
+        if(old?.guardLock?.cloud){
+          const event=data.budget.guardHistory?.[0];
+          const escape=data.budget.guardLock===null&&event?.id===old.guardLock.id;
+          if(escape){
+            try {
+              const expected=emergency(old,event.reason,event.at);
+              if(!Number.isSafeInteger(event.at)||JSON.stringify(expected.guardHistory)!==JSON.stringify(data.budget.guardHistory))return fail(400,"Invalid emergency record.");
+            }catch{return fail(400,"Invalid emergency record.");}
+          }else if(blocked(old,data.budget)||JSON.stringify(old.guardHistory)!==JSON.stringify(data.budget.guardHistory))return fail(409,"Penny Guard is active. Use Guard to change the plan.");
+        }else if(data.budget.guardLock?.cloud)return fail(409,"Create cloud commitments through Penny Guard.");
         const updated = Date.now();
         const write = await db.run(
           "UPDATE users SET revision=revision+1,budget=?,updated=? WHERE email=? AND revision=?",

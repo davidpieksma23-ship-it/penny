@@ -47,6 +47,17 @@ export async function syncOnce(a, user, apply, current) {
       ? "upload"
       : direction(config?.hash, localHash, remoteHash);
   if (!(await current())) return;
+  const lock = remote.budget?.guardLock;
+  if (way === "clean" && lock?.cloud && remote.serverTime >= lock.end) {
+    const { patch } = await request(
+      a.base,
+      "guard",
+      { op: "expiry", id: lock.id, revision: remote.revision },
+      a.token,
+    );
+    if (await current()) await apply({ ...user, ...patch });
+    return "Monthly commitment completed.";
+  }
   if (way === "conflict")
     return "Copies differ. Review them in Account & sync.";
   if (way === "upload") {

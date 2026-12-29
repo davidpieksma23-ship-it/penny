@@ -1,3 +1,4 @@
+import { activeLock } from "./guardLogic";
 import { exportText } from "./exportText";
 import { Strip } from "./Paper";
 import { HardDrive, Upload, Download } from "lucide-react-native";
@@ -142,6 +143,8 @@ export function Backup() {
     }
   }
   async function restore() {
+    if (activeLock(db))
+      return warn("Unlock Penny Guard before restoring another budget.");
     wait(true);
     try {
       const old = encode(db);

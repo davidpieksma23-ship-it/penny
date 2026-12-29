@@ -1,3 +1,5 @@
+import { PennyGuard } from "./PennyGuard";
+import { blocked } from "./guardLogic";
 import { currencies } from "./currencies";
 import { CurrencyPicker } from "./CurrencyPicker";
 import { RateMonitor } from "./SavingsRate";
@@ -99,7 +101,9 @@ import {
 } from "./More";
 import { depthPages } from "./Depth";
 import { Replay, WhatsApp } from "./Replay";
+const guardPermit = Symbol("Penny Guard");
 const pages = {
+  PennyGuard,
   Templates,
   AccountView,
   Replay,
@@ -527,6 +531,16 @@ function BudgetApp() {
     const current = currentBudget.current;
     if (typeof changes === "function") changes = changes(current);
     if (!changes) return;
+    if (
+      record !== guardPermit &&
+      blocked(current, { ...current, ...changes })
+    ) {
+      acknowledge({
+        text: "Monthly budget locked",
+        detail: "Open Penny Guard to move funds or unlock.",
+      });
+      return false;
+    }
     if (changes.rows && !changes.debts) {
       const debts = linkedDebts(current, changes.rows);
       if (debts !== current.debts) changes = { ...changes, debts };
@@ -688,6 +702,9 @@ function BudgetApp() {
               showWidgets(!widgetFigures);
             },
             syncStatus,
+            applyGuard: (snapshot, patch) =>
+              snapshot === currentBudget.current &&
+              save(patch, guardPermit) !== false,
             user,
             hour,
             dark,
@@ -781,7 +798,8 @@ function BudgetApp() {
                   }}
                 >
                   <T b accessibilityLiveRegion="polite">
-                    ✓ {receipt.text}
+                    {receipt.detail ? "" : "✓ "}
+                    {receipt.text}
                   </T>
                   {receipt.detail && <T size={14}>{receipt.detail}</T>}
                 </View>

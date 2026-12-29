@@ -1,3 +1,4 @@
+import { activeLock } from "./guardLogic";
 import { funding } from "./financialDecisions";
 import { ReceiptCat } from "./ReceiptCat";
 import { palette } from "./ui";
@@ -212,6 +213,14 @@ function Home() {
               title={"Protect " + money(suggested) + "?"}
               sub={db.suggestPercent + "% savings rule · Review split"}
               press={() => open("Payday")}
+            />
+          )}
+          {activeLock(db) && (
+            <Row
+              icon={I.ShieldCheck}
+              title="Check before paying"
+              sub="Penny Guard · Monthly plan locked"
+              press={() => open("PennyGuard")}
             />
           )}
           <ReviewLink />
@@ -726,6 +735,17 @@ function Budget() {
           ["Envelopes", "Category balances", () => go("Envelopes"), I.Wallet],
         ]}
       />
+      {m === now && (
+        <Row
+          title="Penny Guard"
+          sub={
+            activeLock(db)
+              ? "Check payment or manage lock"
+              : "Check a payment or lock this month"
+          }
+          press={() => go("PennyGuard")}
+        />
+      )}
       <Row title="Budget check-in" press={() => go("Advisor")} />
     </Shell>
   );

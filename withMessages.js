@@ -18,6 +18,22 @@ module.exports = (config) => {
     return c;
   });
   withAndroidManifest(config, (c) => {
+    const queries = (c.modResults.manifest.queries ||= [{}]);
+    if (!queries.length) queries.push({});
+    const intents = (queries[0].intent ||= []);
+    if (
+      !intents.some((i) =>
+        i.category?.some(
+          (v) => v.$["android:name"] === "android.intent.category.LAUNCHER",
+        ),
+      )
+    )
+      intents.push({
+        action: [{ $: { "android:name": "android.intent.action.MAIN" } }],
+        category: [
+          { $: { "android:name": "android.intent.category.LAUNCHER" } },
+        ],
+      });
     const app = c.modResults.manifest.application[0];
     app.receiver = (app.receiver || []).filter(
       (r) => r.$["android:name"] !== ".PennySms",

@@ -46,6 +46,31 @@ public class PennyMessagesPackage implements ReactPackage {
  promise.resolve(activity==null?null:consume(activity.getIntent()));
  }
  public String getName(){return "PennyMessages";}
+ @ReactMethod public void paymentApps(Promise promise){
+   try{
+     android.content.pm.PackageManager pm=ctx.getPackageManager();
+     Intent filter=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+     WritableArray apps=Arguments.createArray();
+     Set<String> seen=new HashSet<>();
+     for(android.content.pm.ResolveInfo info:pm.queryIntentActivities(filter,0)){
+       String id=info.activityInfo.packageName;
+       if(ctx.getPackageName().equals(id)||!seen.add(id))continue;
+       WritableMap app=Arguments.createMap();
+       app.putString("id",id);
+       app.putString("name",info.loadLabel(pm).toString());
+       apps.pushMap(app);
+     }
+     promise.resolve(apps);
+   }catch(RuntimeException e){promise.reject("apps","Unable to list apps");}
+ }
+ @ReactMethod public void openPayment(String id,Promise promise){
+   try{
+     Intent launch=ctx.getPackageManager().getLaunchIntentForPackage(id);
+     if(launch==null||ctx.getPackageName().equals(id))throw new IllegalArgumentException();
+     ctx.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+     promise.resolve(true);
+   }catch(RuntimeException e){promise.reject("open","Unable to open app");}
+ }
  @ReactMethod public void foregroundPins(boolean enabled){PennyPin.foreground=enabled;}
  @ReactMethod public void smartPlaces(boolean enabled,Promise promise){
  synchronized(PennyListener.class){

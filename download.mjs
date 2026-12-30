@@ -2,7 +2,7 @@ const repo = "davidpieksma23-ship-it/penny";
 const asset = tag => `https://github.com/${repo}/releases/download/${tag}/Penny-${tag}.apk`;
 
 export function latestDownload(load = fetch) {
-  let last = asset("v3.3.60"), expires = 0, pending;
+  let last = asset("v3.3.72"), expires = 0, pending;
   async function refresh() {
     try {
       const response = await load(`https://api.github.com/repos/${repo}/releases/latest`, {

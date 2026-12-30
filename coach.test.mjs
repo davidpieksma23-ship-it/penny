@@ -37,21 +37,6 @@ test("unused funds never inflate limits or expected income", () => {
   assert.equal(b.carry.at(-1), 0);
   assert.equal(b.expected, ledger(example(), "2027-01", "2026-12-13").expected);
 });
-import { shares, settlements } from "./settlement.js";
-test("split cents reconcile across purchases and exclude legacy entries", () => {
-  assert.deepEqual(
-    shares(100, "B", ["A", "B", "C"]).map((p) => p.amount),
-    [34, 33, 33],
-  );
-  assert.deepEqual(
-    settlements([
-      { payer: "A", amount: 100, people: ["A", "B"] },
-      { payer: "B", amount: 51, people: ["B", "A"] },
-      { payer: "B", amount: 900 },
-    ]),
-    [{ from: "B", to: "A", amount: 25 }],
-  );
-});
 import { compareSpending, recoveryPlan, renewals } from "./advice.js";
 import { payoff } from "./debt.ts";
 test("future essentials respect protected funds and reconcile across a leap day", () => {

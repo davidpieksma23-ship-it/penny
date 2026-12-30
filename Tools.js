@@ -1063,7 +1063,6 @@ export function Companion() {
       spent: l.spent,
       budget: l.budget,
       currency: db.currency,
-      country: db.country || "",
       focus: db.focus || "",
       personality: db.personality || "Warm",
     };

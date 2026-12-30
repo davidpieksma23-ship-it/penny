@@ -175,7 +175,6 @@ export function Personal() {
     nickname: "",
     personality: "Warm",
     focus: "Spend less",
-    country: "",
     challenge: "",
     ...p,
   });
@@ -420,7 +419,7 @@ export function Income() {
               setupPlan: true,
               currency,
               profile: Object.fromEntries(
-                ["name", "email", "nickname", "personality", "focus", "country"]
+                ["name", "email", "nickname", "personality", "focus"]
                   .filter((k) => p[k])
                   .map((k) => [k, p[k]]),
               ),
@@ -785,8 +784,6 @@ export function Plan() {
           "nickname",
           "personality",
           "focus",
-          "country",
-
           "source",
           "coverageWeeks",
           "secondDay",

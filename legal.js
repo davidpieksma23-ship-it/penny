@@ -33,7 +33,7 @@ export const documents = {
       ],
       [
         "Sharing and optional services",
-        "Household members can see details you share, such as shared expenses. If you authorize Google Drive, Penny can save and retrieve a separate budget backup in its app data folder. Icon searches may contact Iconify. Network providers may receive IP addresses and request details. Exported CSV and JSON files are unencrypted.",
+        "If you authorize Google Drive, Penny can save and retrieve a separate budget backup in its app data folder. Icon searches may contact Iconify. Network providers may receive IP addresses and request details. Exported CSV and JSON files are unencrypted.",
       ],
       [
         "Why information is processed",
@@ -77,7 +77,7 @@ export const documents = {
       ],
       [
         "Your data and sharing",
-        "You retain your rights to your content. You authorize Penny and its providers to store, process and display it as needed for the features you use. Respect the privacy of others when importing receipts, sharing expenses or sending images. The Privacy Policy explains the data involved.",
+        "You retain your rights to your content. You authorize Penny and its providers to store, process and display it as needed for the features you use. Respect the privacy of others when importing receipts or sending images. The Privacy Policy explains the data involved.",
       ],
       [
         "Backups and availability",

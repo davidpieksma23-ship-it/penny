@@ -5,7 +5,7 @@ export function searchPenny(db, q, m, demo) {
     result = [],
     seen = new Set();
   function add(label, route, params, hint) {
-    if (demo && ["ImportCSV", "Backup", "Household"].includes(route)) return;
+    if (demo && ["ImportCSV", "Backup"].includes(route)) return;
     const key = JSON.stringify([route, params]);
     if (!seen.has(key)) {
       result.push([label, route, params, hint]);

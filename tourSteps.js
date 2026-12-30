@@ -25,6 +25,11 @@ export const tourSteps = [
     "Open Spending to search transactions and review expenses by week.",
   ],
   [
+    "worth",
+    "See your net worth",
+    "Tap Net worth on Home to compare assets and debts and save today’s balance.",
+  ],
+  [
     "add",
     "Record money in or out",
     "Tap Add for a purchase. Hold Add for more actions. Recording a transfer here won’t move money at your bank.",

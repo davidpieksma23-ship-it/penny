@@ -5,7 +5,7 @@ Penny uses the existing palette, Outfit type, animated pet and responsive sizing
 | Screen | Audit finding and change |
 |---|---|
 | Welcome | Several equal entry points made it hard to choose. Create account is primary, sign-in is outlined, and guest and demo are text actions. |
-| Personalization | The old profile form mixed financial and personal questions. A name and three tone choices come first. Nickname and country are optional. |
+| Personalization | The old profile form mixed financial and personal questions. A name and three tone choices come first. Nickname is optional. |
 | Priorities | A dropdown hid alternatives. Each choice now has an icon and checked state. Skip retains the default budget approach. |
 | Payday | Keep the illustration small and the pay cycle and currency visible. Expected pay stays separate from posted income. |
 | Starting balance | Separate savings from unpaid bills. Optional recurring bills and savings goals expand on demand. |

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createCoach, pennyServer, elevenVoice } from "./server.mjs";
 import { example } from "./data.js";
+import { database } from "./database.mjs";
 import { request, endpoint } from "./cloud.js";
 // Never select a deployment database implicitly. These tests write disposable users.
 const testDatabase = process.env.PENNY_TEST_DATABASE_URL || ":memory:";
@@ -63,52 +64,20 @@ test("real account sessions isolate budgets, prevent stale writes and revoke on 
   await assert.rejects(api("budget", { budget: {}, revision: 0 }, token), {
     status: 400,
   });
-  assert.equal((await api("budget", body, token)).revision, 1);
+  const oldBudget = { ...body.budget, country: "Kenya" };
+  assert.equal(
+    (await api("budget", { ...body, budget: oldBudget }, token)).revision,
+    1,
+  );
   assert.deepEqual(
     (await api("budget", null, device.token)).budget,
     body.budget,
   );
   assert.equal((await api("budget", null, other.token)).budget, null);
   await assert.rejects(api("budget", body, device.token), { status: 409 });
-  const household = (data, t = other.token) =>
-    api("household", { owner: a.email, ...data }, t);
-  await household({ action: "create", limit: 20000, currency: "USD" }, token);
-  await assert.rejects(household({ action: "read" }), { status: 403 });
-  await household({ action: "add", email: "b@example.com" }, token);
-  const shared = await household({
-    action: "spend",
-    amount: 425,
-    label: "Milk",
-    day: "2026-12-13",
+  await assert.rejects(api("household", { action: "create" }, token), {
+    status: 404,
   });
-  assert.equal(shared.entries[0].amount, 425);
-  assert.equal(shared.budget, undefined);
-  const purchase = {
-    action: "spend",
-    amount: 701,
-    day: "2026-12-13",
-    label: "Dinner",
-  };
-  await assert.rejects(
-    household({
-      ...purchase,
-      people: ["b@example.com", "unknown@example.com"],
-    }),
-    { status: 400 },
-  );
-  const people = [a.email, "b@example.com"];
-  const split = await household({ ...purchase, people });
-  assert.deepEqual(split.entries[0].people, people);
-  assert.equal(split.entries[1].people, null);
-  await assert.rejects(household({ action: "remove", email: a.email }), {
-    status: 403,
-  });
-  await household({ action: "remove", email: "b@example.com" }, token);
-  await assert.rejects(household({ action: "read" }), { status: 403 });
-  assert.deepEqual(
-    (await household({ action: "read" }, token)).entries[0].people,
-    people,
-  );
   const question = {
     question: "How can I save?",
     summary: {
@@ -130,6 +99,7 @@ test("real account sessions isolate budgets, prevent stale writes and revoke on 
   await Promise.all([api("guidance", question, token), api("guidance", question, token)]);
   await api("guidance", question, token);
   assert.equal(prompts.length, 1);
+  assert.ok(!("country" in JSON.parse(prompts[0]).summary));
   await assert.rejects(api("guidance", {...question, question:"Busy?"}, token), {status:429});
   for (let i = 0; i < 25; i++) {
     const answer = await api("guidance", {...question, question:"Review " + i}, token);
@@ -337,4 +307,34 @@ test("cold starts retry budget reads but never replay writes", async (t) => {
   assert.equal((await api()).revision, 0);
   await assert.rejects(api({revision:0, budget:example()}), {status:503});
   assert.equal(calls,3);
+});
+
+test("new databases omit sharing tables and old records still support account deletion", async (t) => {
+  const db = database(":memory:");
+  t.after(() => db.close());
+  assert.deepEqual(db.legacyDeletion("a"), []);
+  assert.deepEqual(
+    db.all("SELECT name FROM sqlite_master WHERE name IN ('homes','members','shared')"),
+    [],
+  );
+
+  db.run("CREATE TABLE homes(owner TEXT PRIMARY KEY)");
+  db.run("CREATE TABLE members(owner TEXT, email TEXT)");
+  db.run("CREATE TABLE shared(owner TEXT, payer TEXT)");
+  db.run("INSERT INTO homes VALUES ('a'), ('b')");
+  db.run("INSERT INTO members VALUES ('a','b'), ('b','a'), ('b','c')");
+  db.run("INSERT INTO shared VALUES ('a','b'), ('b','a'), ('b','c')");
+  await db.batch(db.legacyDeletion("a"));
+  assert.deepEqual(db.all("SELECT owner FROM homes").map(r => r.owner), ["b"]);
+  assert.deepEqual(db.all("SELECT email FROM members").map(r => r.email), ["c"]);
+  assert.deepEqual(db.all("SELECT payer FROM shared").map(r => r.payer), ["c"]);
+
+  db.run("ALTER TABLE shared ADD COLUMN people TEXT");
+  db.run("UPDATE shared SET people=?", JSON.stringify(["b", "c", "a"]));
+  db.run("INSERT INTO shared VALUES ('b','b',?)", JSON.stringify(["b","c"]));
+  await db.batch(db.legacyDeletion("a"));
+  assert.deepEqual(
+    db.all("SELECT people FROM shared ORDER BY rowid").map(r => JSON.parse(r.people)),
+    [null, ["b", "c"]],
+  );
 });

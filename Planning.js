@@ -1,3 +1,4 @@
+import { Worth } from "./Worth";
 import { Banner, Panel as Tint } from "./Panels";
 import {
   Columns,
@@ -72,7 +73,6 @@ import {
   applySplit,
   recovery,
   stress,
-  worth,
 } from "./financialDecisions";
 
 function Line({ label, value, Icon = Coins }) {
@@ -760,109 +760,6 @@ function Rules() {
         value={money(major(db.protectedMinor || 0))}
         press={() => go("Wallets", { reserves: true })}
       />
-    </Shell>
-  );
-}
-function Worth() {
-  const { db, money, go, save, today } = useApp(),
-    [editing, edit] = useState(null),
-    w = worth(db),
-    [name, label] = useState(""),
-    [value, set] = useState("");
-  const points = (db.snapshots || []).filter((x) => x.date !== today).slice(-5);
-  return (
-    <Shell brand>
-      <Print id="worth" label="Net worth" max={180} />
-      {w ? (
-        <>
-          <Banner
-            title={money(w.net)}
-            hint="Assets minus debts"
-            art="savingCat"
-          />
-          <Strip color={2} title="Assets" value={money(w.assets)} />
-          <Strip color={1} title="Debts" value={money(w.debts)} />
-          {points.length > 0 ? (
-            <>
-              <Graph values={[...points.map((d) => major(d.value)), w.net]} />
-              <T>{short(points[0].date)} – today</T>
-            </>
-          ) : (
-            <T>Save daily balances to build your history.</T>
-          )}
-          <Action
-            title="Track Net Worth"
-            press={() =>
-              save({
-                snapshots: [
-                  ...(db.snapshots || []).filter((x) => x.date !== today),
-                  { date: today, value: cents(w.net) },
-                ],
-              })
-            }
-          />
-          <Row title="Loans" press={() => go("Debts")} />
-          <T>Include only assets and debts outside your accounts.</T>
-          {(db.assets || []).map((a) => (
-            <Row
-              key={a.id}
-              title={a.name}
-              value={money(major(a.value))}
-              press={() => {
-                edit(a.id);
-                label(a.name);
-                set(String(major(a.value)));
-              }}
-            />
-          ))}
-          <Field label="Asset" value={name} set={label} />
-          <Field label="Value" value={value} number set={set} />
-          <Action
-            title={editing ? "Update asset" : "Add asset"}
-            disabled={!name.trim() || !valid(value)}
-            press={() => {
-              save({
-                assets: [
-                  ...(db.assets || []).filter((a) => a.id !== editing),
-                  {
-                    id: editing || uid(),
-                    name: name.trim(),
-                    value: cents(+value),
-                  },
-                ],
-              });
-              set("");
-              label("");
-              edit(null);
-            }}
-          />
-          {editing && (
-            <Action
-              light
-              title="Cancel edit"
-              press={() => {
-                edit(null);
-                set("");
-                label("");
-              }}
-            />
-          )}
-          {editing && (
-            <Action
-              light
-              title="Remove asset"
-              press={() => {
-                save({ assets: db.assets.filter((a) => a.id !== editing) });
-                edit(null);
-                set("");
-                label("");
-              }}
-            />
-          )}
-        </>
-      ) : (
-        <Need />
-      )}
     </Shell>
   );
 }

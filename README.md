@@ -15,7 +15,6 @@ Open **Penny’s world** from Home to personalise your companion, record a check
 - **Insights → Spending changes** compares the last 7, 30, 90 or 365 days with the preceding interval. Tap a bar to inspect a time range or a category to inspect the entries. Recurring cost review uses three monthly charges with the same name. Selecting a candidate estimates a full year at its latest price.
 - **Goals → Debt planner** shows the effect of extra payments and six months of the projected schedule at a time. Estimates assume the total monthly payment stays fixed as individual balances reach zero.
 - **Penny’s world → Financial weather** excludes linked bills from the daily spending average. Enter the remaining cost of essentials under Recovery mode to see a shortfall or weekly spending limits. This simulation never writes to the ledger.
-- **Account & sync → Shared household** can split a purchase between its payer and selected members. Deploy the updated server to enable the controls. Back up the server database before upgrading. On startup the server adds the participants column if missing. Existing purchases remain unsplit. The payer takes the first remainder cent and subsequent cents go in email order. Repayment estimates use only the selected month's split expenses and do not track completed repayments. Removing a member revokes access and keeps past splits. Deleting an account removes that payer’s purchases and clears splits containing their email.
 
 ## Run and test
 
@@ -63,8 +62,6 @@ The app can use a self-hosted Node service. No production host or provider crede
 Run `npm run server` behind a TLS reverse proxy with rate limits. Protect the database and backups with encrypted disk storage and restricted access. Cloud snapshots are readable by the server operator. Use a trusted server. Set its origin in Sign in or build with `EXPO_PUBLIC_PENNY_SERVER` containing the public HTTPS origin only. Loopback HTTP is supported for local browser tests. Deployments need independent security and recovery review before handling real financial information.
 
 Email codes expire in ten minutes. Passwords are salted and hashed with scrypt. Sessions last 30 days and are revoked on logout or password reset. Deleting an account removes the server copy and leaves the device copy. Signed-in accounts back up edits to Penny Cloud and check for changes every 30 seconds while the app is active. Signing in opens the saved budget automatically. If both copies changed independently, compare them in Account & sync. A phone copy displaced during sign-in is available under Restore budget. Local accounts and edits that have not reached the server cannot be recovered by reinstalling. Check sync before uninstalling.
-
-**Shared household** uses an independent monthly limit and spending ledger. Owners grant access to registered email addresses. Members open the board using the owner’s email, post purchases and refresh to see changes. Participants see shared entries and member emails. Revocation prevents future access. Account deletion removes the owned board and the deleted member’s shared purchases.
 
 ## New tools since 2.1
 

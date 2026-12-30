@@ -44,47 +44,36 @@ export function Directory() {
           )}
         </>
       ) : (
-        <>
-          <Arrive>
-            <Tiles
-              items={[
-                [
-                  "Financial planning",
-                  "Payday and forecasts",
-                  () => go("PlanningHub"),
-                  I.ChartSpline,
-                ],
-                [
-                  "Reports",
-                  "Spending and net worth",
-                  () => go("Insights", { detail: true }),
-                  I.ChartNoAxesColumn,
-                ],
-                [
-                  "Penny’s world",
-                  "Check-ins and challenges",
-                  () => go("Studio"),
-                  I.Sun,
-                ],
-                [
-                  "Settings",
-                  "Profile and preferences",
-                  () => go("Settings"),
-                  I.Settings,
-                ],
-              ]}
-            />
-          </Arrive>
-          <Arrive delay={80}>
-            {!demo && (
-              <Row
-                title="Household"
-                icon={I.Users}
-                press={() => go("Household")}
-              />
-            )}
-          </Arrive>
-        </>
+        <Arrive>
+          <Tiles
+            items={[
+              [
+                "Financial planning",
+                "Payday and forecasts",
+                () => go("PlanningHub"),
+                I.ChartSpline,
+              ],
+              [
+                "Reports",
+                "Spending and net worth",
+                () => go("Insights", { detail: true }),
+                I.ChartNoAxesColumn,
+              ],
+              [
+                "Penny’s world",
+                "Check-ins and challenges",
+                () => go("Studio"),
+                I.Sun,
+              ],
+              [
+                "Settings",
+                "Profile and preferences",
+                () => go("Settings"),
+                I.Settings,
+              ],
+            ]}
+          />
+        </Arrive>
       )}
     </Shell>
   );

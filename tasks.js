@@ -2,6 +2,7 @@ export const homeActions = [
   ["accounts", "Accounts", "Wallets"],
   ["spending", "Spending", "Activity"],
   ["Bills", "Bills", "Bills"],
+  ["worth", "Net worth", "Worth"],
 ];
 // Titles double as searchable instructions. Optional keywords cover everyday terms.
 export const groups = [
@@ -28,7 +29,6 @@ export const groups = [
         "Rollover",
         "roll over rollovers carry over unused remaining leftover carryover",
       ],
-      ["Share a household budget", "Household", "family invite"],
     ],
   ],
   [
@@ -88,7 +88,6 @@ export const groups = [
       ["Create a savings goal", "GoalForm", "add target"],
       ["Review savings goals", "Goals", "deposit"],
       ["Split payday income", "Payday", "salary"],
-      ["Savings near you", "Advisor", "country Kenya", { tab: "savings" }],
       ["Savings automation", "Rules", "automatic smart rules savings rule"],
       ["Plan debt repayment", "Debts", "loan"],
     ],
@@ -104,7 +103,7 @@ export const groups = [
       ["Forecast to payday", "Forecast"],
       ["Test a purchase", "Simulation", "what if afford purchase simulator"],
       ["Stress test the budget", "Stress"],
-      ["Check net worth", "Worth"],
+      ["Net worth", "Worth", "networth network assets wealth balances liabilities"],
       ["Scenario planner", "Timeline", "financial time machine forecast"],
       ["Budget check-in", "Advisor", "review"],
       ["Plan changes", "Advisor", "edit income", { tab: "plan" }],
@@ -251,7 +250,7 @@ export function directoryTasks(query, demo) {
         if (
           demo &&
           (params?.page === "Import & export" ||
-            ["Backup", "Household", "ImportCSV"].includes(route))
+            ["Backup", "ImportCSV"].includes(route))
         )
           return false;
         if (query.trim()) {

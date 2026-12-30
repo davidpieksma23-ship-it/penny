@@ -59,12 +59,10 @@ Design and interaction notes for this milestone. Browser checks cover responsive
 | Financial weather | Separated the simulated twin from cash reserves and showed a confirmation before protecting funds. |
 | Envelopes and calendar | Distinguished scheduled pay from actual transactions. Split entries explain independent editing before saving. |
 | Money memories and scenes | Added a clear backup disclosure and unlock hints. Tap reactions respect reduced motion. |
-| Household | Disclosed email visibility, separated shared purchases and restricted member management to owners. |
 | Account sync | Required identical snapshots before opt-in and paused conflicting edits. |
 | Android widgets | Defaulted to a private launcher prompt. App lock and hidden balances suppress figures. |
 | Spending changes | Added period labels, selectable chart bars, refund signs and category details that reconcile with net spending. Kept the recurring-cost simulation separate from cancellations. |
 | Debt schedule | Showed each payment, its interest portion and remaining balance. Paged the schedule in six-month groups to keep long plans manageable. |
-| Household splits | Made splitting optional, previewed each share and distinguished estimates from actual transfers. Historical entries retain their original participants. |
 | Recovery mode | Separated essentials still to buy from reserved bills. Showed the uncovered amount whenever a weekly plan would be unaffordable. |
 | Weekly reflection | Added a seven-day comparison with a missing-history explanation. Check-in and contribution challenges are optional and have a visible stop action. |
 | Notifications | Replaced the fixed groceries row with all categories at the selected threshold. Combined reminders on the same day and removed amounts and names from device messages. |

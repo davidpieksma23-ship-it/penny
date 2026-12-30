@@ -69,7 +69,6 @@ test("task shortcuts retain their intended screen state", () => {
   for (const [name, params] of [
     ["Plan changes", { tab: "plan" }],
     ["Check transaction alerts", { tab: "alerts" }],
-    ["Savings near you", { tab: "savings" }],
     ["Add a subscription", { create: true, subscription: true }],
     ["Set bill reminders", { alerts: true }],
   ])

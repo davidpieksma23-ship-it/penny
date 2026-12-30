@@ -50,26 +50,43 @@ function postgresQuery(sql) {
     )
     .replace(/\?/g, () => "$" + ++n);
 }
+// Older installations can still hold personal records in retired tables.
+// Only account deletion touches these records. Never create the tables again.
+function legacyDeletion(columns, email) {
+  const queries = [];
+  const has = (table, column) =>
+    columns.some((c) => c.table_name === table && c.column_name === column);
+  if (has("members", "owner"))
+    queries.push(["DELETE FROM members WHERE owner=? OR email=?", email, email]);
+  if (has("shared", "owner")) {
+    queries.push(["DELETE FROM shared WHERE owner=? OR payer=?", email, email]);
+    if (has("shared", "people"))
+      queries.push([
+        "UPDATE shared SET people=NULL WHERE EXISTS(SELECT 1 FROM json_each(shared.people) WHERE value=?)",
+        email,
+      ]);
+  }
+  if (has("homes", "owner"))
+    queries.push(["DELETE FROM homes WHERE owner=?", email]);
+  return queries;
+}
+
 export function database(file) {
   if (!/^postgres(ql)?:\/\//.test(file)) {
     const db = new DatabaseSync(file);
     db.exec(`PRAGMA journal_mode=WAL;
-    CREATE TABLE IF NOT EXISTS homes(owner TEXT PRIMARY KEY,cap INTEGER,currency TEXT);
-    CREATE TABLE IF NOT EXISTS members(owner TEXT,email TEXT,PRIMARY KEY(owner,email));
-    CREATE TABLE IF NOT EXISTS shared(id TEXT PRIMARY KEY,owner TEXT,payer TEXT,label TEXT,amount INTEGER,day TEXT);
     CREATE TABLE IF NOT EXISTS clerk_users(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL);
     CREATE TABLE IF NOT EXISTS users(email TEXT PRIMARY KEY,salt TEXT,verifier BLOB,revision INTEGER DEFAULT 0,budget TEXT,updated INTEGER);
     CREATE TABLE IF NOT EXISTS codes(email TEXT PRIMARY KEY,mode TEXT,digest TEXT,expires INTEGER,salt TEXT,verifier BLOB);
     CREATE TABLE IF NOT EXISTS sessions(digest TEXT PRIMARY KEY,email TEXT,expires INTEGER);`);
-    if (
-      !db
-        .prepare("PRAGMA table_info(shared)")
-        .all()
-        .some((c) => c.name === "people")
-    )
-      db.exec("ALTER TABLE shared ADD COLUMN people TEXT");
 
     return {
+      legacyDeletion(email) {
+        const columns = db.prepare(`SELECT t.name AS table_name, c.name AS column_name
+          FROM sqlite_master t, pragma_table_info(t.name) c
+          WHERE t.type='table' AND t.name IN ('members','shared','homes')`).all();
+        return legacyDeletion(columns, email);
+      },
       get: (sql, ...args) => db.prepare(sql).get(...args),
       all: (sql, ...args) => db.prepare(sql).all(...args),
       run: (sql, ...args) => db.prepare(sql).run(...args),
@@ -103,11 +120,17 @@ export function database(file) {
   const query = (sql, args) => pool.query(postgresQuery(sql), args);
   const row = (r) => {
     if (r)
-      for (const k of ["cap", "amount", "updated", "expires"])
+      for (const k of ["updated", "expires"])
         if (r[k] != null) r[k] = Number(r[k]);
     return r;
   };
   return {
+    async legacyDeletion(email) {
+      const { rows } = await pool.query(`SELECT table_name, column_name
+        FROM information_schema.columns WHERE table_schema='penny'
+        AND table_name IN ('members','shared','homes')`);
+      return legacyDeletion(rows, email);
+    },
     get: async (sql, ...args) => row((await query(sql, args)).rows[0]),
     all: async (sql, ...args) => (await query(sql, args)).rows.map(row),
     run: async (sql, ...args) => ({

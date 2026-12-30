@@ -36,3 +36,11 @@ test("upgrading from 3.3.56 retains accounts and transfers without Invest remind
     remindersFor(db, "2026-12-12"),
   );
 });
+
+test("upgrading keeps the personal budget and retires the savings comparison country", () => {
+  const db = example();
+  const record = encode(db);
+  assert.deepEqual(encode({ ...db, country: "Kenya" }), record);
+  record.budget.country = "Kenya";
+  assert.deepEqual(decode(record), db);
+});

@@ -11,7 +11,7 @@ import { palette } from "./ui";
 import { Banner } from "./Panels";
 import { skies } from "./skies";
 import React, { useState } from "react";
-import { View, ScrollView, Share } from "react-native";
+import { View, ScrollView } from "react-native";
 import {
   Coins,
   Heart,
@@ -380,54 +380,7 @@ export function Timeline() {
   );
 }
 export { Wishes } from "./Wishes";
-export function Wrapped() {
-  const { db, today, now, money } = useApp(),
-    [period, pick] = useState(1);
-  const start = [later(today, -6), now + "-01", today.slice(0, 4) + "-01-01"][
-      period
-    ],
-    r = recap(db, start, today);
-  return (
-    <Shell title="Penny Wrapped" setup>
-      <Chips items={["7 days", "Month", "Year"]} index={period} change={pick} />
-      <Penny size={138} mood="happy" look={db.look} still={db.still} />
-      <H>{r.count} entries</H>
-      <T>
-        {short(start)} – {short(today)} · Transfers excluded
-      </T>
-      {[
-        ["Income received", r.income],
-        ["Net spending", r.spent],
-        ["Goal contributions", r.saved],
-      ].map(([title, v]) => (
-        <Row key={title} title={title} value={money(v, true)} />
-      ))}
-      <Section title="Top merchants" />
-      {r.merchants.slice(0, 5).map(([title, v]) => (
-        <Row key={title} title={title} value={money(v)} />
-      ))}
-      <Section title="Highest spending days" />
-      {r.days.slice(0, 5).map(([date, v]) => (
-        <Row key={date} title={short(date)} value={money(v)} />
-      ))}
-      <Action
-        title="Share without amounts"
-        press={() =>
-          Share.share({
-            message:
-              "My Penny recap · " +
-              short(start) +
-              " – " +
-              short(today) +
-              " · " +
-              r.count +
-              " entries recorded.",
-          }).catch(() => {})
-        }
-      />
-    </Shell>
-  );
-}
+export { Wrapped } from "./Wrapped";
 
 export function Briefing() {
   const { today, db, money, go, now, month } = useApp(),

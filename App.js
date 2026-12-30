@@ -30,7 +30,6 @@ import { Reflection } from "./Reflection";
 import { remindersFor } from "./routines";
 import { Trends } from "./Trends";
 import { updateWidgets } from "./Widget";
-import { Household } from "./Household";
 import { useSync } from "./sync";
 import { Memories } from "./Memories";
 import { Envelopes, Rollover } from "./Envelopes";
@@ -116,7 +115,6 @@ const pages = {
   Trends,
   Reflection,
   Backup,
-  Household,
   Memories,
   Envelopes,
   Rollover,

@@ -224,17 +224,19 @@ function Home() {
                 I.Landmark,
                 I.ChartNoAxesColumn,
                 I.ReceiptText,
-                I.LayoutGrid,
+                I.TrendingUp,
               ][i];
               return (
                 <Btn
                   key={key}
                   targetRef={targets[key]}
                   label={title}
-                  outer={{ flex: 1 }}
+                  outer={{ flexGrow: 1, flexBasis: "46%" }}
                   onPress={() => open(route)}
                   style={{
-                    padding: compact ? 6 : 9,
+                    ...s.row,
+                    padding: compact ? 10 : 14,
+                    minHeight: 52,
                     borderRadius: 18,
                     gap: 5,
                     backgroundColor: [
@@ -249,11 +251,11 @@ function Home() {
                     skip={tour}
                     delay={215 + i * 48}
                     kind="pop"
-                    style={{ alignSelf: "flex-start" }}
+                    style={{ alignSelf: "center" }}
                   >
                     <Icon size={24} />
                   </Arrive>
-                  <T b size={15} adjustsFontSizeToFit numberOfLines={1}>
+                  <T b style={s.fill} size={15} adjustsFontSizeToFit numberOfLines={1}>
                     {title}
                   </T>
                 </Btn>
@@ -795,11 +797,6 @@ function Goals() {
         title="Wish list"
         value={String(db.wishes?.length || 0)}
         press={() => go("Wishes")}
-      />
-      <Row
-        title="Savings near you"
-        sub="Compare local options"
-        press={() => go("Advisor", { tab: "savings" })}
       />
     </Shell>
   );

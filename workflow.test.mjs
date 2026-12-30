@@ -148,7 +148,6 @@ test("reorganized planning, reports, savings and settings tools have one searcha
     ["savings automation", "Rules"],
     ["smart rules", "Rules"],
     ["wish list", "Wishes"],
-    ["savings near you", "Advisor", "tab", "savings"],
     ["budget settings", "Settings", "page", "Budget"],
     ["integrations", "Settings", "page", "Integrations"],
     ["notification", "Preferences", "reminders", true],
@@ -162,5 +161,17 @@ test("reorganized planning, reports, savings and settings tools have one searcha
       1,
       term,
     );
+  }
+});
+
+test("retired savings comparisons and shared budgets stay out of search", () => {
+  const db = example(true);
+  for (const demo of [false, true]) {
+    for (const term of ["household", "family invite", "savings near you", "savings", "Kenya"]) {
+      const rows = searchPenny(db, term, "2026-12", demo);
+      assert.ok(!rows.some(([, route, params]) =>
+        route === "Household" || (route === "Advisor" && params?.tab === "savings")
+      ), term);
+    }
   }
 });

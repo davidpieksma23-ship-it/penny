@@ -32,12 +32,11 @@ import {
   useApp,
   gray,
 } from "./ui";
-import { Select } from "./Setup";
 import { review, propose, applyProposal } from "./budgetActions";
 import { Figure, Print } from "./Paper";
 import { View } from "react-native";
 import { Bar, Section, s } from "./ui";
-import { iso, monthName, short, upcoming } from "./data";
+import { monthName, short, upcoming } from "./data";
 import { permit } from "./reminder";
 const bridge = NativeModules.PennyMessages;
 export function ReviewLink() {
@@ -90,20 +89,6 @@ export function Approval({ proposal: p, set, done }) {
     </Sheet>
   );
 }
-const products = [
-  [
-    "NCBA fixed deposit",
-    "https://ncbagroup.com/ke/deposit-accounts/#fixed-deposit-account",
-  ],
-  [
-    "Family Bank call and fixed deposits",
-    "https://familybank.co.ke/?accounts=call-fixed-deposit-accounts",
-  ],
-  [
-    "Co-operative Bank Hekima savings",
-    "https://www.co-opbank.co.ke/accounts/hekima-savings-account/",
-  ],
-];
 export function Advisor() {
   const { p } = useApp();
   return <CheckIn key={p.opened || "manual"} requested={p.receiptId} />;
@@ -154,12 +139,12 @@ function AlertSetting({ icon: Icon, title, value, tone, children }) {
   );
 }
 function CheckIn({ requested }) {
-  const { tab, opened } = useApp().p;
+  const { tab: requestedTab, opened } = useApp().p;
+  const tab = ["alerts", "plan"].includes(requestedTab) ? requestedTab : null;
   const [examples, expand] = useState(false);
   const { db, today, money, go, save, demo } = useApp(),
-    { l, f, tight, fast, gaps } = review(db, today);
+    { l, f, fast, gaps } = review(db, today);
   const [p, set] = useState(null),
-    [country, edit] = useState(db.country || ""),
     [command, type] = useState(""),
     [note, tell] = useState(""),
     [dismissed, hide] = useState([]);
@@ -288,7 +273,6 @@ function CheckIn({ requested }) {
         )}
       </Shell>
     );
-  const kenya = /^(ke|kenya)$/i.test(db.country || "");
   const preview = (q) =>
     set(
       propose(db, today, q) || {
@@ -326,7 +310,6 @@ function CheckIn({ requested }) {
         {
           alerts: "Transaction alerts",
           plan: "Plan changes",
-          savings: "Savings near you",
         }[tab] || "Budget check-in"
       }
     >
@@ -520,54 +503,6 @@ function CheckIn({ requested }) {
           tell("Change saved.");
         }}
       />
-      {tab === "savings" && (
-        <>
-          <Banner
-            title="Compare savings options"
-            hint="Check fees, access and minimum deposits."
-            art="savingCat"
-            tone={3}
-          />
-          <Field label="Country" value={country} set={edit} maxLength={60} />
-          {country.trim() !== (db.country || "") && (
-            <Action
-              light
-              title="Save country"
-              press={() => save({ country: country.trim() })}
-            />
-          )}
-          {!f || f.free <= 0 || tight || fast ? (
-            <T>
-              Keep savings accessible until your cash flow and spending are on
-              track.
-            </T>
-          ) : (
-            <>
-              <T>
-                Keep an emergency fund accessible. For money you won’t need
-                soon, compare{" "}
-                {kenya
-                  ? "these Kenyan accounts"
-                  : "regulated savings accounts and fixed deposits in " +
-                    (db.country || "your country")}
-                . Check minimums, fees and early withdrawal rules first.
-              </T>
-              {kenya &&
-                products.map(([name, url]) => (
-                  <Row
-                    key={name}
-                    title={name}
-                    press={() =>
-                      Linking.openURL(url).catch(() =>
-                        tell("Couldn’t open the bank website."),
-                      )
-                    }
-                  />
-                ))}
-            </>
-          )}
-        </>
-      )}
       {tab === "alerts" && !bridge && (
         <T>Transaction review requires Android notification access.</T>
       )}

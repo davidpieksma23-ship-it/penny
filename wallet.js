@@ -35,7 +35,7 @@ export function totals(db) {
 // Existing screens take decimal amounts. Persist integer minor units at the
 // storage boundary so reading and re-saving cannot accumulate fractional drift.
 function convert(db, unit) {
-  const { rates: retiredRates, investmentDates: retiredDates, guardLock, guardHistory, ...budget } = db;
+  const { rates: retiredRates, investmentDates: retiredDates, guardLock, guardHistory, country, ...budget } = db;
   const convertPlan = (limits) => limits.map(unit);
   const transaction = (t) => ({ ...t, amount: unit(t.amount) });
   return {

@@ -1,19 +1,7 @@
 import React, { useState } from "react";
 import { View } from "react-native";
-import { Plus, Minus, Cloud, ShieldCheck, Bell } from "lucide-react-native";
-import {
-  Shell,
-  Btn,
-  Action,
-  Field,
-  T,
-  H,
-  Row,
-  useApp,
-  s,
-  ink,
-  gray,
-} from "./ui";
+import { Plus, Minus } from "lucide-react-native";
+import { Shell, Btn, Action, Field, T, H, useApp, s, ink, gray } from "./ui";
 import { Print } from "./Paper";
 import { pennyServer } from "./publicConfig";
 const faqs = [
@@ -37,9 +25,10 @@ const faqs = [
   ],
   [
     "Where are my missing entries?",
-    "Open Account & sync and choose Find saved budgets. Compare entry counts and dates before replacing any copy. If you previously made a Drive backup, check that too.",
+    "Open Backup & restore and choose Find saved budgets. Compare entry counts and dates before replacing any copy. If you previously made a Drive backup, check that too.",
     "Find my copies",
     "Auth",
+    { findCopies: true },
   ],
   [
     "How do I add income in chat?",
@@ -84,37 +73,13 @@ const faqs = [
   ],
 ];
 export function Help() {
-  const { go, demo, syncStatus, reset, replayTour } = useApp();
+  const { go, demo, reset, replayTour } = useApp();
   const [tab, change] = useState("FAQ"),
     [query, type] = useState(""),
-    [expanded, expand] = useState(""),
-    [status, say] = useState("");
+    [expanded, expand] = useState("");
   const matches = faqs.filter(([q, a]) =>
     (q + " " + a).toLowerCase().includes(query.trim().toLowerCase()),
   );
-  async function check() {
-    say("Checking…");
-    const controller = new AbortController(),
-      timer = setTimeout(() => controller.abort(), 15000);
-    try {
-      const r = await fetch(pennyServer + "/health", {
-        signal: controller.signal,
-      });
-      const data = await r.json();
-      if (!r.ok || !data.ok) throw Error();
-      say(
-        "Penny Cloud is reachable." +
-          (data.guidance === false ? " AI is not configured." : "") +
-          (data.chatImages === false
-            ? " Photo storage is not configured."
-            : ""),
-      );
-    } catch {
-      say("Couldn’t reach Penny Cloud. Check your connection and try again.");
-    } finally {
-      clearTimeout(timer);
-    }
-  }
   return (
     <Shell setup title="Help">
       <Action
@@ -126,7 +91,7 @@ export function Help() {
         }}
       />
       <View style={s.row}>
-        {["FAQ", "Ask Penny", "Tools"].map((name) => (
+        {["FAQ", "Ask Penny"].map((name) => (
           <Btn
             key={name}
             outer={s.fill}
@@ -189,7 +154,7 @@ export function Help() {
             <T>No matching questions. Try another word or ask Penny.</T>
           )}
         </>
-      ) : tab === "Ask Penny" ? (
+      ) : (
         <>
           <Print id="face" max={96} />
           <H size={21}>What can I help with?</H>
@@ -209,32 +174,44 @@ export function Help() {
             press={() => go("Companion", { question: query.trim() })}
           />
         </>
-      ) : (
-        <>
-          <H size={20}>Connection and backups</H>
-          <T>{syncStatus || "Check your connection to Penny Cloud."}</T>
-          <Action
-            light
-            title="Check connection"
-            press={check}
-            disabled={status === "Checking…"}
-          />
-          {!!status && <T c={gray}>{status}</T>}
-          {!demo && (
-            <Row title="Account & sync" icon={Cloud} press={() => go("Auth")} />
-          )}
-          <Row
-            title="Privacy"
-            icon={ShieldCheck}
-            press={() => go("Security")}
-          />
-          <Row
-            title="Bill reminders"
-            icon={Bell}
-            press={() => go("Bills", { alerts: true })}
-          />
-        </>
       )}
     </Shell>
+  );
+}
+export function ConnectionCheck() {
+  const [status, say] = useState("");
+  async function check() {
+    say("Checking…");
+    const controller = new AbortController(),
+      timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const r = await fetch(pennyServer + "/health", {
+        signal: controller.signal,
+      });
+      const data = await r.json();
+      if (!r.ok || !data.ok) throw Error();
+      say(
+        "Penny Cloud is reachable." +
+          (data.guidance === false ? " AI is not configured." : "") +
+          (data.chatImages === false
+            ? " Photo storage is not configured."
+            : ""),
+      );
+    } catch {
+      say("Couldn’t reach Penny Cloud. Check your connection and try again.");
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return (
+    <>
+      <Action
+        light
+        title="Check connection"
+        press={check}
+        disabled={status === "Checking…"}
+      />
+      {!!status && <T c={gray}>{status}</T>}
+    </>
   );
 }

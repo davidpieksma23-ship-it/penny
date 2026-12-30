@@ -1,4 +1,3 @@
-import { activeLock } from "./guardLogic";
 import { exportText } from "./exportText";
 import { Strip } from "./Paper";
 import { HardDrive, Upload, Download } from "lucide-react-native";
@@ -45,7 +44,7 @@ export function Backup() {
       wait(false);
     }
   }
-  const { db, replaceBudget, reset, p, go } = useApp();
+  const { db, replaceBudget, reset, p, go, demo } = useApp();
   const [copy, show] = useState(null),
     [previous, remember] = useState(null),
     [error, warn] = useState(""),
@@ -143,8 +142,6 @@ export function Backup() {
     }
   }
   async function restore() {
-    if (activeLock(db))
-      return warn("Unlock Penny Guard before restoring another budget.");
     wait(true);
     try {
       const old = encode(db);
@@ -173,6 +170,9 @@ export function Backup() {
   }
   return (
     <Shell setup title={p.drive ? "Google Drive backup" : "Backup & restore"}>
+      {!demo && !p.drive && (
+        <Action light title="Find saved budgets" press={() => go("Auth", { findCopies: true })} />
+      )}
       {p.drive ? (
         <>
           <Strip

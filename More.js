@@ -1,3 +1,4 @@
+import { ConnectionCheck } from "./Help";
 import { pendingRollover } from "./rolloverLogic";
 import { Panel, Banner } from "./Panels";
 import { ProfileHome, SettingsGrid, EditProfile } from "./Profile";
@@ -939,6 +940,7 @@ export function Settings() {
           )}
         </>
       )}
+      {p.page === "Account & privacy" && <ConnectionCheck />}
       {p.page === "Import & export" && (
         <>
           <T>

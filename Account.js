@@ -30,7 +30,6 @@ import React, { useState, useEffect } from "react";
 import { ActivityIndicator, View, Modal, Platform } from "react-native";
 import {
   Cloud,
-  HardDrive,
   Users,
   LogOut,
   House,
@@ -150,7 +149,6 @@ export function Auth() {
     [repeat, repeatPassword] = useState("");
   const [found, foundCopy] = useState(null),
     [attempt, retryLookup] = useState(0);
-  const [checkingSaved, checkSaved] = useState(false);
   const [leaving, setLeaving] = useState(null);
   const [choice, selectCopy] = useState(null);
   const [automatic, auto] = useState(false);
@@ -200,6 +198,7 @@ export function Auth() {
   }
   const { p, draft, resume, syncStatus, user, replaceBudget, reset, go, nav } =
     useApp();
+  const [checkingSaved, checkSaved] = useState(!!p.findCopies);
   const [base, address] = useState(pennyServer),
     [email, type] = useState(""),
     [password, secret] = useState(""),
@@ -709,7 +708,7 @@ export function Auth() {
   }
   if (account && checkingSaved)
     return (
-      <Shell setup title="Saved budgets" back={() => checkSaved(false)}>
+      <Shell setup title="Saved budgets" back={() => p.findCopies ? nav.goBack() : checkSaved(false)}>
         <T b>{account.email}</T>
         {!found && <T>Checking for saved budgets…</T>}
         {(found?.failed || found?.offline || found?.invalid) && (
@@ -801,17 +800,6 @@ export function Auth() {
             </T>
           </View>
         </View>
-        {!!user && (
-          <Row
-            small
-            title="Find saved budgets"
-            icon={HardDrive}
-            press={() => {
-              foundCopy(null);
-              checkSaved(true);
-            }}
-          />
-        )}
         {account.base && (
           <>
             <Strip
@@ -939,12 +927,10 @@ export function Auth() {
           </>
         )}
         <View>
-          <Row
-            small
-            title={user ? "Open budget" : "Start a budget"}
-            icon={House}
-            press={() => (user ? reset("Home") : nav.replace("Personal"))}
-          />
+          {!user && (
+            <Row small title="Start a budget" icon={House}
+              press={() => nav.replace("Personal")} />
+          )}
           <Row
             small
             title="Sign out"

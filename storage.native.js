@@ -23,6 +23,7 @@ async function open() {
   await db.execAsync(
     "CREATE TABLE IF NOT EXISTS local (id TEXT PRIMARY KEY, body TEXT NOT NULL)",
   );
+  await db.runAsync("DELETE FROM local WHERE id=?", "guardApps");
   return db;
 }
 const database = () => (opening ??= open());

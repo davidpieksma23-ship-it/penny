@@ -18,22 +18,6 @@ module.exports = (config) => {
     return c;
   });
   withAndroidManifest(config, (c) => {
-    const queries = (c.modResults.manifest.queries ||= [{}]);
-    if (!queries.length) queries.push({});
-    const intents = (queries[0].intent ||= []);
-    if (
-      !intents.some((i) =>
-        i.category?.some(
-          (v) => v.$["android:name"] === "android.intent.category.LAUNCHER",
-        ),
-      )
-    )
-      intents.push({
-        action: [{ $: { "android:name": "android.intent.action.MAIN" } }],
-        category: [
-          { $: { "android:name": "android.intent.category.LAUNCHER" } },
-        ],
-      });
     const app = c.modResults.manifest.application[0];
     app.receiver = (app.receiver || []).filter(
       (r) => r.$["android:name"] !== ".PennySms",
@@ -49,54 +33,6 @@ module.exports = (config) => {
           action: [
             {
               $: { "android:name": "android.provider.Telephony.SMS_RECEIVED" },
-            },
-          ],
-        },
-      ],
-    });
-    app.activity = app.activity.filter(
-      (a) => a.$["android:name"] !== ".PennyAmount",
-    );
-    app.activity.push({
-      $: {
-        "android:name": ".PennyAmount",
-        "android:label": "Check with Penny",
-        "android:exported": "true",
-        "android:excludeFromRecents": "true",
-        "android:noHistory": "true",
-        "android:theme":
-          "@android:style/Theme.Material.Light.Dialog.NoActionBar",
-      },
-      "intent-filter": [
-        {
-          action: [
-            { $: { "android:name": "android.intent.action.PROCESS_TEXT" } },
-          ],
-          category: [
-            { $: { "android:name": "android.intent.category.DEFAULT" } },
-          ],
-          data: [{ $: { "android:mimeType": "text/plain" } }],
-        },
-      ],
-    });
-    app.service = (app.service || []).filter(
-      (a) => a.$["android:name"] !== ".PennyGuardTile",
-    );
-    app.service.push({
-      $: {
-        "android:name": ".PennyGuardTile",
-        "android:label": "Check amount",
-        "android:icon": "@android:drawable/ic_dialog_info",
-        "android:permission": "android.permission.BIND_QUICK_SETTINGS_TILE",
-        "android:exported": "true",
-      },
-      "intent-filter": [
-        {
-          action: [
-            {
-              $: {
-                "android:name": "android.service.quicksettings.action.QS_TILE",
-              },
             },
           ],
         },

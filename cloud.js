@@ -14,11 +14,6 @@ export function isBudget(db) {
   const entity = (v) => v && text(v.id) && text(v.name);
   return !!(
     db &&
-    (db.guardLock==null || (month(db.guardLock.month) && text(db.guardLock.id) &&
-      Number.isSafeInteger(db.guardLock.end) && typeof db.guardLock.cloud==="boolean" &&
-      text(db.guardLock.partner) && ["Strict","Maximum"].includes(db.guardLock.mode) &&
-      [0,24,72].includes(db.guardLock.hours))) &&
-    (db.guardHistory==null||list(db.guardHistory,e=>e&&text(e.id)&&month(e.month)&&Number.isSafeInteger(e.at)&&text(e.reason)&&e.reason.length<=240))&&
     (db.photo == null ||
       (text(db.photo) &&
         db.photo.startsWith("data:image/jpeg;base64,") &&

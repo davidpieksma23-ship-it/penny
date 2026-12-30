@@ -122,11 +122,6 @@ export const groups = [
     "Help and settings",
     "Penny, profile and backups",
     [
-      [
-        "Penny Guard",
-        "PennyGuard",
-        "lock strict payment checks partner approval",
-      ],
       ["Ask Penny", "Companion", "chat"],
       ["Meet Penny", "Studio", "penny s world challenges"],
       [

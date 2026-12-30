@@ -126,12 +126,6 @@ export function ProfileHome() {
       () => show("Budget"),
       db.frequency + " · " + db.currency,
     ],
-    [
-      "Penny Guard",
-      ShieldCheck,
-      () => go("PennyGuard"),
-      "Budget locks and payment checks",
-    ],
     ["Preferences", Palette, () => go("Preferences"), "Display and behaviour"],
     [
       "Notifications",

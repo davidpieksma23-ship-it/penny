@@ -17,6 +17,7 @@ public class PennyMessagesPackage implements ReactPackage {
  final ReactApplicationContext ctx;
  final SharedPreferences prefs;
  Messages(ReactApplicationContext c){super(c);ctx=c;active=new java.lang.ref.WeakReference<>(c);prefs=PennyListener.prefs(c);
+ c.getSharedPreferences("amount_check",Context.MODE_PRIVATE).edit().clear().apply();
  c.addActivityEventListener(new BaseActivityEventListener(){
  @Override public void onNewIntent(Intent intent){
  String text=consume(intent);
@@ -46,31 +47,6 @@ public class PennyMessagesPackage implements ReactPackage {
  promise.resolve(activity==null?null:consume(activity.getIntent()));
  }
  public String getName(){return "PennyMessages";}
- @ReactMethod public void paymentApps(Promise promise){
-   try{
-     android.content.pm.PackageManager pm=ctx.getPackageManager();
-     Intent filter=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-     WritableArray apps=Arguments.createArray();
-     Set<String> seen=new HashSet<>();
-     for(android.content.pm.ResolveInfo info:pm.queryIntentActivities(filter,0)){
-       String id=info.activityInfo.packageName;
-       if(ctx.getPackageName().equals(id)||!seen.add(id))continue;
-       WritableMap app=Arguments.createMap();
-       app.putString("id",id);
-       app.putString("name",info.loadLabel(pm).toString());
-       apps.pushMap(app);
-     }
-     promise.resolve(apps);
-   }catch(RuntimeException e){promise.reject("apps","Unable to list apps");}
- }
- @ReactMethod public void openPayment(String id,Promise promise){
-   try{
-     Intent launch=ctx.getPackageManager().getLaunchIntentForPackage(id);
-     if(launch==null||ctx.getPackageName().equals(id))throw new IllegalArgumentException();
-     ctx.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-     promise.resolve(true);
-   }catch(RuntimeException e){promise.reject("open","Unable to open app");}
- }
  @ReactMethod public void foregroundPins(boolean enabled){PennyPin.foreground=enabled;}
  @ReactMethod public void smartPlaces(boolean enabled,Promise promise){
  synchronized(PennyListener.class){
@@ -112,34 +88,6 @@ public class PennyMessagesPackage implements ReactPackage {
      }
      promise.resolve(true);
    }catch(Exception e){promise.reject("preview",e);}
- }
- @ReactMethod public void guardEnabled(Promise promise){
-   promise.resolve(PennyAmount.store(ctx).contains("guardPlan"));
- }
- @ReactMethod public void refreshGuard(String plan,Promise promise){
-   SharedPreferences store=PennyAmount.store(ctx);
-   synchronized(PennyAmount.class){
-     if(store.contains("guardPlan"))guardPopups(plan,promise);
-     else promise.resolve(true);
-   }
- }
- @ReactMethod public void guardPopups(String plan,Promise promise){
-   synchronized(PennyAmount.class){
-     SharedPreferences.Editor editor=PennyAmount.store(ctx).edit();
-     if(plan.isEmpty())editor.remove("guardPlan");
-     else editor.putString("guardPlan",plan);
-     editor.apply();
-   }
-   promise.resolve(true);
- }
- @ReactMethod public void addGuardTile(Promise promise){
-   try{
-     if(android.os.Build.VERSION.SDK_INT<33)throw new IllegalStateException();
-     ctx.getSystemService(android.app.StatusBarManager.class).requestAddTileService(
-        new ComponentName(ctx,PennyGuardTile.class),"Check amount",
-        android.graphics.drawable.Icon.createWithResource(ctx,android.R.drawable.ic_dialog_info),
-        ctx.getMainExecutor(),result->promise.resolve(result==1||result==2));
-   }catch(Exception e){promise.reject("tile",e);}
  }
  @ReactMethod public void status(Promise promise){
  String access=android.provider.Settings.Secure.getString(ctx.getContentResolver(),"enabled_notification_listeners");

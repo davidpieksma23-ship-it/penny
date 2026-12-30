@@ -41,6 +41,15 @@ adb shell input keyevent 82
 adb shell svc wifi disable
 adb shell svc data disable
 package=com.paytin.budget
+# Disposable emulator only. Check the published pair before using the temporary signer.
+if [[ -f Penny-v3.3.71.apk ]]; then
+  adb install Penny-v3.3.71.apk
+  adb install -r Penny-v3.3.72.apk
+  echo "Passed published 3.3.71 to 3.3.72 upgrade"
+  adb uninstall "$package"
+  "$tools/apksigner" sign --ks "$RUNNER_TEMP/check.p12" --ks-pass pass:localtest --out "$RUNNER_TEMP/previous.apk" Penny-v3.3.71.apk
+  adb install "$RUNNER_TEMP/previous.apk"
+fi
 if [[ -f Penny-v3.0.1.apk ]]; then
   "$tools/apksigner" sign --ks "$RUNNER_TEMP/check.p12" --ks-pass pass:localtest --out "$RUNNER_TEMP/previous.apk" Penny-v3.0.1.apk
   adb install "$RUNNER_TEMP/previous.apk"

@@ -379,76 +379,7 @@ export function Timeline() {
     </Shell>
   );
 }
-export function Wishes() {
-  const { db, today, save, money, go } = useApp(),
-    list = db.wishes || [];
-  const [name, set] = useState(""),
-    [price, cost] = useState(""),
-    [delay, wait] = useState(1);
-  return (
-    <Shell setup title="Wish list">
-      <Field icon={Gift} label="Something you want" value={name} set={set} />
-      <Field icon={Coins} label="Price" number value={price} set={cost} />
-      <Chips
-        items={["Tomorrow", "2 days", "30 days"]}
-        index={delay}
-        change={wait}
-      />
-      <Action
-        title="Save for later"
-        disabled={!name.trim() || !valid(price)}
-        press={() => {
-          save({
-            wishes: [
-              {
-                id: uid(),
-                name: name.trim(),
-                price: cents(+price),
-                date: later(today, [1, 2, 30][delay]),
-              },
-              ...list,
-            ],
-          });
-          set("");
-          cost("");
-        }}
-      />
-      {list.map((w) => {
-        const amount = major(w.price),
-          f = forecast(db, today, amount);
-        return (
-          <View key={w.id} style={s.panel}>
-            <H size={21}>
-              {w.name} · {money(amount)}
-            </H>
-            <T>
-              {today >= w.date ? "Ready to review" : "Revisit " + short(w.date)}
-            </T>
-            {f && (
-              <T c={f.free < 0 ? red : gray}>
-                {money(f.free)} left after buying · {money(f.perDay)} per day
-              </T>
-            )}
-            <Link
-              title="Save instead"
-              press={() => go("Coach", { price: String(amount), wish: w.id })}
-            />
-            <Link
-              title="Make a savings goal"
-              press={() =>
-                go("GoalForm", { name: w.name, amount: String(amount) })
-              }
-            />
-            <Link
-              title="Remove wish"
-              press={() => save({ wishes: list.filter((v) => v.id !== w.id) })}
-            />
-          </View>
-        );
-      })}
-    </Shell>
-  );
-}
+export { Wishes } from "./Wishes";
 export function Wrapped() {
   const { db, today, now, money } = useApp(),
     [period, pick] = useState(1);

@@ -129,6 +129,15 @@ jobs:
         run: |
           gh release download v3.0.1 --pattern 'Penny-v3.0.1.apk*'
           sha256sum -c Penny-v3.0.1.apk.sha256
+      - name: Fetch signed Penny builds for upgrade checks
+        if: (inputs.tag || github.ref_name) == 'v3.3.73'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for v in 3.3.71 3.3.72; do
+            gh release download "v$v" --pattern "Penny-v$v.apk*"
+            sha256sum -c "Penny-v$v.apk.sha256"
+          done
       - name: Verify transfer before testing
         id: checked
         env:

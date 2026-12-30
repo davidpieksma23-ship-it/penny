@@ -1,5 +1,4 @@
 import { Bell, MessageSquareText, HardDrive } from "lucide-react-native";
-import { Appearance } from "./Appearance";
 import React from "react";
 import { View, Switch, StyleSheet } from "react-native";
 import {
@@ -178,7 +177,6 @@ export function ProfileHome() {
         </View>
         <ReceiptCat size={82} />
       </Btn>
-      <Appearance />
       <SettingsGrid main items={tiles} />
     </>
   );

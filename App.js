@@ -1,4 +1,3 @@
-import { espressoScreens } from "./Espresso";
 import { currencies } from "./currencies";
 import { CurrencyPicker } from "./CurrencyPicker";
 import { RateMonitor } from "./SavingsRate";
@@ -164,10 +163,6 @@ const Stack = createNativeStackNavigator();
 function Screen({ route, navigation }) {
   const app = React.useContext(Context),
     Page =
-      (app.appearance.id === "espresso" &&
-        !app.tour &&
-        !Object.keys(route.params || {}).length &&
-        espressoScreens[route.name]) ||
       (!route.params?.detail &&
         !route.params?.section &&
         edition[route.name]) ||
@@ -345,17 +340,7 @@ function BudgetApp() {
       await persist("budget", encode(value));
     },
   );
-  const [appearance, setAppearance] = useState(null);
-  useEffect(() => {
-    get("appearance")
-      .then(resolveTheme)
-      .catch(() => resolveTheme())
-      .then(setAppearance);
-  }, []);
-  function chooseTheme(next) {
-    setAppearance(next);
-    persist("appearance", next.id);
-  }
+  const appearance = resolveTheme();
   const [widgetFigures, showWidgets] = useState(false);
   useEffect(() => {
     get("widgetFigures")
@@ -470,7 +455,7 @@ function BudgetApp() {
   useEffect(() => {
     month(now);
   }, [now]);
-  theme(appearance || resolveTheme());
+  theme(appearance);
   const currentBudget = useRef(db);
   currentBudget.current = db;
   // Native capture queues receipts while closed. Only the unlocked budget writes the ledger.
@@ -661,10 +646,10 @@ function BudgetApp() {
         <T>{error || "Unable to load fonts."}</T>
       </View>
     );
-  if (!appearance || !launched || !fonts || user === undefined)
+  if (!launched || !fonts || user === undefined)
     return (
       <Launch
-        ready={!!appearance && fonts && user !== undefined}
+        ready={fonts && user !== undefined}
         still={user?.still}
         finish={setLaunched}
       />
@@ -686,7 +671,6 @@ function BudgetApp() {
             billStatus,
             refreshAlerts,
             appearance,
-            chooseTheme,
             widgetFigures,
             toggleWidgets: async () => {
               await put("widgetFigures", !widgetFigures);

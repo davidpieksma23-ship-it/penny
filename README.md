@@ -9,7 +9,7 @@ Open **Penny’s world** from Home to personalise your companion, record a check
 ## Penny 2.5.1
 
 - **Penny’s world → Weekly reflection** compares spending with the previous seven days and tracks an optional challenge. Check in on three distinct days or choose a savings contribution target.
-- **Settings → Appearance & Penny** selects the category threshold and native reminder types. Choose bill, payday, Sunday or wish-list reminders. Penny combines events on the same date. The app schedules up to 60 dates ahead and refreshes them when you open it.
+- **Profile → Notifications** selects the category threshold and native reminder types. Choose bill, payday, Sunday or wish-list reminders. Penny combines events on the same date. The app schedules up to 60 dates ahead and refreshes them when you open it.
 - **Settings → Restore budget** reviews a trusted JSON export before replacing the local copy. A previous copy stays on the device for recovery. Restore pauses automatic sync and device reminders. Exported JSON files are plaintext and include notes. Keep them private.
 
 - **Insights → Spending changes** compares the last 7, 30, 90 or 365 days with the preceding interval. Tap a bar to inspect a time range or a category to inspect the entries. Recurring cost review uses three monthly charges with the same name. Selecting a candidate estimates a full year at its latest price.

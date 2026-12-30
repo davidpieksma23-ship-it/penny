@@ -783,7 +783,6 @@ export function Shell({
   budgetRef,
   moreRef,
   flush = false,
-  espresso = false,
   background,
 }) {
   const {
@@ -820,20 +819,9 @@ export function Shell({
       <Btn label="Profile" onPress={() => go("Settings")}>
         <Avatar size={36} />
       </Btn>
-      {espresso ? (
-        <View style={{ flexShrink: 1 }}>
-          <T b size={20} c={palette.heading}>
-            Hi, {db.nickname || db.name || "Friend"}
-          </T>
-          <T size={13} c="#ddc9bd">
-            {short(today)} · {today.slice(0, 4)}
-          </T>
-        </View>
-      ) : (
-        <T b size={28} c={palette.heading}>
-          PENNY
-        </T>
-      )}
+      <T b size={28} c={palette.heading}>
+        PENNY
+      </T>
     </View>
   ) : noBack ? (
     <View style={{ width: 46 }} />
@@ -877,16 +865,10 @@ export function Shell({
               {top ? (
                 <Btn
                   label="Notifications"
-                  style={[
-                    s.round,
-                    espresso && {
-                      backgroundColor: "#30201b",
-                      borderRadius: 23,
-                    },
-                  ]}
+                  style={s.round}
                   onPress={() => go("Notifications")}
                 >
-                  <Bell size={21} color={espresso ? palette.heading : ink} />
+                  <Bell size={21} color={ink} />
                   {(pendingRollover(db, today) ||
                     (!db.read && db.alerts.some(Boolean))) && (
                     <View
@@ -913,7 +895,7 @@ export function Shell({
           )}
           <Animated.ScrollView
             style={
-              palette.dark && !espresso && (!top || palette.id === "espresso")
+              palette.dark && !top
                 ? { backgroundColor: mint, borderRadius: 20 }
                 : undefined
             }
@@ -930,8 +912,8 @@ export function Shell({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{
               paddingHorizontal: flush ? 0 : gutter,
-              gap: flush ? 0 : top && compact && !espresso ? 4 : space,
-              justifyContent: top && !espresso ? "space-evenly" : "flex-start",
+              gap: flush ? 0 : top && compact ? 4 : space,
+              justifyContent: top ? "space-evenly" : "flex-start",
               paddingTop: flush ? 0 : 6,
               paddingBottom: flush ? 0 : footer || compact ? space : 14,
               flexGrow: 1,
